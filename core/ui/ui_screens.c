@@ -332,14 +332,14 @@ static uint8_t rssi_bars(int16_t dbm)
 
 // The transmit bar: the mic's level in the same four bars, while a DMR, P25 or NXDN transmission encodes it (FM's voice
 // goes through the radio's chip, where the firmware doesn't see it: FM keeps the receive bars). The voice as it is
-// encoded, Mic gain and EQ in it: 4 is a peak of -6 dBFS or more (loud: a fifth bar would be clipping), 3 -12, 2 -20,
-// 1 -30, 0 quieter
+// encoded, Mic gain and EQ in it: 4 is a peak of -12 dBFS or more (loud), 3 -20 (normal speech), 2 -28, 1 -38 (the mic
+// hears something), 0 quieter
 uint8_t ui_tx_mic_bars(uint16_t level)
 {
-	if (level >= 16384u) return 4;
-	if (level >= 8192u) return 3;
-	if (level >= 3277u) return 2;
-	if (level >= 1036u) return 1;
+	if (level >= 8192u) return 4;
+	if (level >= 3277u) return 3;
+	if (level >= 1301u) return 2;
+	if (level >= 410u) return 1;
 	return 0;
 }
 

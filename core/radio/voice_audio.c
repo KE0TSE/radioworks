@@ -32,7 +32,7 @@ void voice_audio_mic_note(const int16_t *pcm, int n)
 			peak = (uint16_t)(a > 32767 ? 32767 : a);
 		}
 	}
-	uint16_t fall = (uint16_t)(mic_level - mic_level / 8u);	// about 1.2 dB a 20 ms block
+	uint16_t fall = (uint16_t)(mic_level - mic_level / 16u);	// about 0.6 dB a 20 ms block: a word holds the bars
 	mic_level = peak > fall ? peak : fall;
 }
 
