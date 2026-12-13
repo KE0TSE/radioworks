@@ -477,6 +477,10 @@ A 240 x 320 color screen. RadioFoundry uses its full resolution, with smooth (an
   ([Air band and FM broadcast](07-channels-zones-vfo.md#air-band-and-fm-broadcast)) are built in but not checked on
   the radio yet. Broadcast covers 65 to 108 MHz. The radio's own broadcast tuner (a second chip on PTB25 / PTB26)
   has never answered: when it doesn't, the band is heard on the main receiver instead.
+- **RX past bands** (Settings > Advanced) reaches 16-65, 174-400, 480-824 and 849-869 MHz, which takes in 700/800 MHz
+  public safety (P25 trunked too). It's **experimental**: you accept a warning to turn it on, it may not work and may
+  damage the radio, and you use it at your own risk. Not measured yet: the receiver is filtered for 136-174 and
+  400-480 MHz, so expect weak reception there. The radio never transmits there.
 - No VOX yet: the board code that reads the microphone level isn't written.
 - Audio linking (USRP) carries DMR only: the FM transmit path from the processor isn't written.
 - No beeps while transmitting: the radio's beep path would put them on the air. A beep still playing when the

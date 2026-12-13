@@ -409,6 +409,12 @@ static const flow_t flows[] = {
 	{ "S freq trim: past 10.0 ppm is refused", "trim ok 7 up ok up ok 1 0", "1", "toast=Up_to_10.0", 1, false },
 	{ "S freq trim: OK leaves", "trim ok 7 up ok up ok", "ok", "screen=group shows=Freq_trim", 1, false },
 	{ "S no freq trim without the hook", "", "ok 7 up ok", "hides=Freq_trim", 4, false },
+	// W2WFP P2.1 (radio-features.md 6.2): RX past bands goes on only past the disclaimer, which defaults to No
+	{ "S RX past bands asks first", "rxext ok 7 up ok up", "ok",
+	  "screen=rxext shows=Experimental focus=No,_keep_it_off", 3, false },
+	{ "S RX past bands: No keeps it off", "rxext ok 7 up ok up ok", "ok", "screen=group shows=Off", 1, false },
+	{ "S RX past bands: accepting turns it on", "rxext ok 7 up ok up ok down", "ok", "screen=group shows=On", 2, false },
+	{ "S RX past bands: off at once", "rxext ok 7 up ok up ok down ok", "ok", "screen=group shows=Off", 1, false },
 #if CONFIG_BACKLIGHT_TEST
 	// Settings > Advanced > Backlight tests, under Diagnostics. The sim's display has the raw hooks (4096 counts, three
 	// rates, 7324 Hz standard), so the compare value page comes first

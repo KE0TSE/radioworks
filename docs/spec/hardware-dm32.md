@@ -1640,4 +1640,4 @@ calibration (modem-hrc7000.md 10.4).
 
 ## Receive past the rated bands
 
-16-65, 174-400 and 480-740 MHz: the FD6818 band table (8.3). The chip documents give no other range. Receive only, FM, off by default ([radio-features.md](radio-features.md) 6.2). Not measured on the radio.
+16-65, 174-400, 480-824 and 849-869 MHz: the FD6818 band table (8.3), whose top row (740 MHz and up) has no published upper end. W2WFP P2.1 takes it to 869 MHz for 700/800 MHz public safety, leaving out the US cellular bands (824-849, 869-894 MHz). Receive only, every receive mode, off by default and turned on past a disclaimer ([radio-features.md](radio-features.md) 6.2). Not measured on the radio: the receive path is filtered for 136-174 and 400-480 MHz, and one user reports -115 dBm at best at 850 MHz on another firmware.

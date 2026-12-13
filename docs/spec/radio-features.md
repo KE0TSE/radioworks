@@ -773,10 +773,10 @@ A board may list receive-only ranges past its rated bands: the last `board_t.rx_
 
 | Rule | Detail |
 |---|---|
-| Setting | Settings > Advanced > RX past bands, off by default. Stored in `settings_t.cp_flags`, cleared by a factory reset. Hidden on a board with no range. |
+| Setting | Settings > Advanced > RX past bands, off by default. Stored in `settings_t.cp_flags`, cleared by a factory reset. Hidden on a board with no range. Turning it on opens a disclaimer first (screen `rxext`, "No, keep it off" focused): experimental, may not work, may damage the radio, no warranty, receive only. Only "I accept, turn on" stores it; turning it off is immediate. |
 | Table | Everything that reads the bands uses `board_band_count()`: the VFO's tuning and wrap, the keypad entry, VFO scan, the channel editor, `rigctld` and the debug link's `bands=`. |
 | Transmit | Never: `board_in_band(hz, true)` skips the entries, so PTT gives `TXDENY_BAND`. |
-| Modes | FM only, as in any receive-only band: the channel editor refuses DMR there. |
+| Modes | Every receive mode the channel has: FM, DMR, P25 (conventional and trunked) and NXDN. The ranges aren't listen bands (`radio_listen_band`), so nothing forces FM; a trunked system's voice channels there tune as anywhere in the table. The CPS warns on a channel there (`ext_rx`) and its importers bring such rows in receive only. |
 | Turning it off | The radio core reloads. A VFO past the table returns to a band; a channel there stays stored and doesn't tune. |
 
 A board's ranges come from its receiver chip's documents. Nothing past the rated bands is

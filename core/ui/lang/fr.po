@@ -4688,6 +4688,26 @@ msgid "OK change  Back"
 msgstr "OK modif  Retour"
 
 #: core/ui/ui_menus.c
+msgctxt "RXEXT_ROW_KEEP_OFF"
+msgid "No, keep it off"
+msgstr "Non, laisser éteint"
+
+#: core/ui/ui_menus.c
+msgctxt "RXEXT_ROW_ACCEPT"
+msgid "I accept, turn on"
+msgstr "J'accepte, activer"
+
+#: core/ui/ui_menus.c
+msgctxt "RXEXT_ASK"
+msgid "Experimental. May not work, may damage the radio. Your own risk, no warranty. RX only."
+msgstr "Expérimental. Peut ne pas marcher, peut abîmer la radio. À vos risques, sans garantie. RX seule."
+
+#: core/ui/ui_menus.c
+msgctxt "RXEXT_TITLE"
+msgid "RX past bands"
+msgstr "RX hors bandes"
+
+#: core/ui/ui_menus.c
 msgctxt "RESET_ROW_KEEP"
 msgid "No, keep settings"
 msgstr "Non, conserver"

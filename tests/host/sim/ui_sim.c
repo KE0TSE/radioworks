@@ -452,7 +452,9 @@ static hal_power_t power = { .battery_pct = p_battery };
 
 // The air band receive only, as on radios that have it (docs/spec/airband-and-broadcast.md 3.2)
 static const band_t bands[] = { { 136000000, 174000000, true }, { 400000000, 480000000, true },
-				{ 108000000, 136000000, false } };
+				{ 108000000, 136000000, false },
+				{ 480000000, 868999999, false } };	// "rxext": receive past the bands (W2WFP P2.1)
+static bool sim_rx_ext_on;
 // "rxonly": a radio whose transmitter isn't written yet, every band receive only
 static const band_t rx_only_bands[] = { { 136000000, 174000000, false }, { 400000000, 480000000, false } };
 // "variant": the board suspects the image is for another hardware version (board_t.variant_mismatch)
@@ -2706,7 +2708,10 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
 	board.gps = NULL;
 	sim_gps = SIM_GPS_NONE;
 	board.bands = bands;
-	board.band_count = sizeof bands / sizeof bands[0];
+	board.band_count = 3;	// the fourth only with "rxext"
+	board.rx_ext_count = 0;
+	board.rx_ext_on = NULL;
+	sim_rx_ext_on = false;
 	power.supply_mv = NULL;
 	board.variant_mismatch = NULL;
 	// The MD-9600's panel names its QUICK and CONTEXT keys in the hints
@@ -4027,6 +4032,13 @@ static bool run_token(char *t, char *err, size_t len)
 	if (strcmp(t, "hwopt") == 0) {		// this radio has hardware options (sim_hwopts)
 		board.hwopts = sim_hwopts;
 		board.hwopt_count = 2;
+		return true;
+	}
+	if (strcmp(t, "rxext") == 0) {		// this radio has a range past its bands (board_t.rx_ext_count)
+		board.band_count = 4;
+		board.rx_ext_count = 1;
+		board.rx_ext_on = &sim_rx_ext_on;
+		ui_svc_setting_set(UI_SET_RX_EXT, 0);	// the setting is kept in the sim's settings area: off for each flow
 		return true;
 	}
 	if (strcmp(t, "trim") == 0) {		// this radio has a reference trim (hal_radio_t.ref_trim)

@@ -21,7 +21,7 @@
 import { parse as parseCsv, stringify as toCsv, detect as detectTable, importTable } from "./csv.js";
 import { parseTone } from "./fields.js";
 import { LIMITS, ZONE_EXT_CH, zoneLayout } from "./records.js";
-import { encode, listenBand, newChannel, newContact, numberAll, radioBandOk } from "./model.js";
+import { encode, extRxBand, listenBand, newChannel, newContact, numberAll, radioBandOk } from "./model.js";
 import { decodeArea, KV_ROOM } from "./kv.js";
 import { MODE_LIMITS, newSystem, setKind, syncModes } from "./channelmodes.js";
 import { NAC_ANY } from "./mode_p25.js";
@@ -296,7 +296,9 @@ export function importRr(m, p, opts = {}) {
 			const tx = mhz(r.input) || rx;
 			// W2WFP (w2wfp.md 17): a frequency outside the radio's bands is no channel at all (an air band that isn't
 			// the radio's, military air, 700/800 MHz): the whole row goes, counted for the end
-			if (!radioBandOk(rx) || !radioBandOk(tx)) {
+			if (extRxBand(rx)) {
+				note("ext_rx");	// W2WFP P2.1: 700/800 MHz, experimental receive (the row comes in receive only)
+			} else if (!radioBandOk(rx) || !radioBandOk(tx)) {
 				note("out_of_band");
 				continue;
 			}
@@ -1268,6 +1270,11 @@ export function importSheet(m, sp, opts = {}) {
 	// without one (a trunked system's) stays: its frequency is the site's
 	let list = tmp.channels.filter((c) => {
 		if (!c.rxHz || (radioBandOk(c.rxHz) && radioBandOk(c.txHz || c.rxHz))) return true;
+		if (extRxBand(c.rxHz)) {
+			note("ext_rx");
+			c.rxOnly = true;	// W2WFP P2.1: experimental receive, never transmit
+			return true;
+		}
 		note("out_of_band");
 		return false;
 	});

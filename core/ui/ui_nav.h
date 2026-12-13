@@ -57,6 +57,9 @@ typedef enum {
 	SCR_PAGER,			// W2WFP the page heard: the screen flashes red and white for two minutes (paging.md 5)
 	SCR_PAGER_SEND,			// W2WFP the pagers to send one from, with its two confirmations (paging.md 6)
 #endif
+#if CONFIG_RX_EXT
+	SCR_RX_EXT_OK,			// W2WFP: the experimental-receive disclaimer, accepted before RX past bands goes on
+#endif
 	SCR_COUNT
 } ui_scr_t;
 

@@ -6501,6 +6501,7 @@ static void test_rx_ext(void)
 	CHECK(sm.view.vfo && board_in_band(sm.view.ch.rx_hz, false));
 }
 
+
 // ---- Error paths: the radio refuses to key, a channel without a TX frequency, retuning or scanning while
 // transmitting, the stack's own refusals, targets that end with their channel, stored emergency settings ----
 static void test_error_paths(void)
@@ -7296,6 +7297,42 @@ static void p25_defaults(void)
 				   .tx_dst = 1 };
 	radio_req_p25_settings(&s);
 }
+
+#if CONFIG_P25
+// W2WFP P2.1 (radio-features.md 6.2): a digital channel past the rated bands, with RX past bands on, runs its engine and
+// plays a call heard there (700/800 MHz P25 is what it's for); PTT stays refused
+static void test_rx_ext_digital(void)
+{
+	const radio_p25_view_t *v = &sm.view.p25;
+
+	setup_codeplug();
+	add(3, "P25 ext", 500000000, RADIO_MODE_P25, false, 2);
+	radio_p25_reset_stats();
+	air_nofit = false;
+	lend_refuse = false;
+	memset(fair, 0, sizeof(fair));
+	board_rx_ext_set(true);
+	start();
+	p25_defaults();
+	aud.feed = true;
+	req(RREQ_ZONE_POS, 2);
+	CHECK(sm.view.ch.mode == RADIO_MODE_P25 && hw.rx_hz == 500000000 && radio_p25_running());
+	far_begin(P25_NAC_DEFAULT, 1001, false, 77);
+	CHECK(p25_engine_tx_prepare(&far_eng) && p25_engine_tx_go(&far_eng));
+	far_tx = true;
+	run(600);
+	CHECK(sm.view.state == RS_RX && (v->flags & RADIO_P25_PLAYED) && v->src == 1001);
+	p25_engine_tx_stop(&far_eng);
+	far_tx = false;
+	run(500);
+	int tx0 = hw.tx_calls;
+	req(RREQ_PTT, 1);
+	CHECK(sm.view.state == RS_TX_DENIED && hw.tx_calls == tx0);
+	req(RREQ_PTT, 0);
+	run(20);
+	board_rx_ext_set(false);
+}
+#endif
 
 static void test_p25_rx(void)
 {
@@ -8760,6 +8797,7 @@ static void test_p25(void)
 #endif
 #endif
 	test_p25_rx();
+	test_rx_ext_digital();
 	test_p25_stored();
 #if CONFIG_SCAN
 	test_p25_scan();
