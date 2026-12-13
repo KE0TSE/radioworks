@@ -6933,6 +6933,12 @@ static const set_item_t s_audio[] = {
 	LIST(TRN(AUDIO_LABEL_RX_SENSITIVITY, "Receive sensitivity"), "weak signals squelch RSSI local distant",
 		UI_SET_W2_RX_SENS, v_rx_sens, n_rx_sens),
 #endif
+#if CONFIG_P25
+	// W2WFP: P25's transmit deviation, percent of nominal: a radio whose P25 a hotspot or repeater decodes with errors
+	// (its BER) is set until they drop. Last, so the rows above keep their places
+	NUMBER(TRN(SET_LABEL_P25_TX_DEV, "P25 TX deviation %"), "modulation level deviation BER digital transmit",
+	       UI_SET_P25_TX_DEV, 80, 130, 2, NULL),
+#endif
 };
 
 #if CONFIG_DMR && CONFIG_DMR_PRIVACY

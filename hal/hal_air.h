@@ -58,6 +58,13 @@ typedef struct {
 	air_sync_t sync[AIR_SYNCS_MAX];
 } air_profile_t;
 
+// W2WFP: P25's transmit deviation as a percentage of the profile's (Settings > Audio, P25 TX deviation; 100 = as
+// asked), for a provider whose modulation scaling comes out low on some radios (the HR_C7000's, modem-hrc7000.md
+// 10.3). Set at task level, read at the start of a transmission. Defined in core/air/air_session.c
+#define AIR_P25_TX_DEV_MIN	80u
+#define AIR_P25_TX_DEV_MAX	130u
+extern volatile uint8_t air_p25_tx_dev_pct;
+
 // What a provider answers for a profile (fit). 0 = can't
 enum {
 	AIR_FIT_RX		= 1u << 0,

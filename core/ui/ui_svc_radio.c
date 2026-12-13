@@ -34,6 +34,7 @@
 #endif
 #if CONFIG_P25
 #include "radio/radio_p25.h"
+#include "hal_air.h"	// air_p25_tx_dev_pct
 #endif
 
 
@@ -513,6 +514,11 @@ void ui_svc_apply(uint8_t id, int32_t value)
 										     ? (int32_t)MIC_GAIN_STEPS : step));
 		return;
 	}
+	case UI_SET_P25_TX_DEV:
+#if CONFIG_P25
+		air_p25_tx_dev_pct = (uint8_t)(value < 80 ? 80 : value > 130 ? 130 : value);
+#endif
+		return;
 	// W2WFP audio (w2wfp.md 36)
 	case UI_SET_W2_MIC_SENS:
 		radio_set_mic_sens((uint8_t)v16);

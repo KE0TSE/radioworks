@@ -12,6 +12,8 @@
 #include "modem/hrc7000/hrc7000_air.h"
 #include "fuzz.h"
 
+volatile uint8_t air_p25_tx_dev_pct = 100u;	// core/air/air_session.c's (hal_air.h)
+
 static int failures, checks;
 
 #define CHECK(cond) do { checks++; if (!(cond)) { printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
@@ -321,6 +323,20 @@ static void test_pure(void)
 	CHECK((hrc7000_air_mod_bias(&p, 0x0000FFFFu) & 0xFFFFu) == 0xFFFFu);
 	p.dev_outer_hz = 1;
 	CHECK((hrc7000_air_mod_bias(&p, DMR_MOD_BIAS) & 0xFFFFu) == 0x0101u);
+
+	// P25's trim (Settings > Audio, P25 TX deviation): 110 % of 1800 Hz is 1980 Hz, 0x4A * 1980 / 1820 = 80.5 -> 81;
+	// another profile, and a value outside 80-130, are left alone
+	p.sym_rate = 4800;
+	p.levels = 4;
+	p.dev_outer_hz = 1800;
+	air_p25_tx_dev_pct = 110;
+	CHECK(hrc7000_air_mod_bias(&p, DMR_MOD_BIAS) == 0x01E95151u);
+	air_p25_tx_dev_pct = 200;
+	CHECK(hrc7000_air_mod_bias(&p, DMR_MOD_BIAS) == 0x01E94949u);
+	air_p25_tx_dev_pct = 110;
+	p.dev_outer_hz = 1050;	// NXDN: 0x4A * 1050 / 1820 = 42.7 -> 43
+	CHECK(hrc7000_air_mod_bias(&p, DMR_MOD_BIAS) == 0x01E92B2Bu);
+	air_p25_tx_dev_pct = 100;
 }
 
 static void test_tap(void)

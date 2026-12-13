@@ -76,7 +76,7 @@ so with two pages a sector is erased once every 64 saves.
 ### 2.1 Pages
 
 `settings_t` is longer than one slot's payload, so it is stored as pages: page k holds bytes `236 * k` on.
-`SETTINGS_PAGES` is the number its size needs (2 now, 412 bytes); the page field allows 16 (3776 bytes). Each page is
+`SETTINGS_PAGES` is the number its size needs (2 now, 416 bytes); the page field allows 16 (3776 bytes). Each page is
 a record with its own length, so `settings_t` grows by appending fields, and a short page fills the fields it has.
 
 | Rule | Why |
@@ -176,6 +176,7 @@ callsign. The own DMR ID is always the codeplug's.
 | Satellite selection | Page 1, offset 398 (`reserved10[0]`): `satellite_index`, the installed TLE record index selected in Tools > Satellite; 0 selects the first record. Older records read as 0, not `SETTINGS_UNSET8`. The selection is saved when changed. TLE records and frequency pairs are stored separately ([satellite.md](satellite.md) 5) |
 | signaling tones | Page 1, offsets 400-405: `sig_dmr[3]` and `sig_fm[3]`, where the start, end and idle tone sound in DMR and in FM (0 default, 1 off, 2 speaker, 3 on air, 4 speaker + air). Offset 399 remains reserved (`reserved10[1]`); offsets 406-407 are `w2_audio[2]` (Mic sensitivity, receive sensitivity and the two EQ styles, [w2wfp.md](w2wfp.md) 36). Older records read these as 0, the radio's own tone. The chains of steps are not here: each event's is its codeplug record (`CODEPLUG_KEY_SIG_BEGIN` + event, [codeplug-settings.md](codeplug-settings.md) 3.3), read at start and on every change, so `settings_t` copies on task stacks stay small. `radio_settings_t.sig_dmr`, `sig_fm`, `sig_hz`, `sig_ms` ([radio-features.md](radio-features.md) 4.3) |
 | mic gain a mode | Page 1, offsets 408-411: `mic_gain_fm`, `mic_gain_dmr`, `mic_gain_nxdn`, `mic_gain_p25`, the microphone gain a mode of its own, 0-10 ([w2wfp.md](w2wfp.md) 36.4). Appended: an older record reads 0xFF in each (`SETTINGS_UNSET8`), unset, which sends the radio's `mic_gain` |
+| P25 TX deviation | Page 1, offset 412: `p25_tx_dev`, P25's transmit deviation in percent of nominal, 80-130 (hal_air.h `air_p25_tx_dev_pct`; the HR_C7000's scaling, [modem-hrc7000.md](modem-hrc7000.md) 10.3). Appended: an older record reads 0xFF, and anything outside 80-130 is 100. Offsets 413-415 reserved, 0 |
 | crash report | packed into spare bits, so an older record reads as off with no target: the mode (0 off, 1 ask, 2 send at once) in `accent` bits 4-5; the target's codeplug contact number (0 none, else 1..1024, 11 bits) bits 0-5 in `theme` bits 2-7 and bits 6-10 in `updown_home` bits 2-6. `theme` and `updown_home` keep their value in bits 0-1; read and write them through `settings_theme` / `settings_updown_home` and `settings_crash_*` (`settings.h`). Firmware from before reads a `theme` or `updown_home` with these bits as out of range: the dark theme and Up/Down = channel ([crash-log.md](crash-log.md) 5.2) |
 
 All of these are still layout 1: they were appended before any firmware with the settings store shipped. Page 0

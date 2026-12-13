@@ -279,6 +279,10 @@ static __attribute__((noinline)) int32_t setting_get_flash(uint8_t id)
 		uint8_t base = SETTINGS_FIELD(mic_gain);
 		return base <= 10 ? base : 5;
 	}
+	case UI_SET_P25_TX_DEV: {
+		uint8_t pct = SETTINGS_FIELD(p25_tx_dev);
+		return pct >= 80 && pct <= 130 ? pct : 100;
+	}
 	case UI_SET_REF_TRIM:
 		return ref_trim_clamp(SETTINGS_FIELD(ref_trim_ppb));
 	case UI_SET_VFO_STEP: {
@@ -626,6 +630,11 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 		settings_end(hal_millis());
 		return true;
 	}
+	case UI_SET_P25_TX_DEV:
+		st = settings_begin();
+		st->p25_tx_dev = (uint8_t)clamp16(value, 80, 130);
+		settings_end(hal_millis());
+		return true;
 	case UI_SET_MIC_GAIN:
 	case UI_SET_AUTO_LOCK_S:
 	case UI_SET_LONG_PRESS_MS:

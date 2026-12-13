@@ -259,6 +259,10 @@ typedef struct {
 	// W2WFP (w2wfp.md 36.4), appended at the end so an older record reads them as SETTINGS_UNSET8: the microphone gain
 	// for a mode of its own, 0-10 (2 dB a step, as mic_gain); unset is the radio's mic_gain
 	uint8_t mic_gain_fm, mic_gain_dmr, mic_gain_nxdn, mic_gain_p25;
+	// W2WFP, appended (an older record reads SETTINGS_UNSET8: 100): P25's transmit deviation, percent of nominal,
+	// AIR_P25_TX_DEV_MIN..MAX (hal_air.h)
+	uint8_t p25_tx_dev;
+	uint8_t reserved12[3];		// 0
 } settings_t;
 
 // Pages: settings_t is stored as records of SETTINGS_PAGE_BYTES each (settings-store.md 2.1). Only the pages its size

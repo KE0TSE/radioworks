@@ -75,10 +75,23 @@ static uint32_t scale_byte(uint32_t b, uint16_t dev)
 	return v < 1u ? 1u : v > 255u ? 255u : v;
 }
 
+// P25 (C4FM, 4800 symbols/s, 1800 Hz): the person's trim on top (hal_air.h air_p25_tx_dev_pct)
+static uint16_t tx_dev(const air_profile_t *p)
+{
+	uint32_t pct = air_p25_tx_dev_pct;
+
+	if (p->sym_rate != 4800u || p->levels != 4u || p->dev_outer_hz != 1800u || pct < AIR_P25_TX_DEV_MIN ||
+	    pct > AIR_P25_TX_DEV_MAX) {
+		return p->dev_outer_hz;
+	}
+	return (uint16_t)((p->dev_outer_hz * pct + 50u) / 100u);
+}
+
 uint32_t hrc7000_air_mod_bias(const air_profile_t *p, uint32_t dmr_mod_bias)
 {
-	uint32_t mod2 = scale_byte((dmr_mod_bias >> 8) & 0xFFu, p->dev_outer_hz);
-	uint32_t mod1 = scale_byte(dmr_mod_bias & 0xFFu, p->dev_outer_hz);
+	uint16_t dev = tx_dev(p);
+	uint32_t mod2 = scale_byte((dmr_mod_bias >> 8) & 0xFFu, dev);
+	uint32_t mod1 = scale_byte(dmr_mod_bias & 0xFFu, dev);
 	return (dmr_mod_bias & 0xFFFF0000u) | mod2 << 8 | mod1;
 }
 

@@ -929,8 +929,9 @@ static void test_settings_layout(void)
 		{ offsetof(settings_t, sig_dmr), 400 },
 		{ offsetof(settings_t, sig_fm), 403 },
 		{ offsetof(settings_t, w2_audio), 406 },
+		{ offsetof(settings_t, p25_tx_dev), 412 },
 	};
-	CHECK(sizeof(settings_t) == 412);	// W2WFP (36.4): four bytes of mic gain a mode at the end
+	CHECK(sizeof(settings_t) == 416);	// W2WFP (36.4): four bytes of mic gain a mode; P25 TX deviation and 3 reserved
 	for (unsigned i = 0; i < sizeof(offs) / sizeof(offs[0]); i++) {
 		if (offs[i].got != offs[i].want) {
 			printf("FAIL settings_t field %u at %zu, layout 1 has it at %zu\n", i, offs[i].got, offs[i].want);

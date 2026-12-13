@@ -3,6 +3,8 @@
 // A session on the air interface (air_session.h).
 #include "air_session.h"
 
+volatile uint8_t air_p25_tx_dev_pct = 100u;	// hal_air.h
+
 #include <string.h>
 
 uint32_t air_session_fit(const hal_air_t *air, const air_mode_t *mode)

@@ -504,6 +504,8 @@ typedef enum {
 	// W2WFP (w2wfp.md 36.4): Mic gain for a mode of its own, 0-10 (settings_t.mic_gain_fm/-dmr/-nxdn/-p25); unset reads
 	// as the radio's Mic gain. The radio applies the mode's own when it keys a transmission on that mode's channel
 	UI_SET_MIC_GAIN_FM, UI_SET_MIC_GAIN_DMR, UI_SET_MIC_GAIN_NXDN, UI_SET_MIC_GAIN_P25,
+	// W2WFP: P25's transmit deviation, percent of nominal, 80-130 (settings_t.p25_tx_dev; hal_air.h)
+	UI_SET_P25_TX_DEV,
 	UI_SET_COUNT
 } ui_setting_t;
 
