@@ -1393,3 +1393,16 @@ test_bcast_channel, `uiFlowTest` (W FM radio flows), `site/tests/w2wfp.test.mjs`
 
 The same update: the page's sidetone plays once the carrier is down (paging.md 6), and the settings area's continuation
 holds about 500 trunked talkgroups (codeplug-settings.md 2.4; 1.9.11).
+
+## 48. P2.1: the master channel list, experimental 700/800 MHz receive
+
+- **All channels** (CPS, `editor/app.js`, `views.js`): the channels table, back as the first of the advanced tabs
+  (`ADVANCED_TABS`). Every channel, whatever its mode, kind, system or zone; filter, sort, edit in place and bulk edit
+  as in any table. A read-only **Zones** column (`inZones`) names the zones that hold the channel, or "(no zone)".
+  **Add to zone** puts the checked channels (or the focused one) at the end of a zone, each once, refused whole when
+  the zone would pass `LIMITS.zoneChannels`; one undo step. Tests: `site/tests/w2wfp.test.mjs`.
+- **Experimental receive** ([radio-features.md](radio-features.md) 6.2, the radio's hardware page): the board's
+  receive-only ranges reach 700/800 MHz public safety, the US cellular bands left out. Every receive mode works there;
+  the setting is turned on past a disclaimer screen (`rxext`). The CPS warns on such a channel (`ext_rx`) and imports
+  rows there receive only (`EXT_RX_HZ` in `codeplug/model.js`). Tests: `radioCoreTestP25` (`test_rx_ext_digital`),
+  `uiFlowTest` (the disclaimer flows), `site/tests/w2wfp.test.mjs`.

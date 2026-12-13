@@ -290,6 +290,9 @@ export function columns(table, m, t, { features = null } = {}) {
 			only("dmr", col("groupScan", "editor.col.group_scan", "bool", bool)),
 			{ ...col("rxOnly", "editor.col.rx_only", "bool", bool), get: rxOnlyGet, set: (r, v) => rxOnlySet(r, v) },
 			col("zoneSkip", "editor.col.zone_skip", "bool", bool),
+			// W2WFP P2.1: the zones a channel is in, read only; a channel in none is marked, so it isn't lost
+			{ key: "inZones", label: t("editor.col.zones"), type: "text", readOnly: true,
+				get: (r) => m.zones.filter((z) => z.channels.includes(r)).map((z) => z.name).join(", ") || t("editor.allch.no_zone") },
 		];
 	case "zones":
 		return [

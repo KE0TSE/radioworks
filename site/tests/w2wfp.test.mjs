@@ -1793,3 +1793,19 @@ test("experimental receive: 700/800 MHz channels warn, the cellular bands don't 
 	assert.ok(mine.some((x) => x.code === "ext_rx" && x.level === "warning"));
 	assert.ok(!mine.some((x) => x.code === "out_of_band" || x.level === "error"));
 });
+
+// W2WFP P2.1: the master channel list's Zones column names every zone a channel is in, and marks one in none
+test("All channels: the Zones column, and a channel in no zone marked", async () => {
+	const { empty, newChannel } = await import("../static/js/codeplug/model.js");
+	const { columns } = await import("../static/js/editor/views.js");
+	const m = empty();
+	const a = newChannel({ name: "A", rxHz: 446000000, txHz: 446000000 });
+	const b = newChannel({ name: "B", rxHz: 446100000, txHz: 446100000 });
+	m.channels.push(a, b);
+	m.zones.push({ name: "Local", channels: [a] }, { name: "Precincts", channels: [a] });
+	const t = (k) => k;
+	const col = columns("channels", m, t).find((c) => c.key === "inZones");
+	assert.ok(col && col.readOnly);
+	assert.equal(col.get(a), "Local, Precincts");
+	assert.equal(col.get(b), "editor.allch.no_zone");
+});

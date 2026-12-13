@@ -74,7 +74,7 @@ TFTP ([USB network](15-usb-network.md#programming-over-the-network)).
 | Tab | Holds |
 |---|---|
 | Radio | DMR ID, radio name (callsign), boot text, group and private call hang times, ARS server, IP gateway |
-| Channels | Every channel. The pencil button opens the full form: FM, DMR, scan and power, location, single frequency repeater |
+| All channels | Every channel in one table, whatever its mode, system or zone (under the advanced tabs). The Zones column names the zones each one is in, or says (no zone). Check channels and choose **Add to zone** to put them in a zone at once. The pencil button opens the full form: FM, DMR, scan and power, location, single frequency repeater |
 | Zones | Zones and their channels |
 | Contacts | Talkgroups and private-call contacts |
 | RX Group Lists | The talkgroups each channel listens to |
