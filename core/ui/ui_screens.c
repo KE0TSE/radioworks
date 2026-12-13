@@ -4798,7 +4798,7 @@ void ui_w2_facts(const radio_view_t *v, const ui_state_t *s, ui_w2_facts_t *f)
 	f->waiting = f->tx && v->ch.mode == RADIO_MODE_DMR && v->dmr.state == RDMR_TX_WAIT;
 #endif
 #if CONFIG_AIR
-	air_call_t ac;
+	static air_call_t ac;	// static: the UI task's stack has little to spare on this path (stack-check)
 	if (!f->rx && v->state == RS_RX && air_call(v, &ac)) {
 		f->rx = true;
 		src = ac.src;
