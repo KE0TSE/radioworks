@@ -240,6 +240,7 @@ static void tx_block(uint8_t g, const int16_t *mic)
 		stats.tx_mic_peak = peak;
 	}
 	voice_audio_tx(scaled, AUDIO_BLOCK_SAMPLES);	// W2WFP: the microphone's EQ style (w2wfp.md 36)
+	voice_audio_mic_note(scaled, AUDIO_BLOCK_SAMPLES);	// the transmit bar: the voice as it is encoded
 	uint8_t h = tx_head;
 	if ((uint8_t)(h - LOAD(tx_tail)) >= P25_VOICE_TX_QUEUE) {
 		// The engine is not taking frames (not started yet, or ending): the encoder still runs, to keep its history

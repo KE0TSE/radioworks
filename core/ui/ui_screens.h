@@ -282,6 +282,11 @@ void ui_draw_incoming_call(const radio_view_t *v, const ui_state_t *s, const cha
 #endif
 // Received emergency: full screen, the caller, how to acknowledge
 void ui_draw_emergency(const radio_view_t *v, const ui_state_t *s, uint32_t id, const char *name);
+// The signal bars: the received signal's, or while a DMR, P25 or NXDN transmission runs the mic's level (the transmit
+// bar). ui_tx_bar_shown says which; ui_tx_mic_bars the bars a level makes
+uint8_t ui_signal_bars(const radio_view_t *v);
+bool ui_tx_bar_shown(const radio_view_t *v);
+uint8_t ui_tx_mic_bars(uint16_t level);
 // W2WFP (paging.md 5): the page heard. The whole screen flashes red and white every 400 ms whatever the theme, the
 // words on it carry it on a one bit panel too: the pager's name, its tones, and how long is left
 void ui_draw_pager(const radio_view_t *v, const ui_state_t *s, const char *name, uint16_t a_hz, uint16_t b_hz,

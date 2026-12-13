@@ -190,6 +190,7 @@ WEAK bool ui_svc_gps_sat(uint8_t i, ui_gps_sat_t *out) { (void)i; (void)out; ret
 WEAK bool ui_svc_emergency(bool on) { (void)on; return false; }
 WEAK void ui_svc_emergency_dismiss(void) { }
 WEAK bool ui_svc_emergency_active(void) { return false; }
+WEAK uint16_t ui_svc_mic_level(void) { return 0; }
 
 #if CONFIG_PAGER
 // W2WFP paging: ui_svc_pager.c has these in a build with the radio (core/radio/pager.c), and the UI tests link this

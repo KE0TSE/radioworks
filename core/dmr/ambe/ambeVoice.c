@@ -584,6 +584,7 @@ static void tx_block(const int16_t *mic)
 		}
 		voice_audio_tx(scaled, AUDIO_BLOCK_SAMPLES);
 	}
+	voice_audio_mic_note(mic, AUDIO_BLOCK_SAMPLES);	// the transmit bar: the voice as it is encoded, before a tone
 #if CONFIG_SIG_TONES
 	// The tone's last block: tone_active stays set until its frame is queued and tone_last_* published below, so
 	// source_busy() never reads false with the end tone's frames still to go. A full queue drops this frame and the

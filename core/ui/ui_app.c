@@ -2600,6 +2600,15 @@ bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
 #endif
 	ui_svc_poll();
 	ui_svc_keys_poll();
+	// The transmit bar (ui_signal_bars): the mic's level moves without a view change, so a frame when its bars do
+	{
+		static uint8_t tx_bars = 0xFFu;
+		uint8_t bars = ui_tx_bar_shown(v) ? ui_tx_mic_bars(ui_svc_mic_level()) : 0xFFu;
+		if (bars != tx_bars) {
+			tx_bars = bars;
+			ui_dirty();
+		}
+	}
 #if CONFIG_PAGER
 	// W2WFP: a page heard holds the display for its two minutes, cleared early by OKAY or Back (paging.md 5). The flash
 	// needs a frame every 400 ms, whoever else is drawing

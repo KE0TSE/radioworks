@@ -330,6 +330,29 @@ static uint8_t rssi_bars(int16_t dbm)
 	return 0;
 }
 
+// The transmit bar: the mic's level in the same four bars, while a DMR, P25 or NXDN transmission encodes it (FM's voice
+// goes through the radio's chip, where the firmware doesn't see it: FM keeps the receive bars). The voice as it is
+// encoded, Mic gain and EQ in it: 4 is a peak of -6 dBFS or more (loud: a fifth bar would be clipping), 3 -12, 2 -20,
+// 1 -30, 0 quieter
+uint8_t ui_tx_mic_bars(uint16_t level)
+{
+	if (level >= 16384u) return 4;
+	if (level >= 8192u) return 3;
+	if (level >= 3277u) return 2;
+	if (level >= 1036u) return 1;
+	return 0;
+}
+
+bool ui_tx_bar_shown(const radio_view_t *v)
+{
+	return v->state == RS_TX && !v->tx_auto && v->ch.mode != RADIO_MODE_FM;
+}
+
+uint8_t ui_signal_bars(const radio_view_t *v)
+{
+	return ui_tx_bar_shown(v) ? ui_tx_mic_bars(ui_svc_mic_level()) : rssi_bars(v->rssi_dbm);
+}
+
 // The mode word: AM where an FM channel or the VFO is received in AM (the air band); a channel of another kind
 // (docs/spec/channel-modes.md) its kind's short name
 static const char *mode_word(const radio_view_t *v)
@@ -529,7 +552,7 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 		}
 		int sw = bh + 4;
 		rx -= sw + f->w / 2;
-		gfx_icon_bars(rx, ty + f->ascent - bh - 1, sw, bh + 1, 4, rssi_bars(v->rssi_dbm), sfg, filled ? ui_col.idle : ui_col.line);
+		gfx_icon_bars(rx, ty + f->ascent - bh - 1, sw, bh + 1, 4, ui_signal_bars(v), sfg, filled ? ui_col.idle : ui_col.line);
 #if CONFIG_GPS
 		if (s->gps != UI_GPS_NONE) {
 			const gps_glyph_t *g = gps_glyph(bh + 1);
@@ -4760,7 +4783,7 @@ void ui_w2_facts(const radio_view_t *v, const ui_state_t *s, ui_w2_facts_t *f)
 		v->ch.mode == RADIO_MODE_DMR ? "DMR" : "FM";
 	sb_init(&b, f->power, sizeof f->power);
 	sb_str(&b, ui_w2_power_word(v->power, board.power_count, v->ch.power, v->temp));
-	f->bars = rssi_bars(v->rssi_dbm);
+	f->bars = ui_signal_bars(v);	// the mic's level while transmitting digital voice
 	f->tx = v->state == RS_TX && !v->tx_auto;
 	bool hide_tg = s->w2_home && ui_svc_w2_hide_tg(v->channel_number);
 	uint32_t talk = 0;

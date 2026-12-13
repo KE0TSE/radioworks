@@ -626,3 +626,9 @@ void ui_svc_apply(uint8_t id, int32_t value)
 	}
 	rs_send(&was);
 }
+
+// The transmit bar (ui_screens.c ui_signal_bars): the digital voice paths' level
+uint16_t ui_svc_mic_level(void)
+{
+	return voice_audio_mic_level();
+}

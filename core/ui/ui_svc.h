@@ -292,6 +292,8 @@ bool ui_svc_gps_sat(uint8_t i, ui_gps_sat_t *out);	// false past the last
 bool ui_svc_emergency(bool on);
 // Our own emergency is going (alarm, hot mic or in emergency until canceled): the key then cancels it
 bool ui_svc_emergency_active(void);
+// The transmit bar: the level of the voice a digital transmission is encoding now (radio/voice_audio.h), 0-32767
+uint16_t ui_svc_mic_level(void);
 
 // W2WFP paging (docs/spec/paging.md 5-6, CONFIG_PAGER). The alert: the two minute screen, ended early by OKAY, the home
 // or clear key, or the channel going away. The send: the pagers the Paging tab built, and the page itself

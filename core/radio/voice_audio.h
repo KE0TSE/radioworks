@@ -54,6 +54,12 @@ uint8_t voice_audio_eq_style(bool mic);
 void voice_audio_gate(bool open);
 bool voice_audio_gate_open(void);
 
+// The transmit audio's level for the screen's transmit bar: each block a digital voice path encodes (after Mic gain and
+// the EQ) goes in here, and the level falls back between blocks so a pause in speech shows. 0-32767, the decayed peak.
+// Any build (it needs no CONFIG_W2_AUDIO); the audio callback writes it, the UI reads it
+void voice_audio_mic_note(const int16_t *pcm, int n);
+uint16_t voice_audio_mic_level(void);
+
 // One block, in place: the speaker's (the gate, then the EQ) and the microphone's (the EQ)
 void voice_audio_rx(int16_t *pcm, int n);
 void voice_audio_tx(int16_t *pcm, int n);
