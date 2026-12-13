@@ -492,29 +492,6 @@ static void fut_banner(int y, const char *word, color_t bg, color_t fg)
 	gfx_text(f, center_x(f, word), y + pad, word, fg);
 }
 
-// The transmit meter: MIC, then ten segments filled to the voice's level while a DMR, P25 or NXDN transmission encodes
-// it (FM's voice goes through the radio's chip, where the firmware doesn't see it). Green to -14 dBFS, amber to -6,
-// red above: the voice should live in the green and touch the amber, and red is too loud
-static void fut_mic_meter(int y, int h, const w2_pal_t *p)
-{
-	static const uint16_t seg_at[10] = { 328, 583, 1036, 1641, 2601, 4122, 6533, 10362, 16422, 23197 };	// -40..-3 dBFS
-	const font_t *f = ui_layout.small;
-	uint16_t level = ui_svc_mic_level();
-	int w = gfx_width();
-	int lx = 6, lw = gfx_text_width(f, "MIC");
-	gfx_text(f, lx, y + (h - f->h + 1) / 2, "MIC", p->ink);
-	int x0 = lx + lw + 6, x1 = w - 6;
-	int sw = (x1 - x0) / 10;
-	for (int i = 0; i < 10; i++) {
-		color_t c = i < 6 ? p->accent : i < 8 ? p->rx_bg : p->em_bg;
-		int x = x0 + i * sw;
-		if (level >= seg_at[i])
-			gfx_fill(x, y, sw - 2, h, c);
-		else
-			gfx_rect(x, y, sw - 2, h, p->dim);
-	}
-}
-
 static void fut_home(const radio_view_t *v, const ui_state_t *s, const w2_pal_t *p, const char *emer_who)
 {
 	const ui_layout_t *L = &ui_layout;
@@ -609,7 +586,8 @@ static void fut_home(const radio_view_t *v, const ui_state_t *s, const w2_pal_t 
 	int ny = y + mid->h + (tall ? 4 : 1);
 	// While transmitting digital voice: the mic meter under who we talk to
 	if (f.tx && ui_tx_bar_shown(v) && emer_who == NULL)
-		fut_mic_meter(ny + (tall ? 6 : 2), tall ? 14 : 7, p);
+		ui_draw_mic_meter(6, ny + (tall ? 6 : 2), gfx_width() - 12, tall ? 14 : 7, p->ink, p->dim, p->accent, p->rx_bg,
+				  p->em_bg);
 	if (f.rx && !s->w2_home && f.target[0] && emer_who == NULL) {
 		text_center(L->small, ny, f.target, w, p->dim);
 		ny += L->small->h + (tall ? 6 : 2);

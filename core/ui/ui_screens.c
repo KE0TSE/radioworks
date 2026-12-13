@@ -353,6 +353,29 @@ uint8_t ui_signal_bars(const radio_view_t *v)
 	return ui_tx_bar_shown(v) ? ui_tx_mic_bars(ui_svc_mic_level()) : rssi_bars(v->rssi_dbm);
 }
 
+// The transmit meter (the screens' and the styles'): MIC, then ten segments filled to the voice's level: green to -14
+// dBFS, amber to -6, red above. Off segments are outlined in off. On a one bit panel every segment is the ink
+void ui_draw_mic_meter(int x, int y, int w, int h, color_t ink, color_t off, color_t green, color_t amber, color_t red)
+{
+	static const uint16_t seg_at[10] = { 328, 583, 1036, 1641, 2601, 4122, 6533, 10362, 16422, 23197 };	// -40..-3 dBFS
+	const font_t *f = ui_layout.small;
+	uint16_t level = ui_svc_mic_level();
+	gfx_text(f, x, y + (h - f->h + 1) / 2, "MIC", ink);
+	int x0 = x + gfx_text_width(f, "MIC") + 6;
+	int sw = (x + w - x0) / 10;
+	if (sw < 3)
+		return;
+	bool mono = gfx_bpp() == 1;
+	for (int i = 0; i < 10; i++) {
+		color_t c = mono ? ink : i < 6 ? green : i < 8 ? amber : red;
+		int sx = x0 + i * sw;
+		if (level >= seg_at[i])
+			gfx_fill(sx, y, sw - 2, h, c);
+		else
+			gfx_rect(sx, y, sw - 2, h, mono ? ink : off);
+	}
+}
+
 // The mode word: AM where an FM channel or the VFO is received in AM (the air band); a channel of another kind
 // (docs/spec/channel-modes.md) its kind's short name
 static const char *mode_word(const radio_view_t *v)
@@ -3690,7 +3713,13 @@ void ui_draw_home_dual(const radio_view_t *v, const ui_state_t *s)
 		gfx_hline(0, top + ph + gap / 2, w, ui_col.line);
 		dual_pane(v, s, 1, top + ph + gap, ph, pad, ft);
 		int ay = top + 2 * ph + gap + 2;
-		dual_activity(v, s, ay, ft->act ? (L->hint_y - ay) / sm->h : 0);
+		if (ui_tx_bar_shown(v) && L->hint_y - ay >= sm->h) {
+			// Transmitting digital voice: the mic meter where the recent calls are, the calls under it if there is room
+			int mh = sm->h - 2 < 6 ? 6 : sm->h - 2;
+			ui_draw_mic_meter(4, ay + 2, w - 8, mh, ui_col.fg, ui_col.line, ui_col.rx, ui_col.warn, ui_col.tx);
+			ay += sm->h + 2;
+		}
+		dual_activity(v, s, ay, ft->act && L->hint_y > ay ? (L->hint_y - ay) / sm->h : 0);
 	}
 	ui_draw_banner(s);
 	ui_draw_bottom(s, dual_hint(v, s));
