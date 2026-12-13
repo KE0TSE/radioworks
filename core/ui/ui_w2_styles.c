@@ -307,6 +307,12 @@ static void tac_info(const radio_view_t *v, const ui_state_t *s, const ui_w2_fac
 	} else if (f->tx) {
 		right = w - gfx_text_width(ft, f->power);
 		gfx_text(ft, right, y, f->power, p->ink);
+		// The transmit bar: the mic's level (f->bars while transmitting digital voice) in the receive bars' boxes,
+		// left of the power
+		if (ui_tx_bar_shown(v) && emer_who == NULL) {
+			right -= 4 * (ft->h - 2) + ft->w / 2;
+			tac_bars(right + 2, y, ft->h, f->bars, p->ink);
+		}
 	}
 	if (mid != NULL && mid[0]) {
 		char fit[40];
