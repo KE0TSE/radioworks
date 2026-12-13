@@ -2603,7 +2603,16 @@ bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
 	// The transmit bar (ui_signal_bars): the mic's level moves without a view change, so a frame when its bars do
 	{
 		static uint8_t tx_bars = 0xFFu;
-		uint8_t bars = ui_tx_bar_shown(v) ? ui_tx_mic_bars(ui_svc_mic_level()) : 0xFFu;
+		// the level to the transmit meter's step (about 4 dB), finer than the four bars, so the meter moves too
+		uint16_t lv = ui_svc_mic_level();
+		uint8_t bars = 0xFFu;
+		if (ui_tx_bar_shown(v)) {
+			bars = 0;
+			while (lv >= 328u && bars < 12u) {
+				lv = (uint16_t)(lv * 10u / 16u);	// down about 4 dB
+				bars++;
+			}
+		}
 		if (bars != tx_bars) {
 			tx_bars = bars;
 			ui_dirty();
