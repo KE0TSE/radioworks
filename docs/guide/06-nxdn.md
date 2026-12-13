@@ -49,6 +49,9 @@ On the **Radio** tab, type up to 14 characters in **NXDN alias** (like `W2ABC MO
 clear NXDN call, the way NXDN radios do, so other NXDN radios can show your name instead of just your ID. It is not sent
 on encrypted calls.
 
+When another radio sends its alias, RadioWorks shows it as the caller's name, unless you have a contact for that ID:
+your contact's name comes first.
+
 > This is new and still being checked against NXDN radios. If the other radio shows only your unit ID: make sure the
 > alias is set and the channel is clear (not scrambled), and check that it is set to show over-the-air
 > aliases.
@@ -81,6 +84,6 @@ fills in the caller's ID a moment later, instead of waiting up to half a second.
 ## NXDN limits
 
 - Conventional only. NXDN trunking is on the future list.
-- 9600 full-rate voice is not supported (9600 with the normal half-rate voice works).
+- 9600 full-rate voice is not supported (9600 with the normal half-rate voice works). A full-rate call shows
+  **Full rate: not played** so you know why it's silent.
 - The RX group list isn't used on NXDN. Use **RAN** squelch to hear every group on the RAN.
-- The radio doesn't show another radio's alias on receive yet.

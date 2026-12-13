@@ -2399,6 +2399,8 @@ static void draw_dmr_call(const radio_view_t *v, const ui_state_t *s)
 // A P25 or NXDN call coming in (air_call): whether one is heard now, and its fields
 typedef struct {
 	bool played, enc, unit;
+	bool full_rate;		// NXDN 9600 full rate: the vocoder's mode is half rate only
+	const char *alias;	// the caller's own name sent over the air ("" none)
 	uint32_t src, dst;
 } air_call_t;
 
@@ -2410,6 +2412,8 @@ static bool air_call(const radio_view_t *v, air_call_t *c)
 		c->played = (p->flags & RADIO_P25_PLAYED) != 0;
 		c->enc = (p->flags & RADIO_P25_ENC) != 0;
 		c->unit = (p->flags & RADIO_P25_UNIT) != 0;
+		c->full_rate = false;
+		c->alias = "";
 		c->src = p->src;
 		c->dst = p->dst;
 		return true;
@@ -2421,6 +2425,8 @@ static bool air_call(const radio_view_t *v, air_call_t *c)
 		c->played = (n->flags & RADIO_NXDN_PLAYED) != 0;
 		c->enc = (n->flags & RADIO_NXDN_ENC) != 0;
 		c->unit = (n->flags & RADIO_NXDN_UNIT) != 0;
+		c->full_rate = n->full_rate;
+		c->alias = n->alias;
 		c->src = n->src;
 		c->dst = n->dst;
 		return true;
@@ -2431,6 +2437,16 @@ static bool air_call(const radio_view_t *v, air_call_t *c)
 	return false;
 }
 
+// Why a call heard isn't played, as every style says it
+static const char *air_why(const air_call_t *c)
+{
+	if (c->enc)
+		return TR(CALL_WHY_ENCRYPTED, "Encrypted: not played");
+	if (c->full_rate)
+		return TR(CALL_WHY_FULL_RATE, "Full rate: not played");
+	return TR(CALL_WHY_OTHER_TG, "Other TG: not played");
+}
+
 // Why the call isn't played, else who calls and where ("ID 1234 > TG 1", "ID 1234 > Private to 5678"; the ID is
 // missing until the call's link control is read)
 static void air_call_line(const air_call_t *c, const font_t *f, int y)
@@ -2439,8 +2455,7 @@ static void air_call_line(const air_call_t *c, const font_t *f, int y)
 	sbuf_t b;
 
 	if (!c->played) {
-		gfx_text_fit(f, c->enc ? TR(CALL_WHY_ENCRYPTED, "Encrypted: not played") :
-			TR(CALL_WHY_OTHER_TG, "Other TG: not played"), gfx_width(), fit, sizeof fit);
+		gfx_text_fit(f, air_why(c), gfx_width(), fit, sizeof fit);
 		gfx_text(f, 0, y, fit, ui_col.warn);
 		return;
 	}
@@ -2860,10 +2875,12 @@ static bool draw_w2_call(const radio_view_t *v, const ui_state_t *s)
 		if (dst == v->air_dst_id)
 			dst_name = v->air_dst_name;
 		sb_init(&b, name, sizeof name);
-		if (src != 0 && src == v->air_src_id)
+		if (src != 0 && src == v->air_src_id && v->air_src_name[0])
 			sb_str(&b, v->air_src_name);
+		else
+			sb_str(&b, ac.alias);	// no contact: the name the caller's radio sends
 		if (!ac.played)
-			why = ac.enc ? TR(CALL_WHY_ENCRYPTED, "Encrypted: not played") : TR(CALL_WHY_OTHER_TG, "Other TG: not played");
+			why = air_why(&ac);
 	}
 #endif
 	if (!rx)
@@ -4789,16 +4806,16 @@ void ui_w2_facts(const radio_view_t *v, const ui_state_t *s, ui_w2_facts_t *f)
 		group = !ac.unit;
 		if (dst == v->air_dst_id)
 			dst_name = v->air_dst_name;
-		if (src != 0 && src == v->air_src_id) {
-			sb_init(&b, name, sizeof name);
+		sb_init(&b, name, sizeof name);
+		if (src != 0 && src == v->air_src_id && v->air_src_name[0])
 			sb_str(&b, v->air_src_name);
-		}
+		else
+			sb_str(&b, ac.alias);	// no contact: the name the caller's radio sends
 #if CONFIG_NXDN
 		f->emergency = v->ch.mode == RADIO_MODE_NXDN && v->nxdn.emergency;
 #endif
 		if (!ac.played) {	// heard, not played: why, as Standard says it
-			f->note = ac.enc ? TR(CALL_WHY_ENCRYPTED, "Encrypted: not played") :
-				TR(CALL_WHY_OTHER_TG, "Other TG: not played");
+			f->note = air_why(&ac);
 			f->note_warn = true;
 		}
 	}

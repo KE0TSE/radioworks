@@ -5590,6 +5590,11 @@ msgid "MON: digital monitor"
 msgstr "MON：数字监听"
 
 #: core/ui/ui_screens.c
+msgctxt "CALL_WHY_FULL_RATE"
+msgid "Full rate: not played"
+msgstr "全速率：不播放"
+
+#: core/ui/ui_screens.c
 msgctxt "ACTIVITY_STATE_SQUELCH_OPEN"
 msgid "Squelch open"
 msgstr "静噪打开"

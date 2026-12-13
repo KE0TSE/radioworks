@@ -22,6 +22,7 @@
 // The 72-bit voice frame NXDN carries is the one the DMR side's voice path takes and gives (nxdn.md 5): the
 // standard's second FEC test frame (7.2.1) is the DMR side's AMBE+2 silence frame
 _Static_assert(NXDN_EHR_BYTES == DMR_AMBE_FRAME_BYTES, "one voice frame size");
+_Static_assert(RADIO_NXDN_ALIAS_MAX == NXDN_ALIAS_CHARS, "the view's alias holds a whole one");
 
 #if CONFIG_P25 && !defined(HAL_VOCODER_LEND_BYTES)
 // P25's memory is idle while NXDN runs (one air mode at a time): no copy of our own
@@ -378,6 +379,9 @@ bool radio_nxdn_poll(radio_nxdn_view_t *v)
 		n.ran = ev.rx.ran;
 		n.src = ev.rx.have_vcall ? ev.rx.vcall.src : 0;
 		n.dst = ev.rx.have_vcall ? ev.rx.vcall.dst : 0;
+		n.full_rate = ev.rx.have_vcall && (ev.rx.vcall.voice_opt & 7) == NXDN_VOICE_9600_EFR;
+		if (ev.rx.have_alias)
+			memcpy(n.alias, ev.rx.alias, sizeof n.alias);
 		n.emergency = ev.rx_active && ev.rx.have_vcall && (ev.rx.vcall.cc_opt & NXDN_CC_EMERGENCY) != 0;
 		n.rejects = (uint16_t)eng->rx.rx.ran_rejects;
 		n.rej_ran = eng->rx.rx.rej_ran;

@@ -8869,6 +8869,8 @@ static void nfar_step(void)
 }
 
 // The far radio on the channel: it sends at the rate on ran, as unit, to a group or a unit (dst); it hears every RAN
+static const char *nfar_alias;	// W2WFP: the far radio's Kenwood alias, NULL none
+
 static void nfar_begin(bool rate9600, uint8_t ran, uint16_t unit, bool unit_call, uint16_t dst)
 {
 	nxdn_engine_cfg_t c = { .rate9600 = rate9600, .rx_ran = NXDN_RAN_ANY, .tx_ran = ran, .unit_id = unit,
@@ -8876,6 +8878,10 @@ static void nfar_begin(bool rate9600, uint8_t ran, uint16_t unit, bool unit_call
 				.silence = dmr_ambe_silence };
 	uint8_t zero[VOCODER_BITS] = { 0 };
 
+	if (nfar_alias) {
+		c.alias_len = (uint8_t)strlen(nfar_alias);
+		memcpy(c.alias, nfar_alias, c.alias_len);
+	}
 	ambeFecEncode(zero, zero_frame);
 	if (nfar_running) {
 		nxdn_engine_end(&nfar);
@@ -9021,6 +9027,16 @@ static void test_nxdn_rx(void)
 	nxdn_engine_tx_stop(&nfar);
 	run(500);
 	added_contact = (contact_t){ 0 };
+	// W2WFP (w2wfp.md 23): a Kenwood alias heard names the caller in the view; a contact still comes first on screen
+	nfar_alias = "PORTABLE 7";
+	nfar_begin(true, 1, 2003, false, 30);
+	nfar_alias = NULL;
+	CHECK(nxdn_engine_tx_prepare(&nfar) && nxdn_engine_tx_go(&nfar));
+	nfar_tx = true;
+	run(800);
+	CHECK((v->flags & RADIO_NXDN_PLAYED) && v->src == 2003 && strcmp(v->alias, "PORTABLE 7") == 0 && !v->full_rate);
+	nxdn_engine_tx_stop(&nfar);
+	run(500);
 	// W2WFP mode-aware contacts (w2wfp.md 20): group 9 is contact 3, "Local". Marked DMR, an NXDN call to 9 gets no
 	// name; marked NXDN (or with no modes at all), it does
 	s.rx_gid = 9;

@@ -667,10 +667,16 @@ console. The meaning of `82 04` is not published; it is sent as the radios send 
   frames carry no voice: the call is 160 ms longer for the same speech.
 - **Setting**: Radio tab, **NXDN alias** (key 0x8026, up to 14 printable ASCII characters; blank sends none). Sent with
   clear calls only: an alias in the clear would name an encrypted caller. One alias for the radio, every NXDN channel.
-- **Receive**: the DM-32 ignores aliases it hears for now (to do: show a Kenwood's alias as the caller's name).
+- **Receive** (P2.1): the call layer takes each alias segment from a FACCH1 or a superframe's SACCH (`nxdn_alias_take`),
+  joins the four and keeps the text when the sum agrees (`nxdn_alias_text`; trailing spaces cut). It is the call's
+  `alias` (`nxdn_call_t`, cleared at each call start) and the view's (`radio_nxdn_view_t.alias`). Every display style
+  shows it as the caller's name when no contact names the ID; a contact's name comes first.
+- **Full rate** (P2.1): a 9600 call whose VCALL gives full rate (EFR, voice option 3) isn't played (the vocoder is half
+  rate); the view says so (`full_rate`) and every style shows "Full rate: not played", as it does for an encrypted call.
 
 Tests: `tests/host/nxdnTest.c` testAlias (the block and its sum, the segments, a call's frames and superframes, the
-voice whole, and a call without an alias as before).
+voice whole, the alias received, a bad sum and another maker's message refused, and a call without an alias as before);
+`radioCoreTest` (a far radio's alias in the view).
 
 ## 24. NXDN talk confirmation, update 20
 

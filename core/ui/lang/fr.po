@@ -5588,6 +5588,11 @@ msgid "MON: digital monitor"
 msgstr "MON: moniteur num."
 
 #: core/ui/ui_screens.c
+msgctxt "CALL_WHY_FULL_RATE"
+msgid "Full rate: not played"
+msgstr "Plein débit : non lu"
+
+#: core/ui/ui_screens.c
 msgctxt "ACTIVITY_STATE_SQUELCH_OPEN"
 msgid "Squelch open"
 msgstr "Squelch ouvert"
