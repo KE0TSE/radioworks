@@ -1151,6 +1151,69 @@ void ui_draw_splash_crash(const char *board_name, const char *version, const cha
 	crash_line(L->tiny, foot_y, foot, ui_col.dim);
 }
 
+#if BOOT_IMAGE
+#include "boot_image_data.h"
+
+// The owner's start screen (boards/<id>/boot_image_data.h, made by tools/boot_image.py; the board's BOOT_IMAGE=1), in
+// place of the RadioWorks mark: the image, the owner's boot lines under it, and the board, version and the firmware it
+// is built on along the foot. False on a panel it doesn't fit, which then gets the text screen
+static bool draw_boot_image(const char *board_name, const char *version, const char *l1, const char *l2)
+{
+	int w = gfx_width(), h = gfx_height();
+	const ui_layout_t *L = &ui_layout;
+	const font_t *lf = L->small, *ff = L->tiny;
+	int foot_y = h - ff->h;
+	if (gfx_bpp() == 1 || w < BOOT_IMAGE_W || foot_y < BOOT_IMAGE_H)
+		return false;
+	const char *lines[2] = { l1 != NULL ? l1 : "", l2 != NULL ? l2 : "" };
+	int n = (lines[0][0] != '\0') + (lines[1][0] != '\0');
+	int gap = h >= 200 ? 6 : 2;
+	// the lines that fit under the image, the first before the second
+	while (n > 0 && BOOT_IMAGE_H + gap + n * lf->h > foot_y)
+		n--;
+	int total = BOOT_IMAGE_H + (n ? gap + n * lf->h : 0);
+	int y = (foot_y - total) / 2;
+	if (y < 0)
+		y = 0;
+	int x0 = (w - BOOT_IMAGE_W) / 2, x = 0, row = 0;
+	for (unsigned i = 0; i < sizeof boot_image_rle && row < BOOT_IMAGE_H; i++) {
+		unsigned c = boot_image_rle[i] >> 4;
+		int run = (boot_image_rle[i] & 0x0Fu) + 1;
+		if (c < sizeof boot_image_palette / sizeof boot_image_palette[0])	// 15: transparent
+			gfx_hline(x0 + x, y + row, run, (color_t)boot_image_palette[c]);
+		x += run;
+		if (x >= BOOT_IMAGE_W) {
+			x = 0;
+			row++;
+		}
+	}
+	y += BOOT_IMAGE_H + gap;
+	for (int i = 0, shown = 0; i < 2 && shown < n; i++) {
+		if (lines[i][0] == '\0')
+			continue;
+		char fit[32];
+		gfx_text_fit(lf, lines[i], w - 2, fit, sizeof fit);
+		gfx_text(lf, (w - gfx_text_width(lf, fit)) / 2, y, fit, ui_col.fg);
+		y += lf->h;
+		shown++;
+	}
+	char foot[64];
+	sbuf_t b;
+	static const char *const tails[] = { " - " W2_PRODUCT_SHORT, "" };
+	for (int i = 0; i < 2; i++) {
+		sb_init(&b, foot, sizeof foot);
+		sb_str(&b, board_name);
+		sb_str(&b, " ");
+		sb_str(&b, version);
+		sb_str(&b, tails[i]);
+		if (gfx_text_width(ff, foot) <= w)
+			break;
+	}
+	gfx_text(ff, (w - gfx_text_width(ff, foot)) / 2, foot_y, foot, ui_col.dim);
+	return true;
+}
+#endif
+
 void ui_draw_splash(const char *board_name, const char *version, const char *line1, const char *line2)
 {
 	int w = gfx_width(), h = gfx_height();
@@ -1160,7 +1223,10 @@ void ui_draw_splash(const char *board_name, const char *version, const char *lin
 		draw_w2_splash(board_name, version, line1, line2 != NULL ? line2 : "");
 		return;
 	}
-#if W2WFP_LOGO
+#if BOOT_IMAGE
+	if (ui_w2_splash == 0 && draw_boot_image(board_name, version, line1, line2))
+		return;
+#elif W2WFP_LOGO
 	if (ui_w2_splash == 0 && draw_w2_logo(board_name, version, line1, line2))
 		return;
 #endif

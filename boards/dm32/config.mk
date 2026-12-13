@@ -28,8 +28,10 @@ CONFIG_DISPLAY_INSET_BOTTOM ?= 5
 DM32_FB_BYTES := $(shell echo $$(( (240 - $(CONFIG_DISPLAY_INSET_LEFT) - $(CONFIG_DISPLAY_INSET_RIGHT) + 1) / 2 * \
 	(320 - $(CONFIG_DISPLAY_INSET_TOP) - $(CONFIG_DISPLAY_INSET_BOTTOM)) )))
 MCU_DEFS += -DGFX_FB_BYTES=$(DM32_FB_BYTES)u
-# W2WFP (docs/spec/w2wfp.md 16): the RadioWorks start screen's mark, 1.6 KB of flash
-MCU_DEFS += -DW2WFP_LOGO=1
+# The owner's start screen image in place of the RadioWorks mark (boards/dm32/boot_image_data.h, tools/boot_image.py;
+# ui_screens.c draw_boot_image), made from the 1254x1254 Mountain Man ComTech picture with:
+#   tools/boot_image.py PICTURE.png --size 216x216 --crop 22,22,1232,1232 --circle --colors 13 > boards/dm32/boot_image_data.h
+MCU_DEFS += -DBOOT_IMAGE=1
 # VOX reads the microphone level through hal_power_t.mic_level, which this board doesn't have yet
 CONFIG_VOX ?= n
 # The platform's three TCP connections; a fourth costs about 1.4 KB of main RAM. ci's maximal configuration has
