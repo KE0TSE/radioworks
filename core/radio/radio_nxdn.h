@@ -28,6 +28,7 @@ typedef struct {
 } radio_nxdn_settings_t;
 
 #define RADIO_NXDN_RAN_MAX	63
+#define RADIO_NXDN_ALIAS_MAX	14	// a Kenwood alias's characters (NXDN_ALIAS_CHARS)
 #define RADIO_NXDN_UNIT_MAX	65519u	// the IDs above are special (TS 1-B)
 
 // view flags
@@ -52,6 +53,9 @@ typedef struct {
 	uint16_t src;		// the caller's unit ID, 0 not known yet
 	uint16_t dst;		// the group or unit called
 	uint16_t talk;		// what PTT calls (the settings' tx_dst): a group, or a unit with RADIO_NXDN_TALK_UNIT
+	// W2WFP: the call heard is full rate (9600 EFR, not played: nxdn.md), and its caller's Kenwood alias ("" none)
+	bool full_rate;
+	char alias[RADIO_NXDN_ALIAS_MAX + 1];
 	// W2WFP (w2wfp.md 10): what the receiver drops, for simple mode's diagnosis line
 	uint16_t rejects;	// frames of another RAN (the engine's count, wrapping)
 	uint8_t rej_ran;	// ... the last one's RAN

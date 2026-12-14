@@ -555,6 +555,23 @@ static void testAlias(void)
 	// Superframes: VCALL, segment 1, VCALL; a late entry still finds a VCALL every second superframe
 	CHECK(sf_n == 3 && sf_msgs[0][0] == NXDN_MSG_VCALL && sf_msgs[1][0] == NXDN_MSG_PROP && sf_msgs[1][4] == 0x14 &&
 	      sf_msgs[2][0] == NXDN_MSG_VCALL, "alias superframes: %u", sf_n);
+	// Received: the four segments join to the caller's alias (FACCH1 in the first superframe)
+	CHECK(got.call.have_alias && !strcmp(got.call.alias, "W2ABC MOBILE 1"), "alias heard: '%s'", got.call.alias);
+	// The parts alone: a segment's bytes go to their place; a block whose sum disagrees is no alias
+	{
+		uint8_t blk[NXDN_ALIAS_BYTES] = { 0 }, msg[NXDN_FACCH1_BYTES];
+		char out[NXDN_ALIAS_CHARS + 1];
+		nxdn_alias_block("RW 7 ", 5, b);
+		for (uint8_t k = 0; k < NXDN_ALIAS_SEGS; k++) {
+			nxdn_alias_segment(b, k, msg);
+			CHECK(nxdn_alias_take(msg, blk) == k, "take segment %u", k);
+		}
+		CHECK(nxdn_alias_text(blk, out) && !strcmp(out, "RW 7"), "alias text: '%s'", out);
+		blk[0] ^= 1;
+		CHECK(!nxdn_alias_text(blk, out), "a bad sum is no alias");
+		msg[1] = 0x01;	// another maker's message
+		CHECK(nxdn_alias_take(msg, blk) < 0, "not Kenwood's");
+	}
 	// The release's source, for the talk confirmation (the release frame carries it in both FACCH1)
 	CHECK(rx_c.rel_count >= 1 && rx_c.rel_src == 1001, "release: %u from %u", rx_c.rel_count, rx_c.rel_src);
 	// A call without an alias sends the VCALL in every superframe, as before

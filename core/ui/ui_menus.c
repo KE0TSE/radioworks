@@ -116,9 +116,12 @@ static void hub_item(uint16_t i, ui_item_t *it)
 		TRN(TITLE_MESSAGES, "Messages"), TRN(TITLE_RECENT, "Recent"), TRN(TITLE_ZONES, "Zones"),
 		TRN(TITLE_CHANNELS, "Channels"), TRN(TITLE_TOOLS, "Tools"), TRN(TITLE_SETTINGS, "Settings"),
 		TRN(TITLE_PAGER, "Pager"), TRN(TITLE_FM_RADIO, "FM radio") };
+	static const uint8_t icons[] = { UI_ICON_CALLER, UI_ICON_CONTACTS, UI_ICON_MESSAGES, UI_ICON_RECENT, UI_ICON_ZONES,
+		UI_ICON_CHANNELS, UI_ICON_TOOLS, UI_ICON_SETTINGS, UI_ICON_PAGER, UI_ICON_RADIO };
 	uint8_t e = hub_entry(i);
 	str_copy(it->label, sizeof it->label, tr(names[e]));
 	item_num(it, e);
+	it->icon = icons[e];
 	sbuf_t b;
 	sb_init(&b, it->value, sizeof it->value);
 	if (e == HUB_MESSAGES && ui_st.unread) {
@@ -170,7 +173,7 @@ static void hub_select(uint16_t i, bool hold)
 }
 
 static const ui_scr_def_t hub_screen = {
-	.name = "hub", .flags = SF_LIST | SF_NUMBERED | SF_FIELD, .hint = TRN(HINT_1_8_OPEN_BACK, "1-8 open  Back"),
+	.name = "hub", .flags = SF_LIST | SF_NUMBERED | SF_FIELD | SF_GRID, .hint = TRN(HINT_1_8_OPEN_BACK, "1-8 open  Back"),
 	.count = hub_count, .item = hub_item, .select = hub_select,
 };
 
@@ -7685,6 +7688,13 @@ static void group_select(uint16_t i, bool hold)
 	int32_t v = ui_svc_setting_get(s->id);
 	switch (s->type) {
 	case ST_TOGGLE:
+#if CONFIG_RX_EXT
+		// W2WFP: on only past the disclaimer (radio-features.md 6.2); off at once
+		if (s->id == UI_SET_RX_EXT && !v) {
+			ui_push(SCR_RX_EXT_OK, 0);
+			break;
+		}
+#endif
 		set_store(s, !v);
 		break;
 	case ST_LIST: {
@@ -7914,6 +7924,45 @@ static const ui_scr_def_t hwopt_screen = {
 };
 #endif
 
+#if CONFIG_RX_EXT
+// ======================= W2WFP: experimental receive, the disclaimer accepted first (defaults to No) ================
+
+static uint16_t rxok_count(void) { return 2; }
+
+static void rxok_item(uint16_t i, ui_item_t *it)
+{
+	str_copy(it->label, sizeof it->label, i == 0 ? TR(RXEXT_ROW_KEEP_OFF, "No, keep it off") :
+		TR(RXEXT_ROW_ACCEPT, "I accept, turn on"));
+	if (i == 1)
+		it->flags |= UI_ITEM_WARN;
+}
+
+static void rxok_select(uint16_t i, bool hold)
+{
+	(void)hold;
+	ui_pop();
+	if (i != 1)
+		return;
+	if (ui_svc_setting_set(UI_SET_RX_EXT, 1)) {
+		ui_apply_setting(UI_SET_RX_EXT, 1);
+		ui_svc_apply(UI_SET_RX_EXT, 1);
+	} else {
+		ui_toast(TR(TOAST_SAVE_FAILED, "Couldn't save: try again"));
+	}
+}
+
+static const char *rxok_body(void)
+{
+	return TR(RXEXT_ASK, "Experimental. May not work, may damage the radio. Your own risk, no warranty. RX only.");
+}
+
+static const ui_scr_def_t rxok_screen = {
+	.name = "rxext", .flags = SF_LIST, .prefix = TRN(RXEXT_TITLE, "RX past bands"),
+	.hint = TRN(HINT_OK_CHOOSE_BACK_CANCELS, "OK choose  Back cancel"),
+	.count = rxok_count, .item = rxok_item, .select = rxok_select, .body = rxok_body,
+};
+#endif
+
 // ======================= Confirmation (destructive only, defaults to No; P7) =======================
 
 static uint16_t confirm_count(void) { return 2; }
@@ -7975,6 +8024,7 @@ static const ui_scr_def_t settings_screen = {
 };
 #define group_screen	settings_screen
 #define confirm_screen	settings_screen
+#define rxok_screen	settings_screen
 #endif
 
 // ======================= Talk target picker (SK2, quick 8) =======================
@@ -8348,6 +8398,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
 	[SCR_RECENT] = &recent_screen, [SCR_ZONES] = &channels_screen, [SCR_ZONE] = &zone_screen,
 	[SCR_TOOLS] = &tools_screen, [SCR_SETTINGS] = &settings_screen, [SCR_GROUP] = &group_screen,
 	[SCR_PICKER] = &picker_screen, [SCR_INFO] = &info_screen, [SCR_CONFIRM] = &confirm_screen,
+#if CONFIG_RX_EXT
+	[SCR_RX_EXT_OK] = &rxok_screen,
+#endif
 #if CONFIG_DMR_TRUNK
 	[SCR_INCOMING_CALL] = &incoming_call_screen,
 #endif

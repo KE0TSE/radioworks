@@ -44,7 +44,7 @@ const EQ_STYLES = ["flat", "clear", "bright", "bass", "warm", "lowcut"];
 // W2WFP (w2wfp.md 17.2): the DMR ID Database is part of the Contacts tab, not a tab of its own
 // W2WFP paging (paging.js, docs/spec/paging.md): the Paging tab builds the pagers a channel is given, and the radio's
 // Pager menu sends a page from one. The FM audio route that hears a page is built (paging.md 2.2)
-const TABS = ["radio", "w2pers", "w2zone", "w2scan", "w2pager", "zones", "talkgroups", "w2contacts", "contacts", "rxLists", "dtmfContacts", "aprs", "systems", "problems"];
+const TABS = ["radio", "w2pers", "w2zone", "w2scan", "w2pager", "channels", "zones", "talkgroups", "w2contacts", "contacts", "rxLists", "dtmfContacts", "aprs", "systems", "problems"];
 const TABLE_MAX = { channels: LIMITS.channels, zones: LIMITS.zones, contacts: LIMITS.contacts, rxLists: LIMITS.rxLists, dtmfContacts: LIMITS.dtmfContacts, aprs: LIMITS.aprs };
 
 const S = {
@@ -174,7 +174,7 @@ function refresh() {
 const NAV = [
 	["editor.nav.configuration", ["radio", "w2pager", "w2scan"]],
 	["editor.nav.programming", ["w2pers", "w2zone", "talkgroups", "w2contacts"]],
-	["editor.nav.advanced", ["zones", "systems", "contacts", "rxLists", "dtmfContacts", "aprs"], true],
+	["editor.nav.advanced", ["channels", "zones", "systems", "contacts", "rxLists", "dtmfContacts", "aprs"], true],
 ];
 // The table a tab's count comes from (W2WFP: the KPG-style screens edit the channels, zones and contacts)
 const TAB_COUNT = { w2pers: "channels", w2zone: "zones", w2scan: null, w2pager: null, talkgroups: "talkgroups", w2contacts: "w2contacts" };
@@ -424,6 +424,9 @@ function tableActions(tab, g) {
 		button(t("editor.move_down"), () => move(tab, g, 1), { disabled: !g.targets().length, quiet: true }),
 	].filter(Boolean);
 	if (numbered) out.push(button(t("editor.renumber"), () => renumber(tab), { quiet: true }));
+	// W2WFP P2.1: the master channel list puts the ticked channels in a zone at once
+	if (tab === "channels") out.splice(1, 0, button(t("editor.allch.add_to_zone", { n: g.targets().length }), () => addToZone(g),
+		{ disabled: !g.targets().length || !S.model.zones.length }));
 	// W2WFP (w2wfp.md 28): talkgroups in bulk, a trunked system's own when one is picked in the dialog
 	if (tab === "contacts") out.push(button(t("editor.w2c.import_tg"), () => openRrImport(api()), { quiet: true }));
 	out.push(...extensions.tableActions(tab, api()));
@@ -552,6 +555,27 @@ function bulkSet(tab, g) {
 			errs.textContent = err;
 			return;
 		}
+		close();
+	});
+}
+
+// W2WFP P2.1: the channels ticked in the master list (or the one focused) added to the end of a zone, each once, as
+// many as the zone has room for; one undo step
+function addToZone(g) {
+	const rows = g.targets();
+	const zones = S.model.zones;
+	if (!rows.length || !zones.length) return;
+	const pick = h("select", {}, ...zones.map((z, i) => h("option", { value: String(i) }, z.name)));
+	const errs = h("p", { class: "notice bad", hidden: true });
+	dialog(t("editor.allch.add_to_zone", { n: rows.length }), [h("label", {}, t("editor.tab.zones"), pick), errs], t("editor.apply"), (close) => {
+		const z = zones[pick.selectedIndex];
+		const add = rows.filter((r) => !z.channels.includes(r));
+		if (z.channels.length + add.length > LIMITS.zoneChannels) {
+			errs.hidden = false;
+			errs.textContent = t("editor.allch.zone_full", { name: z.name, max: LIMITS.zoneChannels });
+			return;
+		}
+		if (add.length) change(t("editor.undo.edit"), () => { z.channels.push(...add); });
 		close();
 	});
 }
@@ -1524,7 +1548,7 @@ function upgradeIddb() {
 }
 
 // W2WFP: the raw Zones and Systems tabs shown, remembered in this browser (w2wfp.md 21)
-const ADVANCED_TABS = ["zones", "systems", "contacts"];
+const ADVANCED_TABS = ["channels", "zones", "systems", "contacts"];
 function advancedPref(v) {
 	const k = "w2wfp-editor-advanced-tabs";
 	try {

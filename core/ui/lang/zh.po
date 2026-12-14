@@ -4690,6 +4690,26 @@ msgid "OK change  Back"
 msgstr "OK 改  返回"
 
 #: core/ui/ui_menus.c
+msgctxt "RXEXT_ROW_KEEP_OFF"
+msgid "No, keep it off"
+msgstr "不，保持关闭"
+
+#: core/ui/ui_menus.c
+msgctxt "RXEXT_ROW_ACCEPT"
+msgid "I accept, turn on"
+msgstr "我接受，开启"
+
+#: core/ui/ui_menus.c
+msgctxt "RXEXT_ASK"
+msgid "Experimental. May not work, may damage the radio. Your own risk, no warranty. RX only."
+msgstr "测试功能。可能无法使用，可能令电台失灵。后果自行承受，无保修。仅接收。"
+
+#: core/ui/ui_menus.c
+msgctxt "RXEXT_TITLE"
+msgid "RX past bands"
+msgstr "带外接收"
+
+#: core/ui/ui_menus.c
 msgctxt "RESET_ROW_KEEP"
 msgid "No, keep settings"
 msgstr "否，保留设置"
@@ -5588,6 +5608,11 @@ msgstr "其他通话组：不播放"
 msgctxt "CALL_HINT_MON_DMON"
 msgid "MON: digital monitor"
 msgstr "MON：数字监听"
+
+#: core/ui/ui_screens.c
+msgctxt "CALL_WHY_FULL_RATE"
+msgid "Full rate: not played"
+msgstr "全速率：不播放"
 
 #: core/ui/ui_screens.c
 msgctxt "ACTIVITY_STATE_SQUELCH_OPEN"

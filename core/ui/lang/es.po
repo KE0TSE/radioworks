@@ -4688,6 +4688,26 @@ msgid "OK change  Back"
 msgstr "OK cambiar  Atrás"
 
 #: core/ui/ui_menus.c
+msgctxt "RXEXT_ROW_KEEP_OFF"
+msgid "No, keep it off"
+msgstr "No, dejar apagado"
+
+#: core/ui/ui_menus.c
+msgctxt "RXEXT_ROW_ACCEPT"
+msgid "I accept, turn on"
+msgstr "Acepto, encender"
+
+#: core/ui/ui_menus.c
+msgctxt "RXEXT_ASK"
+msgid "Experimental. May not work, may damage the radio. Your own risk, no warranty. RX only."
+msgstr "Experimental. Puede fallar y dañar la radio. Bajo su riesgo, sin garantía. Solo RX."
+
+#: core/ui/ui_menus.c
+msgctxt "RXEXT_TITLE"
+msgid "RX past bands"
+msgstr "RX fuera de bandas"
+
+#: core/ui/ui_menus.c
 msgctxt "RESET_ROW_KEEP"
 msgid "No, keep settings"
 msgstr "No, mantener ajustes"
@@ -5586,6 +5606,11 @@ msgstr "Otro TG: no se oye"
 msgctxt "CALL_HINT_MON_DMON"
 msgid "MON: digital monitor"
 msgstr "MON: monitor digital"
+
+#: core/ui/ui_screens.c
+msgctxt "CALL_WHY_FULL_RATE"
+msgid "Full rate: not played"
+msgstr "Tasa completa: no se oye"
 
 #: core/ui/ui_screens.c
 msgctxt "ACTIVITY_STATE_SQUELCH_OPEN"

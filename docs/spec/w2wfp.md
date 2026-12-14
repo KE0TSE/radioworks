@@ -667,10 +667,16 @@ console. The meaning of `82 04` is not published; it is sent as the radios send 
   frames carry no voice: the call is 160 ms longer for the same speech.
 - **Setting**: Radio tab, **NXDN alias** (key 0x8026, up to 14 printable ASCII characters; blank sends none). Sent with
   clear calls only: an alias in the clear would name an encrypted caller. One alias for the radio, every NXDN channel.
-- **Receive**: the DM-32 ignores aliases it hears for now (to do: show a Kenwood's alias as the caller's name).
+- **Receive** (P2.1): the call layer takes each alias segment from a FACCH1 or a superframe's SACCH (`nxdn_alias_take`),
+  joins the four and keeps the text when the sum agrees (`nxdn_alias_text`; trailing spaces cut). It is the call's
+  `alias` (`nxdn_call_t`, cleared at each call start) and the view's (`radio_nxdn_view_t.alias`). Every display style
+  shows it as the caller's name when no contact names the ID; a contact's name comes first.
+- **Full rate** (P2.1): a 9600 call whose VCALL gives full rate (EFR, voice option 3) isn't played (the vocoder is half
+  rate); the view says so (`full_rate`) and every style shows "Full rate: not played", as it does for an encrypted call.
 
 Tests: `tests/host/nxdnTest.c` testAlias (the block and its sum, the segments, a call's frames and superframes, the
-voice whole, and a call without an alias as before).
+voice whole, the alias received, a bad sum and another maker's message refused, and a call without an alias as before);
+`radioCoreTest` (a far radio's alias in the view).
 
 ## 24. NXDN talk confirmation, update 20
 
@@ -1387,3 +1393,32 @@ test_bcast_channel, `uiFlowTest` (W FM radio flows), `site/tests/w2wfp.test.mjs`
 
 The same update: the page's sidetone plays once the carrier is down (paging.md 6), and the settings area's continuation
 holds about 500 trunked talkgroups (codeplug-settings.md 2.4; 1.9.11).
+
+## 48. P2.1: the master channel list, experimental 700/800 MHz receive
+
+- **All channels** (CPS, `editor/app.js`, `views.js`): the channels table, back as the first of the advanced tabs
+  (`ADVANCED_TABS`). Every channel, whatever its mode, kind, system or zone; filter, sort, edit in place and bulk edit
+  as in any table. A read-only **Zones** column (`inZones`) names the zones that hold the channel, or "(no zone)".
+  **Add to zone** puts the checked channels (or the focused one) at the end of a zone, each once, refused whole when
+  the zone would pass `LIMITS.zoneChannels`; one undo step. Tests: `site/tests/w2wfp.test.mjs`.
+- **Experimental receive** ([radio-features.md](radio-features.md) 6.2, the radio's hardware page): the board's
+  receive-only ranges reach 700/800 MHz public safety, the US cellular bands left out. Every receive mode works there;
+  the setting is turned on past a disclaimer screen (`rxext`). The CPS warns on such a channel (`ext_rx`) and imports
+  rows there receive only (`EXT_RX_HZ` in `codeplug/model.js`). Tests: `radioCoreTestP25` (`test_rx_ext_digital`),
+  `uiFlowTest` (the disclaimer flows), `site/tests/w2wfp.test.mjs`.
+
+## 49. P2.1: Modern's menu as a grid of tiles
+
+The menu (screen `hub`) carries `SF_GRID`: in the Modern style, on a color display at least `UI_TALL_PX` high, the list
+draws as tiles (`ui_draw_grid`, ui_screens.c) and stays a list otherwise, or where a tile would be under 24 px.
+
+| Item | Rule |
+|---|---|
+| Layout | 3 columns by 3 rows, nine to a page; the page is the focus's; dots under the grid when there is more than one page |
+| Tile | a rounded square in the entry's color, its picture in white (`UI_ICON_*`, drawn from shapes, no bitmaps), the name under it in the small font, or the tiny one where "Contacts" won't fit a third of the screen |
+| Focus | a ring in the theme's focus color, the name in the full text color (the others dimmed) |
+| Marks | a dimmed entry's tile is gray; a warning (unread messages) puts a dot on the tile's corner |
+| Keys | as the list: Up and Down step the focus, OK opens, the digits open by number |
+
+A list screen opts in with `SF_GRID` and sets each row's `icon` (`ui_item_t`). Tests: `uiFlowTest` (the grid's flows:
+it draws, Down and OK, a number).

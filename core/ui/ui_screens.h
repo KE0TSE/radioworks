@@ -233,7 +233,12 @@ typedef struct {
 	char value[44];		// may hold text alternates (font.h); an empty last alternate leaves the value out
 	char num;		// key shown before the label ('1'..'9', '0'), 0 = none
 	uint8_t flags;
+	uint8_t icon;		// W2WFP: the tile's picture on a grid screen (UI_ICON_*), 0 = none
 } ui_item_t;
+
+// W2WFP: the pictures a grid screen's tiles draw (SF_GRID, ui_draw_grid)
+enum { UI_ICON_NONE, UI_ICON_CALLER, UI_ICON_CONTACTS, UI_ICON_MESSAGES, UI_ICON_RECENT, UI_ICON_ZONES,
+       UI_ICON_CHANNELS, UI_ICON_TOOLS, UI_ICON_SETTINGS, UI_ICON_PAGER, UI_ICON_RADIO, UI_ICON_COUNT };
 
 typedef void (*ui_item_fn)(uint16_t i, ui_item_t *it);
 
@@ -250,6 +255,8 @@ typedef struct {
 } ui_list_t;
 
 void ui_draw_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l);
+// W2WFP: the list as a grid of icon tiles, nine to a page: false where the style or display doesn't draw one
+bool ui_draw_grid(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l);
 // A page of text (About, a message) in the smallest font, word-wrapped, never shortened: lines from *first on (clamped
 // so the last page is full). labels: a line's "Label:" is dim (not in a message, whose sender wrote the colons). The
 // status strip only while the radio isn't idle. Returns the largest *first (0: all fits)

@@ -28,6 +28,7 @@ static void bit_put(uint8_t *p, uint16_t i, uint8_t b)
 static void call_start(nxdn_call_rx_t *c, const nxdn_rx_frame_t *f, bool late)
 {
 	memset(&c->call, 0, sizeof c->call);
+	c->alias_segs = 0;
 	c->call.late = late;
 	c->call.ran = f->sacch_errs >= 0 ? NXDN_SR_RAN(f->sacch[0]) : c->rx.ran;
 	c->call.rssi_dbm = f->rssi_dbm;
@@ -91,6 +92,22 @@ static void on_msg(nxdn_call_rx_t *c, const nxdn_rx_frame_t *f, const uint8_t *m
 				c->sink->update(&c->call, c->ctx);
 		}
 		break;
+	case NXDN_MSG_PROP: {
+		// W2WFP (w2wfp.md 23): a Kenwood alias segment, from the FACCH1 or a superframe's SACCH
+		int seg = c->active && !c->call.have_alias ? nxdn_alias_take(msg, c->alias_blk) : -1;
+		if (seg < 0)
+			break;
+		c->alias_segs |= (uint8_t)(1u << seg);
+		if (c->alias_segs == (1u << NXDN_ALIAS_SEGS) - 1u) {
+			c->alias_segs = 0;
+			if (nxdn_alias_text(c->alias_blk, c->call.alias)) {
+				c->call.have_alias = true;
+				if (c->sink->update)
+					c->sink->update(&c->call, c->ctx);
+			}
+		}
+		break;
+	}
 	case NXDN_MSG_TX_REL:
 		// W2WFP (w2wfp.md 24): who it releases, kept for the talk confirmation
 		if (nxdn_vcall_parse(msg, &v)) {
@@ -436,6 +453,36 @@ void nxdn_alias_segment(const uint8_t block[NXDN_ALIAS_BYTES], uint8_t seg, uint
 	out[3] = 0x04;
 	out[4] = (uint8_t)((seg + 1) << 4 | NXDN_ALIAS_SEGS);
 	memcpy(&out[5], &block[4 * seg], 4);
+}
+
+int nxdn_alias_take(const uint8_t *msg, uint8_t block[NXDN_ALIAS_BYTES])
+{
+	if (msg[0] != NXDN_MSG_PROP || msg[1] != NXDN_MFID_KENWOOD || msg[2] != 0x82 || msg[3] != 0x04 ||
+	    (msg[4] & 0x0F) != NXDN_ALIAS_SEGS)
+		return -1;
+	uint8_t seg = (uint8_t)(msg[4] >> 4);
+	if (seg < 1 || seg > NXDN_ALIAS_SEGS)
+		return -1;
+	seg--;
+	memcpy(&block[4 * seg], &msg[5], 4);
+	return seg;
+}
+
+bool nxdn_alias_text(const uint8_t block[NXDN_ALIAS_BYTES], char *out)
+{
+	uint16_t sum = 0;
+	uint8_t n = 0;
+
+	for (uint8_t i = 0; i < NXDN_ALIAS_CHARS; i++)
+		sum = (uint16_t)(sum + block[i]);
+	if (sum != (uint16_t)(block[NXDN_ALIAS_CHARS] << 8 | block[NXDN_ALIAS_CHARS + 1]))
+		return false;
+	for (uint8_t i = 0; i < NXDN_ALIAS_CHARS && block[i] != 0; i++)
+		out[n++] = block[i] >= 0x20 && block[i] <= 0x7E ? (char)block[i] : ' ';
+	while (n > 0 && out[n - 1] == ' ')
+		n--;
+	out[n] = '\0';
+	return n > 0;
 }
 
 void nxdn_call_tx_alias(nxdn_call_tx_t *t, const char *text, uint8_t len)

@@ -269,16 +269,17 @@ test("EZ Importer: a row outside the radio's bands is left out whole and counted
 	const { empty } = await import("../static/js/codeplug/model.js");
 	const H = ["Frequency", "Tone", "Alpha Tag", "Mode", "Tag"].join("\t");
 	const row = (...c) => c.join("\t");
-	// An air traffic control table: the air band rows import (AM), the military air and 700 MHz ones are no channel
+	// An air traffic control table: the air band rows import (AM), the military air ones are no channel. W2WFP P2.1:
+	// an 800 MHz row comes in receive only, counted as experimental receive (radio-features.md 6.2)
 	const text = ["Air Traffic Control", H, row("123.800", "", "TWR", "AM", "Aircraft"),
 		row("236.500", "", "MIL", "AM", "Aircraft"), row("317.600", "", "MIL2", "AM", "Aircraft"),
-		row("857.0125", "", "700 PS", "P25", "Public Safety")].join("\n");
+		row("857.0125", "", "800 PS", "P25", "Public Safety")].join("\n");
 	const m = empty();
 	const r = importRr(m, parseRr(text));
-	assert.deepEqual(m.channels.map((c) => c.name), ["TWR"], "only the row in the air band");
-	assert.equal(m.channels[0].rxOnly, true);
-	assert.deepEqual(r.counts, { channels: 1, zones: 1, contacts: 0 });
-	assert.deepEqual(r.notes.find((x) => x.code === "out_of_band"), { code: "out_of_band", n: 3 });
+	assert.deepEqual(m.channels.map((c) => c.name), ["TWR", "800 PS"], "the air band row and the 800 MHz one");
+	assert.ok(m.channels.every((c) => c.rxOnly));
+	assert.deepEqual(r.notes.find((x) => x.code === "out_of_band"), { code: "out_of_band", n: 2 });
+	assert.deepEqual(r.notes.find((x) => x.code === "ext_rx"), { code: "ext_rx", n: 1 });
 
 	// Nothing the radio can tune: the error still carries the notes, so the dialog can say why every row went
 	assert.throws(() => importRr(empty(), parseRr(["Mil", H, row("236.500", "", "MIL", "AM", "Aircraft")].join("\n"))),
@@ -288,8 +289,9 @@ test("EZ Importer: a row outside the radio's bands is left out whole and counted
 	const sheet = ["Name,RX Frequency,TX Frequency,Mode", "Tower,123.800,123.800,FM", "High,857.0125,857.0125,DMR"].join("\n");
 	const sm = empty();
 	const sr = importSheet(sm, parseSheet(sheet));
-	assert.deepEqual(sm.channels.map((c) => c.name), ["Tower"]);
-	assert.deepEqual(sr.notes.find((x) => x.code === "out_of_band"), { code: "out_of_band", n: 1 });
+	assert.deepEqual(sm.channels.map((c) => c.name), ["Tower", "High"]);
+	assert.equal(sm.channels[1].rxOnly, true, "experimental receive: never transmit");
+	assert.deepEqual(sr.notes.find((x) => x.code === "ext_rx"), { code: "ext_rx", n: 1 });
 });
 
 test("RadioReference: the CSV download and a talkgroup table", async () => {
@@ -1775,4 +1777,35 @@ test("talkgroup personalities draw with their group", async () => {
 	all.filter((x) => x.tag === "tr" && x.on.click)[1].on.click();	// pick the trunked system
 	assert.ok(all.some((x) => x.tag === "td" && x.kids.includes("1  Fire 1")), "the list shows the talkgroup");
 	assert.ok(all.some((x) => x.tag === "input" && x.attrs?.value === 1), "the editor shows its ID");
+});
+
+// W2WFP P2.1 (radio-features.md 6.2): a channel in the experimental 700/800 MHz receive range is a warning, never an
+// error, and never the plain out-of-band one; the cellular bands stay out of it
+test("experimental receive: 700/800 MHz channels warn, the cellular bands don't count", async () => {
+	const { empty, newChannel, validate, extRxBand } = await import("../static/js/codeplug/model.js");
+	assert.ok(extRxBand(769118750) && extRxBand(851012500) && extRxBand(868987500));
+	assert.ok(!extRxBand(824500000) && !extRxBand(869012500) && !extRxBand(440000000));
+	const m = empty();
+	const c = newChannel({ name: "800 PS", rxHz: 851012500, txHz: 851012500, rxOnly: true });
+	m.channels.push(c);
+	const p = validate(m, { bands: [[136000000, 174000000], [400000000, 480000000]] });
+	const mine = p.filter((x) => x.item === c);
+	assert.ok(mine.some((x) => x.code === "ext_rx" && x.level === "warning"));
+	assert.ok(!mine.some((x) => x.code === "out_of_band" || x.level === "error"));
+});
+
+// W2WFP P2.1: the master channel list's Zones column names every zone a channel is in, and marks one in none
+test("All channels: the Zones column, and a channel in no zone marked", async () => {
+	const { empty, newChannel } = await import("../static/js/codeplug/model.js");
+	const { columns } = await import("../static/js/editor/views.js");
+	const m = empty();
+	const a = newChannel({ name: "A", rxHz: 446000000, txHz: 446000000 });
+	const b = newChannel({ name: "B", rxHz: 446100000, txHz: 446100000 });
+	m.channels.push(a, b);
+	m.zones.push({ name: "Local", channels: [a] }, { name: "Precincts", channels: [a] });
+	const t = (k) => k;
+	const col = columns("channels", m, t).find((c) => c.key === "inZones");
+	assert.ok(col && col.readOnly);
+	assert.equal(col.get(a), "Local, Precincts");
+	assert.equal(col.get(b), "editor.allch.no_zone");
 });

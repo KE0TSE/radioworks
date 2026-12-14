@@ -2399,6 +2399,8 @@ static void draw_dmr_call(const radio_view_t *v, const ui_state_t *s)
 // A P25 or NXDN call coming in (air_call): whether one is heard now, and its fields
 typedef struct {
 	bool played, enc, unit;
+	bool full_rate;		// NXDN 9600 full rate: the vocoder's mode is half rate only
+	const char *alias;	// the caller's own name sent over the air ("" none)
 	uint32_t src, dst;
 } air_call_t;
 
@@ -2410,6 +2412,8 @@ static bool air_call(const radio_view_t *v, air_call_t *c)
 		c->played = (p->flags & RADIO_P25_PLAYED) != 0;
 		c->enc = (p->flags & RADIO_P25_ENC) != 0;
 		c->unit = (p->flags & RADIO_P25_UNIT) != 0;
+		c->full_rate = false;
+		c->alias = "";
 		c->src = p->src;
 		c->dst = p->dst;
 		return true;
@@ -2421,6 +2425,8 @@ static bool air_call(const radio_view_t *v, air_call_t *c)
 		c->played = (n->flags & RADIO_NXDN_PLAYED) != 0;
 		c->enc = (n->flags & RADIO_NXDN_ENC) != 0;
 		c->unit = (n->flags & RADIO_NXDN_UNIT) != 0;
+		c->full_rate = n->full_rate;
+		c->alias = n->alias;
 		c->src = n->src;
 		c->dst = n->dst;
 		return true;
@@ -2431,6 +2437,16 @@ static bool air_call(const radio_view_t *v, air_call_t *c)
 	return false;
 }
 
+// Why a call heard isn't played, as every style says it
+static const char *air_why(const air_call_t *c)
+{
+	if (c->enc)
+		return TR(CALL_WHY_ENCRYPTED, "Encrypted: not played");
+	if (c->full_rate)
+		return TR(CALL_WHY_FULL_RATE, "Full rate: not played");
+	return TR(CALL_WHY_OTHER_TG, "Other TG: not played");
+}
+
 // Why the call isn't played, else who calls and where ("ID 1234 > TG 1", "ID 1234 > Private to 5678"; the ID is
 // missing until the call's link control is read)
 static void air_call_line(const air_call_t *c, const font_t *f, int y)
@@ -2439,8 +2455,7 @@ static void air_call_line(const air_call_t *c, const font_t *f, int y)
 	sbuf_t b;
 
 	if (!c->played) {
-		gfx_text_fit(f, c->enc ? TR(CALL_WHY_ENCRYPTED, "Encrypted: not played") :
-			TR(CALL_WHY_OTHER_TG, "Other TG: not played"), gfx_width(), fit, sizeof fit);
+		gfx_text_fit(f, air_why(c), gfx_width(), fit, sizeof fit);
 		gfx_text(f, 0, y, fit, ui_col.warn);
 		return;
 	}
@@ -2860,10 +2875,12 @@ static bool draw_w2_call(const radio_view_t *v, const ui_state_t *s)
 		if (dst == v->air_dst_id)
 			dst_name = v->air_dst_name;
 		sb_init(&b, name, sizeof name);
-		if (src != 0 && src == v->air_src_id)
+		if (src != 0 && src == v->air_src_id && v->air_src_name[0])
 			sb_str(&b, v->air_src_name);
+		else
+			sb_str(&b, ac.alias);	// no contact: the name the caller's radio sends
 		if (!ac.played)
-			why = ac.enc ? TR(CALL_WHY_ENCRYPTED, "Encrypted: not played") : TR(CALL_WHY_OTHER_TG, "Other TG: not played");
+			why = air_why(&ac);
 	}
 #endif
 	if (!rx)
@@ -3971,6 +3988,157 @@ int ui_list_rows(const ui_list_t *l)
 	return n < 1 ? 1 : n;
 }
 
+#if CONFIG_W2_STYLES
+// ======================= W2WFP: the Modern style's grid of tiles (w2wfp.md 49) =======================
+
+// A disc, by rows (the icons are small, so a pixel test per row is cheap)
+static void disc(int cx, int cy, int r, color_t c)
+{
+	for (int dy = -r; dy <= r; dy++) {
+		int dx = 0;
+		while ((dx + 1) * (dx + 1) + dy * dy <= r * r)
+			dx++;
+		gfx_hline(cx - dx, cy + dy, 2 * dx + 1, c);
+	}
+}
+
+static void ring(int cx, int cy, int r, int t, color_t c, color_t bg)
+{
+	disc(cx, cy, r, c);
+	disc(cx, cy, r - t, bg);
+}
+
+// The picture of a tile, in white, centered on (cx, cy) in a tile of size n. Shapes only: no bitmaps to store
+static void grid_icon(uint8_t icon, int cx, int cy, int n, color_t fg, color_t bg)
+{
+	int u = n / 10;		// one unit: a line's width
+	if (u < 2)
+		u = 2;
+	switch (icon) {
+	case UI_ICON_CALLER:	// a person, and the arrow of a call heard
+	case UI_ICON_CONTACTS:	// a person
+		disc(cx, cy - 2 * u, (3 * u) / 2 + 1, fg);
+		gfx_round_fill(cx - 3 * u, cy, 6 * u, 3 * u, fg);
+		if (icon == UI_ICON_CALLER) {
+			gfx_fill(cx + 2 * u, cy - 3 * u, 2 * u, u, fg);
+			gfx_fill(cx + 2 * u, cy - 3 * u, u, 2 * u, fg);
+		}
+		break;
+	case UI_ICON_MESSAGES:	// a speech bubble
+		gfx_round_fill(cx - 3 * u, cy - 3 * u, 6 * u, 4 * u, fg);
+		gfx_fill(cx - 2 * u, cy + u, u, u, fg);
+		gfx_fill(cx - 2 * u, cy + 2 * u, u / 2 + 1, u / 2 + 1, fg);
+		break;
+	case UI_ICON_RECENT:	// a clock
+		ring(cx, cy, 3 * u, u, fg, bg);
+		gfx_fill(cx - u / 2, cy - 2 * u, u, 2 * u, fg);
+		gfx_fill(cx - u / 2, cy - u / 2, (3 * u) / 2, u, fg);
+		break;
+	case UI_ICON_ZONES:	// stacked layers
+		for (int k = 0; k < 3; k++)
+			gfx_round_fill(cx - 3 * u + k * u / 2, cy - 3 * u + 2 * k * u, 6 * u - k * u, u + 1, fg);
+		break;
+	case UI_ICON_CHANNELS:	// a list
+		for (int k = 0; k < 3; k++) {
+			gfx_fill(cx - 3 * u, cy - 2 * u + 2 * k * u, u, u, fg);
+			gfx_fill(cx - u, cy - 2 * u + 2 * k * u, 4 * u, u, fg);
+		}
+		break;
+	case UI_ICON_TOOLS:	// two sliders
+		gfx_fill(cx - 3 * u, cy - u - u / 2, 6 * u, u / 2 + 1, fg);
+		gfx_fill(cx - 3 * u, cy + u, 6 * u, u / 2 + 1, fg);
+		gfx_round_fill(cx - 2 * u, cy - 2 * u - u / 2, u + 1, 2 * u + 1, fg);
+		gfx_round_fill(cx + u, cy, u + 1, 2 * u + 1, fg);
+		break;
+	case UI_ICON_SETTINGS:	// a cog: a ring and its teeth
+		gfx_fill(cx - u / 2, cy - 4 * u + u / 2, u + 1, 7 * u, fg);
+		gfx_fill(cx - 4 * u + u / 2, cy - u / 2, 7 * u, u + 1, fg);
+		ring(cx, cy, 3 * u - u / 2, u + 1, fg, bg);
+		disc(cx, cy, u - u / 3, bg);
+		break;
+	case UI_ICON_PAGER:	// a bell
+		gfx_round_fill(cx - 2 * u, cy - 3 * u, 4 * u, 4 * u, fg);
+		gfx_fill(cx - 3 * u, cy + u, 6 * u, u, fg);
+		disc(cx, cy + 2 * u + u / 2, u / 2 + 1, fg);
+		break;
+	case UI_ICON_RADIO:	// a broadcast radio: its body, speaker and antenna
+		gfx_round_fill(cx - 3 * u, cy - u, 6 * u, 4 * u, fg);
+		ring(cx - u, cy + u, u + u / 2, u / 2 + 1, bg, fg);
+		gfx_fill(cx + u, cy, u + u / 2, u / 2 + 1, bg);
+		gfx_fill(cx + u, cy + u, u + u / 2, u / 2 + 1, bg);
+		for (int k = 0; k < 3 * u; k++)
+			gfx_pixel(cx - 2 * u + k, cy - u - 1 - k * 2 / 3, fg);
+		break;
+	default:
+		break;
+	}
+}
+
+// Each picture's tile color: distinct in lightness too, the label under it says what it is (P5)
+static color_t grid_tint(uint8_t icon)
+{
+	static const color_t tints[UI_ICON_COUNT] = {
+		RGB565(110, 120, 130), RGB565(47, 111, 208), RGB565(37, 150, 190), RGB565(56, 160, 90),
+		RGB565(122, 92, 200), RGB565(20, 140, 140), RGB565(50, 130, 70), RGB565(200, 120, 20),
+		RGB565(95, 94, 90), RGB565(200, 60, 60), RGB565(150, 90, 30),
+	};
+	return icon < UI_ICON_COUNT ? tints[icon] : tints[0];
+}
+
+bool ui_draw_grid(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l)
+{
+	if (s == NULL || s->w2_style != UI_W2_STYLE_MODERN || gfx_bpp() == 1 || gfx_height() < UI_TALL_PX || l->count == 0)
+		return false;
+	const font_t *f = ui_layout.small;
+	int w = gfx_width();
+	// The labels in the smaller font where the usual one won't fit a third of the screen ("Contacts")
+	if (ui_layout.tiny != NULL && gfx_text_width(f, "Contacts") > w / 3 - 4)
+		f = ui_layout.tiny;
+	gfx_clear(ui_col.bg);
+	int y0 = ui_draw_top(v, s, l->prefix, l->name), y1 = list_bottom(s);	// a menu: no Find header
+	uint16_t pages = (uint16_t)((l->count + 8) / 9), page = (uint16_t)(l->focus / 9);
+	int dots = pages > 1 ? 10 : 0;
+	int cell_w = w / 3, cell_h = (y1 - y0 - dots) / 3;
+	int n = cell_h - f->h - 8;
+	if (n > cell_w - 16)
+		n = cell_w - 16;
+	if (n < 24)
+		return false;	// too small for tiles: the list
+	static ui_item_t it;	// static: the UI task's stack (stack-check)
+	for (uint16_t k = 0; k < 9; k++) {
+		uint16_t i = (uint16_t)(page * 9u + k);
+		if (i >= l->count)
+			break;
+		memset(&it, 0, sizeof it);
+		l->item(i, &it);
+		int cx = (k % 3) * cell_w + cell_w / 2, ty = y0 + (k / 3) * cell_h + 3;
+		int tx = cx - n / 2;
+		color_t tint = (it.flags & UI_ITEM_DIM) ? ui_col.dim : grid_tint(it.icon);
+		if (i == l->focus)
+			gfx_round_fill(tx - 3, ty - 3, n + 6, n + 6, ui_col.focus);
+		gfx_round_fill(tx, ty, n, n, tint);
+		grid_icon(it.icon, cx, ty + n / 2, n, RGB565(255, 255, 255), tint);
+		if (it.flags & UI_ITEM_WARN)	// something new (unread messages): a dot on the tile's corner
+			disc(tx + n - 4, ty + 4, 4, ui_col.warn);
+		char fit[16];
+		gfx_text_fit(f, it.label, cell_w - 2, fit, sizeof fit);
+		gfx_text(f, cx - gfx_text_width(f, fit) / 2, ty + n + 3, fit, i == l->focus ? ui_col.fg : ui_col.dim);
+	}
+	for (uint16_t p = 0; p < pages && dots; p++)
+		disc(w / 2 - (int)(pages - 1) * 6 + (int)p * 12, y1 - dots / 2 - 1, 3, p == page ? ui_col.fg : ui_col.line);
+	ui_draw_bottom(s, l->hint);
+	return true;
+}
+#else
+bool ui_draw_grid(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l)
+{
+	(void)v;
+	(void)s;
+	(void)l;
+	return false;
+}
+#endif
+
 void ui_draw_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l)
 {
 	const ui_layout_t *L = &ui_layout;
@@ -4781,7 +4949,7 @@ void ui_w2_facts(const radio_view_t *v, const ui_state_t *s, ui_w2_facts_t *f)
 	f->waiting = f->tx && v->ch.mode == RADIO_MODE_DMR && v->dmr.state == RDMR_TX_WAIT;
 #endif
 #if CONFIG_AIR
-	air_call_t ac;
+	static air_call_t ac;	// static: the UI task's stack has little to spare on this path (stack-check)
 	if (!f->rx && v->state == RS_RX && air_call(v, &ac)) {
 		f->rx = true;
 		src = ac.src;
@@ -4789,27 +4957,31 @@ void ui_w2_facts(const radio_view_t *v, const ui_state_t *s, ui_w2_facts_t *f)
 		group = !ac.unit;
 		if (dst == v->air_dst_id)
 			dst_name = v->air_dst_name;
-		if (src != 0 && src == v->air_src_id) {
-			sb_init(&b, name, sizeof name);
+		sb_init(&b, name, sizeof name);
+		if (src != 0 && src == v->air_src_id && v->air_src_name[0])
 			sb_str(&b, v->air_src_name);
-		}
+		else
+			sb_str(&b, ac.alias);	// no contact: the name the caller's radio sends
 #if CONFIG_NXDN
 		f->emergency = v->ch.mode == RADIO_MODE_NXDN && v->nxdn.emergency;
 #endif
 		if (!ac.played) {	// heard, not played: why, as Standard says it
-			f->note = ac.enc ? TR(CALL_WHY_ENCRYPTED, "Encrypted: not played") :
-				TR(CALL_WHY_OTHER_TG, "Other TG: not played");
+			f->note = air_why(&ac);
 			f->note_warn = true;
 		}
 	}
 #if CONFIG_P25_TRUNK
-	// A trunked channel's state between calls, as Standard's talk line says it
+	// A trunked channel's state between calls, as Standard's talk line says it. Simple mode (w2_home) shows only a
+	// denial: "Finding system" or "Control channel" is the system's business, not the user's (Will, 2026-12-13)
 	if (!f->rx && !f->tx && v->ch.mode == RADIO_MODE_P25 && v->ch.kind == CODEPLUG_KIND_P25_TRUNK &&
 	    v->p25.trunk != RADIO_P25_TRUNK_OFF) {
 		static char state[32];
 		sb_init(&b, state, sizeof state);
-		f->note_warn = p25t_state(v, &b) == 3;
-		f->note = state;
+		bool warn = p25t_state(v, &b) == 3;
+		if (warn || !s->w2_home) {
+			f->note_warn = warn;
+			f->note = state;
+		}
 	}
 #endif
 	if (v->ch.mode != RADIO_MODE_DMR && v->air_src_id != 0)

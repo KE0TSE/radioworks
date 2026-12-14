@@ -36,10 +36,13 @@ static const band_t bands[] = {
 	{ 65000000, 108000000, false },		// the broadcast band (airband-and-broadcast.md 4)
 #endif
 #if CONFIG_RX_EXT
-	// Receive only past the rated bands, while the user turns it on: the FD6818 band table (hardware-dm32.md 8.3). Keep these last
+	// Receive only past the rated bands, while the user turns it on: the FD6818 band table (hardware-dm32.md 8.3). Keep these last.
+	// W2WFP P2.1: on to 869 MHz for 700/800 MHz public safety, the table's top row past 740; the US cellular bands
+	// (824-849 and 869-894 MHz) left out, as a receiver may not tune them (47 CFR 15.121)
 	{ 16000000, 65000000, false },
 	{ 174000000, 400000000, false },
-	{ 480000000, 740000000, false },
+	{ 480000000, 823999999, false },
+	{ 849000001, 868999999, false },
 #endif
 };
 
@@ -99,7 +102,7 @@ const board_t board = {
 	.bands = bands,
 	.band_count = sizeof(bands) / sizeof(bands[0]),
 #if CONFIG_RX_EXT
-	.rx_ext_count = 3,
+	.rx_ext_count = 4,
 	.rx_ext_on = &rx_ext_on,
 #endif
 	.power_count = sizeof(power_names) / sizeof(power_names[0]),

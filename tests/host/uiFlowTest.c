@@ -409,6 +409,18 @@ static const flow_t flows[] = {
 	{ "S freq trim: past 10.0 ppm is refused", "trim ok 7 up ok up ok 1 0", "1", "toast=Up_to_10.0", 1, false },
 	{ "S freq trim: OK leaves", "trim ok 7 up ok up ok", "ok", "screen=group shows=Freq_trim", 1, false },
 	{ "S no freq trim without the hook", "", "ok 7 up ok", "hides=Freq_trim", 4, false },
+#if CONFIG_W2_STYLES
+	// W2WFP P2.1 (w2wfp.md 49): Modern draws the menu as a grid of tiles; it still opens by number and OK
+	{ "M menu as a grid", "style:modern", "ok", "screen=hub shows=Messages", 1, false },
+	{ "M grid: down moves, OK opens", "style:modern ok", "down ok", "screen=messages", 2, false },
+	{ "M grid: a number opens", "style:modern ok", "5", "screen=channels", 1, false },
+#endif
+	// W2WFP P2.1 (radio-features.md 6.2): RX past bands goes on only past the disclaimer, which defaults to No
+	{ "S RX past bands asks first", "rxext ok 7 up ok up", "ok",
+	  "screen=rxext shows=Experimental focus=No,_keep_it_off", 3, false },
+	{ "S RX past bands: No keeps it off", "rxext ok 7 up ok up ok", "ok", "screen=group set79=0", 1, false },
+	{ "S RX past bands: accepting turns it on", "rxext ok 7 up ok up ok down", "ok", "screen=group set79=1", 2, false },
+	{ "S RX past bands: off at once", "rxext ok 7 up ok up ok down ok back ok up", "ok", "screen=group set79=0", 1, false },
 #if CONFIG_BACKLIGHT_TEST
 	// Settings > Advanced > Backlight tests, under Diagnostics. The sim's display has the raw hooks (4096 counts, three
 	// rates, 7324 Hz standard), so the compare value page comes first
@@ -1560,8 +1572,10 @@ static const flow_t flows_w2[] = {
 	  "screen=home hides=NOT_PLAYED", 0, false },
 	{ "W2 Tactical Home: a trunked system being found", W2_DARK "style:tactical " W2_P25, "p25t:1",
 	  "screen=home shows=FINDING_SYSTEM", 0, false },
-	{ "W2 Tactical simple: the trunked state too", W2_DARK "w2home style:tactical " W2_P25, "p25t:2",
-	  "screen=home shows=CONTROL_CHANNEL", 0, false },
+	{ "W2 Tactical simple: no trunked state", W2_DARK "w2home style:tactical " W2_P25, "p25t:2",
+	  "screen=home hides=CONTROL_CHANNEL", 0, false },
+	{ "W2 Modern simple: no trunked state", W2_DARK "w2home style:modern " W2_P25, "p25t:1",
+	  "screen=home hides=Finding_system", 0, false },
 	{ "W2 Modern Home: an encrypted call not played says so", W2_DARK "style:modern " W2_P25, "p25rx:3101234,7,e",
 	  "screen=home shows=Encrypted:_not_played", 0, false },
 	{ "W2 Modern Home: a trunked system being found", W2_DARK "style:modern " W2_P25, "p25t:1",

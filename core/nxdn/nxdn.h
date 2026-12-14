@@ -198,6 +198,9 @@ typedef struct {
 	bool iv;		// a VCALL_IV was seen (DES or AES)
 	nxdn_vcall_t vcall;
 	int16_t rssi_dbm;
+	// W2WFP (w2wfp.md 23): the caller's Kenwood alias, once its four segments are in and their sum agrees
+	bool have_alias;
+	char alias[NXDN_ALIAS_CHARS + 1];
 } nxdn_call_t;
 
 typedef struct {
@@ -232,6 +235,9 @@ typedef struct {
 	// repeater's release carries the talker's unit ID, which is how a radio knows the repeater took its call
 	uint16_t rel_src;
 	uint16_t rel_count;
+	// W2WFP (w2wfp.md 23): the alias segments as they come in (bit k of alias_segs: segment k)
+	uint8_t alias_blk[NXDN_ALIAS_BYTES];
+	uint8_t alias_segs;
 	nxdn_call_stats_t stats;
 } nxdn_call_rx_t;
 
@@ -278,5 +284,11 @@ void nxdn_call_tx_alias(nxdn_call_tx_t *t, const char *text, uint8_t len);
 // The alias block (text, NUL padding, sum) and segment seg (0..3) as a message
 void nxdn_alias_block(const char *text, uint8_t len, uint8_t out[NXDN_ALIAS_BYTES]);
 void nxdn_alias_segment(const uint8_t block[NXDN_ALIAS_BYTES], uint8_t seg, uint8_t out[NXDN_FACCH1_BYTES]);
+// The reverse: a received message that is an alias segment puts its four bytes into block and returns the segment
+// (0..3), else -1
+int nxdn_alias_take(const uint8_t *msg, uint8_t block[NXDN_ALIAS_BYTES]);
+// The text of a whole block into out (NUL ended, NXDN_ALIAS_CHARS + 1 bytes): false if its sum doesn't agree or it
+// holds no text
+bool nxdn_alias_text(const uint8_t block[NXDN_ALIAS_BYTES], char *out);
 
 #endif

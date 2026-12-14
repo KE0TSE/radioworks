@@ -1971,7 +1971,7 @@ static const char *list_title_name(const ui_scr_def_t *d)
 	return d->title != NULL ? d->title() : NULL;
 }
 
-static void list_draw(const ui_scr_def_t *d)
+__attribute__((noinline)) static void list_draw(const ui_scr_def_t *d)	// kept out of ui_app_tick's frame (stack-check)
 {
 	ui_frame_t *f = &stack[sp];
 	static char header[24];
@@ -2004,6 +2004,8 @@ static void list_draw(const ui_scr_def_t *d)
 		sb_chr(&b, '_');
 		l.header = header;
 	}
+	if ((d->flags & SF_GRID) && ui_draw_grid(view, &ui_st, &l))
+		return;
 	ui_draw_list(view, &ui_st, &l);
 }
 
