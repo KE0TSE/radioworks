@@ -3988,6 +3988,157 @@ int ui_list_rows(const ui_list_t *l)
 	return n < 1 ? 1 : n;
 }
 
+#if CONFIG_W2_STYLES
+// ======================= W2WFP: the Modern style's grid of tiles (w2wfp.md 49) =======================
+
+// A disc, by rows (the icons are small, so a pixel test per row is cheap)
+static void disc(int cx, int cy, int r, color_t c)
+{
+	for (int dy = -r; dy <= r; dy++) {
+		int dx = 0;
+		while ((dx + 1) * (dx + 1) + dy * dy <= r * r)
+			dx++;
+		gfx_hline(cx - dx, cy + dy, 2 * dx + 1, c);
+	}
+}
+
+static void ring(int cx, int cy, int r, int t, color_t c, color_t bg)
+{
+	disc(cx, cy, r, c);
+	disc(cx, cy, r - t, bg);
+}
+
+// The picture of a tile, in white, centered on (cx, cy) in a tile of size n. Shapes only: no bitmaps to store
+static void grid_icon(uint8_t icon, int cx, int cy, int n, color_t fg, color_t bg)
+{
+	int u = n / 10;		// one unit: a line's width
+	if (u < 2)
+		u = 2;
+	switch (icon) {
+	case UI_ICON_CALLER:	// a person, and the arrow of a call heard
+	case UI_ICON_CONTACTS:	// a person
+		disc(cx, cy - 2 * u, (3 * u) / 2 + 1, fg);
+		gfx_round_fill(cx - 3 * u, cy, 6 * u, 3 * u, fg);
+		if (icon == UI_ICON_CALLER) {
+			gfx_fill(cx + 2 * u, cy - 3 * u, 2 * u, u, fg);
+			gfx_fill(cx + 2 * u, cy - 3 * u, u, 2 * u, fg);
+		}
+		break;
+	case UI_ICON_MESSAGES:	// a speech bubble
+		gfx_round_fill(cx - 3 * u, cy - 3 * u, 6 * u, 4 * u, fg);
+		gfx_fill(cx - 2 * u, cy + u, u, u, fg);
+		gfx_fill(cx - 2 * u, cy + 2 * u, u / 2 + 1, u / 2 + 1, fg);
+		break;
+	case UI_ICON_RECENT:	// a clock
+		ring(cx, cy, 3 * u, u, fg, bg);
+		gfx_fill(cx - u / 2, cy - 2 * u, u, 2 * u, fg);
+		gfx_fill(cx - u / 2, cy - u / 2, (3 * u) / 2, u, fg);
+		break;
+	case UI_ICON_ZONES:	// stacked layers
+		for (int k = 0; k < 3; k++)
+			gfx_round_fill(cx - 3 * u + k * u / 2, cy - 3 * u + 2 * k * u, 6 * u - k * u, u + 1, fg);
+		break;
+	case UI_ICON_CHANNELS:	// a list
+		for (int k = 0; k < 3; k++) {
+			gfx_fill(cx - 3 * u, cy - 2 * u + 2 * k * u, u, u, fg);
+			gfx_fill(cx - u, cy - 2 * u + 2 * k * u, 4 * u, u, fg);
+		}
+		break;
+	case UI_ICON_TOOLS:	// two sliders
+		gfx_fill(cx - 3 * u, cy - u - u / 2, 6 * u, u / 2 + 1, fg);
+		gfx_fill(cx - 3 * u, cy + u, 6 * u, u / 2 + 1, fg);
+		gfx_round_fill(cx - 2 * u, cy - 2 * u - u / 2, u + 1, 2 * u + 1, fg);
+		gfx_round_fill(cx + u, cy, u + 1, 2 * u + 1, fg);
+		break;
+	case UI_ICON_SETTINGS:	// a cog: a ring and its teeth
+		gfx_fill(cx - u / 2, cy - 4 * u + u / 2, u + 1, 7 * u, fg);
+		gfx_fill(cx - 4 * u + u / 2, cy - u / 2, 7 * u, u + 1, fg);
+		ring(cx, cy, 3 * u - u / 2, u + 1, fg, bg);
+		disc(cx, cy, u - u / 3, bg);
+		break;
+	case UI_ICON_PAGER:	// a bell
+		gfx_round_fill(cx - 2 * u, cy - 3 * u, 4 * u, 4 * u, fg);
+		gfx_fill(cx - 3 * u, cy + u, 6 * u, u, fg);
+		disc(cx, cy + 2 * u + u / 2, u / 2 + 1, fg);
+		break;
+	case UI_ICON_RADIO:	// a broadcast radio: its body, speaker and antenna
+		gfx_round_fill(cx - 3 * u, cy - u, 6 * u, 4 * u, fg);
+		ring(cx - u, cy + u, u + u / 2, u / 2 + 1, bg, fg);
+		gfx_fill(cx + u, cy, u + u / 2, u / 2 + 1, bg);
+		gfx_fill(cx + u, cy + u, u + u / 2, u / 2 + 1, bg);
+		for (int k = 0; k < 3 * u; k++)
+			gfx_pixel(cx - 2 * u + k, cy - u - 1 - k * 2 / 3, fg);
+		break;
+	default:
+		break;
+	}
+}
+
+// Each picture's tile color: distinct in lightness too, the label under it says what it is (P5)
+static color_t grid_tint(uint8_t icon)
+{
+	static const color_t tints[UI_ICON_COUNT] = {
+		RGB565(110, 120, 130), RGB565(47, 111, 208), RGB565(37, 150, 190), RGB565(56, 160, 90),
+		RGB565(122, 92, 200), RGB565(20, 140, 140), RGB565(50, 130, 70), RGB565(200, 120, 20),
+		RGB565(95, 94, 90), RGB565(200, 60, 60), RGB565(150, 90, 30),
+	};
+	return icon < UI_ICON_COUNT ? tints[icon] : tints[0];
+}
+
+bool ui_draw_grid(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l)
+{
+	if (s == NULL || s->w2_style != UI_W2_STYLE_MODERN || gfx_bpp() == 1 || gfx_height() < UI_TALL_PX || l->count == 0)
+		return false;
+	const font_t *f = ui_layout.small;
+	int w = gfx_width();
+	// The labels in the smaller font where the usual one won't fit a third of the screen ("Contacts")
+	if (ui_layout.tiny != NULL && gfx_text_width(f, "Contacts") > w / 3 - 4)
+		f = ui_layout.tiny;
+	gfx_clear(ui_col.bg);
+	int y0 = ui_draw_top(v, s, l->prefix, l->name), y1 = list_bottom(s);	// a menu: no Find header
+	uint16_t pages = (uint16_t)((l->count + 8) / 9), page = (uint16_t)(l->focus / 9);
+	int dots = pages > 1 ? 10 : 0;
+	int cell_w = w / 3, cell_h = (y1 - y0 - dots) / 3;
+	int n = cell_h - f->h - 8;
+	if (n > cell_w - 16)
+		n = cell_w - 16;
+	if (n < 24)
+		return false;	// too small for tiles: the list
+	static ui_item_t it;	// static: the UI task's stack (stack-check)
+	for (uint16_t k = 0; k < 9; k++) {
+		uint16_t i = (uint16_t)(page * 9u + k);
+		if (i >= l->count)
+			break;
+		memset(&it, 0, sizeof it);
+		l->item(i, &it);
+		int cx = (k % 3) * cell_w + cell_w / 2, ty = y0 + (k / 3) * cell_h + 3;
+		int tx = cx - n / 2;
+		color_t tint = (it.flags & UI_ITEM_DIM) ? ui_col.dim : grid_tint(it.icon);
+		if (i == l->focus)
+			gfx_round_fill(tx - 3, ty - 3, n + 6, n + 6, ui_col.focus);
+		gfx_round_fill(tx, ty, n, n, tint);
+		grid_icon(it.icon, cx, ty + n / 2, n, RGB565(255, 255, 255), tint);
+		if (it.flags & UI_ITEM_WARN)	// something new (unread messages): a dot on the tile's corner
+			disc(tx + n - 4, ty + 4, 4, ui_col.warn);
+		char fit[16];
+		gfx_text_fit(f, it.label, cell_w - 2, fit, sizeof fit);
+		gfx_text(f, cx - gfx_text_width(f, fit) / 2, ty + n + 3, fit, i == l->focus ? ui_col.fg : ui_col.dim);
+	}
+	for (uint16_t p = 0; p < pages && dots; p++)
+		disc(w / 2 - (int)(pages - 1) * 6 + (int)p * 12, y1 - dots / 2 - 1, 3, p == page ? ui_col.fg : ui_col.line);
+	ui_draw_bottom(s, l->hint);
+	return true;
+}
+#else
+bool ui_draw_grid(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l)
+{
+	(void)v;
+	(void)s;
+	(void)l;
+	return false;
+}
+#endif
+
 void ui_draw_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l)
 {
 	const ui_layout_t *L = &ui_layout;

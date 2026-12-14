@@ -53,6 +53,10 @@ Set on the **Radio** tab: **Display style** and **Mode**.
 Modern's banners: **orange** RX with the caller, **blue** TX, **red** EMERGENCY, **gray** SCAN with the list name. Each
 banner also says its word, so you never need to tell colors apart.
 
+**Modern's menu**: OK on Home opens the menu as a grid of colored tiles, one picture and name each, nine to a page
+(dots under the grid when there are more). Up and Down move between the tiles, OK opens one, and the number keys still
+open them directly (1 Contacts, 2 Messages and so on). On a small screen it stays a list.
+
 **Home extras** (Radio tab) add a "LAST:" line with the last caller, and Modern's protocol line (`P25 TG 101 NAC 293`).
 
 **Clock**: Modern shows the time from GPS. Set **Clock** to your hours from UTC (for example UTC-5 for Eastern
