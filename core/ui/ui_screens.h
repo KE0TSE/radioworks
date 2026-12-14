@@ -127,7 +127,7 @@ typedef struct {
 	uint8_t usb_net;	// UI_USB_NET_*: the status strip's USB network word and link arrows
 	uint8_t gps;		// UI_GPS_*: the status strip's GPS icon
 	bool hints;		// the hint row is shown (Settings > Display)
-	bool large_text;	// Home shows only the channel and the talk target (Settings > Display)
+	bool large_text;	// simplified Home and larger menu rows where they fit (Settings > Display)
 	bool w2_home;
 	uint8_t w2_tg;		// W2WFP: simple mode's talkgroups: 0 number and name, 1 number, 2 name		// W2WFP: the simple Home (docs/spec/w2wfp.md 4): the zone and the channel's name, nothing else
 	bool privacy;		// the next DMR transmission is encrypted
@@ -286,7 +286,7 @@ bool ui_draw_grid(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l
 int ui_draw_text_page(const radio_view_t *v, const ui_state_t *s, const char *title, const char *text,
 	uint16_t *first, bool labels);
 // Rows that fit below the title (and header) on this display, for paging
-int ui_list_rows(const ui_list_t *l);
+int ui_list_rows(const ui_state_t *s, const ui_list_t *l);
 // The list's body fits above its rows as ui_draw_list draws it, without being shortened
 bool ui_list_body_fits(const ui_state_t *s, const ui_list_t *l);
 
