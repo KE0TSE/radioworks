@@ -1201,6 +1201,17 @@ AM has been heard on one of those radios.
 
 With no receive tone RadioFoundry writes the DCS 0x2E / 0x2F pair, which is also the power-on 0x2F.
 
+### 8.11 700 / 800 MHz receive (open)
+
+For P25 trunking on 700 MHz (763-776 MHz) and 800 MHz (851-869 MHz) systems. Not known yet: whether the FD6818's
+synthesizer locks there (the band table's last row starts at 740 MHz and gives no top), and how much the UHF front end
+(LNA, filters made for 400-480 MHz) loses there. `tools/dm32_rf_sweep.py` measures both over the debug link without a
+firmware change: `lock` sweeps the lock bit (0x0C bit 9), `rssi` compares a known control channel with an empty
+frequency, `scan` lists the strongest frequencies in a range. Results go here, per set-up (A, B).
+
+If it locks and hears: the receive-only RX_EXT ranges in `boards/dm32/board.c` (`bands[]`) grow to cover the locked
+ranges, and the P25 trunk follow (`radio_p25.c`, `board_in_band`) can then tune the voice channels there.
+
 ## 9. Audio path
 
 | Element | Detail |
