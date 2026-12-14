@@ -37,7 +37,7 @@ keeps its own licenses.
   (`dstar_channel_save`).
 - **MYCALL** is the radio name (Settings > My ID > Radio name), upper-cased. If the name isn't a callsign, PTT is
   refused with "Radio name: set your callsign" (`TXDENY_NO_CALLSIGN`).
-- **MY suffix:** the codeplug key `0x000B`, up to 4 characters. Stage 2 adds a radio menu row for it.
+- **MY suffix:** the codeplug key `0x000B`, up to 4 characters (Settings > D-STAR > MY suffix).
 
 ### 2.1 Through a hotspot (MMDVM / Pi-Star / WPSD) to a reflector
 
@@ -73,11 +73,28 @@ VFO as is.
 - The status line names the mode `DSTAR`.
 - `VERSION`'s modes list ends `DSTAR,` where the board runs it (`build_modes_now`).
 
-## 5. Stage 2 (not in this build yet)
+## 5. Settings > D-STAR
 
-- A D-STAR receive screen: the last caller's text, D-PRS position and distance.
-- Menu rows for D-PRS, the TX tone and the MY suffix.
-- Slow-data text sent from the radio.
+The group comes after My radio, past the number keys, so the groups before it keep their keys and the last three stay
+last.
+
+| Row | What it is | Kept in |
+| --- | --- | --- |
+| Last heard | The last caller that sent its text or position, kept after the call (see below) | RAM |
+| TX message | The slow-data text sent with each transmission, up to 20 characters ("None": nothing) | codeplug key `0x0A09` |
+| MY suffix | Up to 4 characters after MYCALL in the header ("None": spaces) | codeplug key `0x000B` |
+| TX tone | Normal, Low cut, Bright or Treble (default Treble), the microphone's shaping before the encoder | `settings.dstar_tx_eq` |
+| D-PRS on PTT | Send this radio's position (GPS, computer or fixed) as D-PRS with each transmission | `settings.dstar_dprs` |
+
+All of them take effect at the next PTT. The message and the suffix are storage jobs, as the radio name is: one at a time.
+
+**Last heard** (`core/ui/ui_dstar.c`) lists these rows:
+- the station and its message (OK opens the whole text), and how old the message is;
+- its D-PRS latitude and longitude, and how old they are;
+- this radio's position source and coordinates;
+- the distance between the two.
+
+A row with nothing yet shows "--".
 
 ## 6. Tests
 
@@ -87,6 +104,14 @@ VFO as is.
   - The header's MY, UR, RPT1 and RPT2 from the tag, received by a second engine on the fake air.
   - A far station's call plays and shows its callsign.
   - A partial route is refused.
-- `uiFlowTestDstar`: the editor's Mode step, Save, reopening, the VFO tile and Home's caller line.
+- `uiFlowTestDstar`:
+  - The editor's Mode step, Save and reopening.
+  - The VFO tile and Home's caller line.
+  - The D-STAR settings: message, suffix, tone.
+  - Last heard and its text page.
+- `radioCoreTestDstar` also checks:
+  - The settings' storage, including Normal stored as 3.
+  - The message and suffix codeplug jobs.
+  - The suffix in the next header.
 - `hrc7000AirTestDstar`: the HR_C7000 air interface with the GMSK path built.
 - `dstarLateHeaderTest`, `dstarTxEqTest`: from DM32-nxdn-p25.

@@ -7500,6 +7500,7 @@ static void test_p25_rx(void)
 // MYCALL from the radio name and the route from the channel's tag; a far station's call plays with its callsign ---
 #include "dstar/dv_engine.h"
 #include "dstar/dstar_codeplug.h"
+#include "dstar/tx_eq.h"
 
 static struct {
 	dstar_header_t header;
@@ -7588,6 +7589,39 @@ static void test_dstar(void)
 	CHECK(!hw.keyed && sm.view.tx_deny == TXDENY_REFUSED);
 	req(RREQ_PTT, 0);
 	CHECK(codeplug_tag_remove(3));
+
+	// Settings > D-STAR: the TX tone and D-PRS in the settings (0, never set: Treble), the message and the suffix in
+	// the codeplug as storage jobs; the header takes the suffix at the next PTT
+	CHECK(ui_svc_setting_get(UI_SET_DSTAR_TX_EQ) == DSTAR_TX_EQ_TREBLE && ui_svc_setting_get(UI_SET_DSTAR_DPRS) == 0);
+	CHECK(ui_svc_setting_set(UI_SET_DSTAR_TX_EQ, DSTAR_TX_EQ_NORMAL) && ui_svc_setting_get(UI_SET_DSTAR_TX_EQ) == DSTAR_TX_EQ_NORMAL);
+	CHECK(ui_svc_setting_set(UI_SET_DSTAR_DPRS, 1) && ui_svc_setting_get(UI_SET_DSTAR_DPRS) == 1);
+	settings_t st;
+	settings_read(&st);
+	CHECK(st.dstar_tx_eq == DSTAR_TX_EQ_TREBLE && st.dstar_dprs == 1);	// Normal is stored as 3
+	CHECK(ui_svc_setting_set(UI_SET_DSTAR_TX_EQ, DSTAR_TX_EQ_TREBLE) && ui_svc_setting_set(UI_SET_DSTAR_DPRS, 0));
+	char text[DSTAR_MESSAGE_CHARS + 1] = "Hello from Denver", back[DSTAR_MESSAGE_CHARS + 1];
+	CHECK(ui_svc_dstar_message(text, true) && storage_job_busy() && !ui_svc_dstar_message(text, true));
+	storage_job_poll();
+	CHECK(!storage_job_busy() && ui_svc_dstar_message(back, false) && !strcmp(back, "Hello from Denver"));
+	CHECK(ui_svc_name_set(UI_NAME_DSTAR_SUFFIX, "D75"));
+	storage_job_poll();
+	char suffix[17];
+	ui_svc_name_get(UI_NAME_DSTAR_SUFFIX, suffix);
+	CHECK(!strcmp(suffix, "D75"));
+	CHECK(codeplug_tag_remove(3) && codeplug_tag_write(3, chans[3].name, &tag, NULL, 0));	// the partial route gone
+	memset(&dstar_far, 0, sizeof dstar_far);
+	CHECK(dstar_engine_open(&far, &fake_air1, &hooks, NULL));
+	req(RREQ_PTT, 1);
+	run(800);
+	req(RREQ_PTT, 0);
+	run(600);
+	dstar_engine_close(&far);
+	CHECK(dstar_far.headers == 1 && !memcmp(dstar_far.header.suffix, "D75 ", 4));
+	CHECK(ui_svc_dstar_message((char[DSTAR_MESSAGE_CHARS + 1]){ 0 }, true));	// empty: removed
+	storage_job_poll();
+	CHECK(ui_svc_name_set(UI_NAME_DSTAR_SUFFIX, ""));
+	storage_job_poll();
+	CHECK(ui_svc_dstar_message(back, false) && back[0] == 0);
 
 	// Off the channel: the engine stops
 	req(RREQ_ZONE_POS, 0);

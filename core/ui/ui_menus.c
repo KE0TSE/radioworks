@@ -27,6 +27,10 @@
 #include "radio/mic_gain.h"
 #include "radio/voice_audio.h"
 #include "radio/ref_trim.h"
+#if CONFIG_DSTAR
+#include "dstar/dstar_codeplug.h"
+#include "dstar/tx_eq.h"
+#endif
 #include "radio/radio_am.h"
 #include "radio/radio_bands.h"
 #include "input/keyassign.h"
@@ -2145,7 +2149,13 @@ uint8_t ui_menus_zones_moved(ui_frame_t *stack, uint8_t sp, uint32_t from, uint3
 static char *text_target;
 static void (*text_done)(void);		// called once the text is kept (NULL: none)
 static uint8_t text_max;
-static char text_name_buf[CODEPLUG_NAME_LEN + 1];
+// The longest text typed on the name page: a codeplug name, or D-STAR's 20-character message
+#if CONFIG_DSTAR && DSTAR_MESSAGE_CHARS > CODEPLUG_NAME_LEN
+#define UI_NAME_EDIT_MAX	DSTAR_MESSAGE_CHARS
+#else
+#define UI_NAME_EDIT_MAX	CODEPLUG_NAME_LEN
+#endif
+static char text_name_buf[UI_NAME_EDIT_MAX + 1];
 static char *text_buf;
 static uint8_t text_len;
 static int8_t text_key = -1;		// the key that typed the last character, -1 = none to cycle
@@ -2172,10 +2182,10 @@ static void text_open(char *target, uint8_t max, uint8_t screen)
 	if (screen == SCR_SATELLITE_TEXT)
 		text_buf = target;
 	text_max = screen == SCR_SATELLITE_TEXT ? max :
-		(screen == SCR_MESSAGE_TEXT ? max : (max < CODEPLUG_NAME_LEN ? max : CODEPLUG_NAME_LEN));
+		(screen == SCR_MESSAGE_TEXT ? max : (max < UI_NAME_EDIT_MAX ? max : UI_NAME_EDIT_MAX));
 #else
 	text_max = screen == SCR_MESSAGE_TEXT ? max :
-		(max < CODEPLUG_NAME_LEN ? max : CODEPLUG_NAME_LEN);
+		(max < UI_NAME_EDIT_MAX ? max : UI_NAME_EDIT_MAX);
 #endif
 	text_prefix = screen == SCR_MESSAGE_TEXT ? TEXT_MESSAGE :
 		screen == SCR_APRS_TO ? TEXT_CALLSIGN : TEXT_NAME;
@@ -6611,7 +6621,8 @@ static const ui_scr_def_t tools_screen = {
 
 typedef enum { ST_TOGGLE, ST_LIST, ST_NUMBER, ST_ACTION } set_type_t;
 enum { SA_DIAG, SA_FIRMWARE, SA_CODEPLUG, SA_RESET, SA_MY_RADIO, SA_CRASH, SA_LANGUAGE, SA_HARDWARE, SA_FIXED_POS,
-	SA_SAVE_GPS_POS, SA_DATA_SERVICES, SA_BL_TEST, SA_SIG_BEGIN, SA_SIG_END, SA_SIG_IDLE };	// signaling tone steps, by sig_event_t
+	SA_SAVE_GPS_POS, SA_DATA_SERVICES, SA_BL_TEST, SA_SIG_BEGIN, SA_SIG_END, SA_SIG_IDLE,	// signaling tone steps, by sig_event_t
+	SA_DSTAR_RX, SA_DSTAR_MESSAGE, SA_DSTAR_SUFFIX };	// D-STAR: the last caller, the text and the suffix sent
 
 typedef struct {
 	tr_id_t name;			// TRN; TR_NONE for a key's row (set_name)
@@ -7129,6 +7140,77 @@ static const set_item_t s_keys[] = {
 	KEY_ROWS(8),
 #endif
 };
+#if CONFIG_DSTAR
+// D-STAR (docs/spec/dstar.md): what goes out with a transmission, and the last caller heard. The message and the MY
+// suffix are codeplug texts (the Codeplug Editor's too); the tone and D-PRS are the radio's own settings, read at PTT
+#if CONFIG_DSTAR_TX_EQ
+static const int16_t v_dstar_tx_eq[] = { DSTAR_TX_EQ_NORMAL, DSTAR_TX_EQ_LOW_CUT, DSTAR_TX_EQ_BRIGHT, DSTAR_TX_EQ_TREBLE };
+static const tr_id_t n_dstar_tx_eq[] = { TRN(SET_VALUE_DSTAR_TONE_NORMAL, "Normal"),
+	TRN(SET_VALUE_DSTAR_TONE_LOW_CUT, "Low cut"), TRN(SET_VALUE_DSTAR_TONE_BRIGHT, "Bright"),
+	TRN(SET_VALUE_DSTAR_TONE_TREBLE, "Treble") };
+#endif
+static const set_item_t s_dstar[] = {
+	ACTION(TRN(SET_LABEL_DSTAR_LAST_HEARD, "Last heard"), "D-STAR caller text position distance D-PRS",
+	       SA_DSTAR_RX),
+	ACTION(TRN(SET_LABEL_DSTAR_TX_MESSAGE, "TX message"), "D-STAR slow data text DV", SA_DSTAR_MESSAGE),
+	ACTION(TRN(SET_LABEL_DSTAR_SUFFIX, "MY suffix"), "D-STAR callsign note", SA_DSTAR_SUFFIX),
+#if CONFIG_DSTAR_TX_EQ
+	LIST(TRN(SET_LABEL_DSTAR_TX_TONE, "TX tone"), "D-STAR microphone bass treble equalizer", UI_SET_DSTAR_TX_EQ,
+	     v_dstar_tx_eq, n_dstar_tx_eq),
+#endif
+#if CONFIG_APRS && CONFIG_POSITION
+	TOGGLE(TRN(SET_LABEL_DPRS_PTT, "D-PRS on PTT"), "D-STAR APRS position", UI_SET_DSTAR_DPRS),
+#endif
+};
+
+// The message or the suffix being typed, then shown until the codeplug's serial moves on (as My radio's names)
+static char dstar_text[DSTAR_MESSAGE_CHARS + 1];
+static uint8_t dstar_text_row;		// SA_DSTAR_MESSAGE or SA_DSTAR_SUFFIX; 0: none
+static uint32_t dstar_text_serial;
+
+static void dstar_text_get(uint8_t row, char out[DSTAR_MESSAGE_CHARS + 1])
+{
+	if (dstar_text_row == row && codeplug_serial() == dstar_text_serial) {
+		strcpy(out, dstar_text);
+	} else if (row == SA_DSTAR_MESSAGE) {
+		(void)ui_svc_dstar_message(out, false);
+	} else {
+		char name[17];
+		ui_svc_name_get(UI_NAME_DSTAR_SUFFIX, name);
+		str_copy(out, DSTAR_SUFFIX_CHARS + 1u, name);
+	}
+}
+
+#if CONFIG_CHANNEL_EDIT
+static void dstar_text_kept(void)
+{
+	dstar_text_serial = codeplug_serial();	// before the job: the storage task may finish it first
+	bool ok = dstar_text_row == SA_DSTAR_MESSAGE ? ui_svc_dstar_message(dstar_text, true) :
+		  ui_svc_name_set(UI_NAME_DSTAR_SUFFIX, dstar_text);
+	if (!ok) {
+		dstar_text_row = 0;
+		ui_toast(TR(TOAST_SAVE_FAILED, "Couldn't save: try again"));
+		return;
+	}
+	ui_toast(TR(TOAST_SAVED, "Saved"));
+}
+#endif
+
+static void dstar_text_open(uint8_t row)
+{
+#if CONFIG_CHANNEL_EDIT
+	dstar_text_get(row, dstar_text);
+	dstar_text_row = row;
+	dstar_text_serial = codeplug_serial() - 1u;	// shown from the codeplug until it is kept
+	ui_text_open(dstar_text, row == SA_DSTAR_MESSAGE ? DSTAR_MESSAGE_CHARS : DSTAR_SUFFIX_CHARS);
+	text_done = dstar_text_kept;
+#else
+	(void)row;
+	ui_toast(TR(WHY_TYPING_NOT_IN_BUILD, "Typing: not in this build"));
+#endif
+}
+#endif
+
 static const set_item_t s_my_radio[] = {
 	ACTION(TRN(SET_ROW_DMR_ID_AND_NAME, "DMR ID and name"), "callsign", SA_MY_RADIO),
 	// Also in Advanced, where users didn't look for it
@@ -7178,6 +7260,10 @@ static const set_group_t groups[] = {
 	GROUP_T(TRN(SET_ROW_POWER_SAVING, "Power saving"), TRN(SET_TITLE_POWER_SAVING, "Power Saving"), s_power),
 	GROUP(TRN(SET_ROW_KEYS, "Keys"), s_keys), GROUP(TRN(WORD_KEY_LOCK, "Key lock"), s_lock),
 	GROUP_T(TRN(SET_ROW_MY_RADIO, "My radio"), TRN(SET_TITLE_MY_RADIO, "My Radio"), s_my_radio),
+#if CONFIG_DSTAR
+	// KE0TSE radioworks: past the number keys, so the groups before it keep theirs, and the last three stay last
+	GROUP(TRN(SET_ROW_DSTAR, "D-STAR"), s_dstar),
+#endif
 #if CONFIG_SIG_TONES
 	GROUP_T(TRN(SET_ROW_SIGNALING_TONES, "Signaling tones"), TRN(SET_TITLE_SIGNALING_TONES, "Signaling Tones"),
 		s_sigtones),
@@ -7729,6 +7815,13 @@ static void group_item(uint16_t i, ui_item_t *it)
 	else if (s->id >= SA_SIG_BEGIN && s->id <= SA_SIG_IDLE)
 		sc_summary(it->value, sizeof it->value, (uint8_t)(s->id - SA_SIG_BEGIN));
 #endif
+#if CONFIG_DSTAR
+	else if (s->id == SA_DSTAR_MESSAGE || s->id == SA_DSTAR_SUFFIX) {
+		char text[DSTAR_MESSAGE_CHARS + 1];
+		dstar_text_get((uint8_t)s->id, text);
+		str_copy(it->value, sizeof it->value, text[0] != '\0' ? text : TR(VALUE_NONE, "None"));
+	}
+#endif
 	if (s->id == UI_SET_PRIVACY_KEY && s->type == ST_NUMBER && !edit && ui_svc_setting_get(UI_SET_PRIVACY_TYPE) == 0)
 		strcpy(it->value, "-");
 	if (s->type == ST_NUMBER && s->id == UI_SET_MIC_GAIN && !edit && mic_agc_on())
@@ -7807,6 +7900,11 @@ static void group_select(uint16_t i, bool hold)
 		case SA_FIRMWARE: ui_push(SCR_ABOUT, 0); break;
 		case SA_CODEPLUG: ui_push(SCR_INFO, INFO_CODEPLUG); break;
 		case SA_MY_RADIO: ui_push(SCR_DMR_ID, 0); break;
+#if CONFIG_DSTAR
+		case SA_DSTAR_RX: ui_push(SCR_DSTAR_RX, 0); break;
+		case SA_DSTAR_MESSAGE:
+		case SA_DSTAR_SUFFIX: dstar_text_open((uint8_t)s->id); break;
+#endif
 		case SA_RESET: ui_push(SCR_CONFIRM, 0); break;
 		case SA_LANGUAGE: ui_push(SCR_LANGUAGE, 0); break;
 #if CONFIG_SIG_TONES
@@ -8450,6 +8548,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
 #endif
 	[SCR_VOLUME] = &volume_screen, [SCR_LANGUAGE] = &lang_screen,
 	[SCR_DMR_ID] = &dmr_id_screen,
+#if CONFIG_DSTAR
+	[SCR_DSTAR_RX] = &ui_dstar_received_screen, [SCR_DSTAR_MESSAGE] = &ui_dstar_message_screen,
+#endif
 	[SCR_CP_FOREIGN] = &cpf_screen,
 #if DATA_IDS
 	[SCR_DATA_SERVICES] = &ds_screen,

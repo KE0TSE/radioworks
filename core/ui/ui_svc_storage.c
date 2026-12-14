@@ -56,6 +56,11 @@
 #include "nxdn/nxdn_codeplug.h"
 #include "radio/radio_nxdn.h"
 #endif
+#if CONFIG_DSTAR
+#include "dstar/dstar_codeplug.h"
+#include "dstar/tx_eq.h"
+#include "aprs/aprs_fmt.h"
+#endif
 #if CONFIG_KEY_ASSIGN
 #include "input/input.h"
 #include "input/input_engine.h"
@@ -283,6 +288,12 @@ static __attribute__((noinline)) int32_t setting_get_flash(uint8_t id)
 		uint8_t pct = SETTINGS_FIELD(p25_tx_dev);
 		return pct >= 80 && pct <= 130 ? pct : 100;
 	}
+#if CONFIG_DSTAR
+	case UI_SET_DSTAR_TX_EQ:
+		return dstar_tx_eq_from_stored(SETTINGS_FIELD(dstar_tx_eq));	// 0 (never set): Treble
+	case UI_SET_DSTAR_DPRS:
+		return SETTINGS_FIELD(dstar_dprs) == 1;
+#endif
 	case UI_SET_REF_TRIM:
 		return ref_trim_clamp(SETTINGS_FIELD(ref_trim_ppb));
 	case UI_SET_VFO_STEP: {
@@ -635,6 +646,18 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 		st->p25_tx_dev = (uint8_t)clamp16(value, 80, 130);
 		settings_end(hal_millis());
 		return true;
+#if CONFIG_DSTAR
+	case UI_SET_DSTAR_TX_EQ:
+		st = settings_begin();
+		st->dstar_tx_eq = dstar_tx_eq_to_stored(dstar_tx_eq_mode((uint8_t)clamp16(value, 0, DSTAR_TX_EQ_COUNT - 1)));
+		settings_end(hal_millis());
+		return true;
+	case UI_SET_DSTAR_DPRS:
+		st = settings_begin();
+		st->dstar_dprs = value != 0;
+		settings_end(hal_millis());
+		return true;
+#endif
 	case UI_SET_MIC_GAIN:
 	case UI_SET_AUTO_LOCK_S:
 	case UI_SET_LONG_PRESS_MS:
@@ -1624,6 +1647,10 @@ void ui_svc_name_get(uint8_t which, char out[17])
 		codeplug_boot_text(out, other);
 	else if (which == UI_NAME_BOOT2)
 		codeplug_boot_text(other, out);
+#if CONFIG_DSTAR
+	else if (which == UI_NAME_DSTAR_SUFFIX)
+		dstar_suffix_read(out);
+#endif
 	else
 		out[0] = '\0';
 }
@@ -1636,6 +1663,14 @@ static void name_job(void *ctx)
 	bool ok;
 	if (job.channel == UI_NAME_RADIO) {
 		ok = codeplug_set_radio_name(job.name);
+#if CONFIG_DSTAR
+	} else if (job.channel == UI_NAME_DSTAR_SUFFIX) {
+		unsigned n = 0;
+		while (n < DSTAR_SUFFIX_CHARS && job.name[n])
+			n++;
+		ok = n ? codeplug_kv_set(CODEPLUG_KEY_DSTAR_SUFFIX, job.name, (uint16_t)n) :
+			 codeplug_kv_remove(CODEPLUG_KEY_DSTAR_SUFFIX);
+#endif
 	} else {
 		codeplug_boot_text(l1, l2);
 		ok = codeplug_set_boot_text(job.channel == UI_NAME_BOOT1 ? job.name : l1,
@@ -1644,6 +1679,56 @@ static void name_job(void *ctx)
 	if (!ok)
 		save_failed(TRN(STORE_ERR_CODEPLUG_WRITE, "Couldn't write the codeplug: not saved"));
 }
+
+#if CONFIG_DSTAR
+// D-STAR's slow-data message (codeplug key DSTAR_MESSAGE_KEY), the radio's copy of the Codeplug Editor's field
+static char pending_dstar_message[DSTAR_MESSAGE_CHARS + 1];
+
+static void dstar_message_job(void *ctx)
+{
+	(void)ctx;
+	const char *text = pending_dstar_message;
+	bool ok = text[0] ? codeplug_kv_set(DSTAR_MESSAGE_KEY, text, (uint16_t)strlen(text)) :
+		  codeplug_kv_remove(DSTAR_MESSAGE_KEY);
+	if (!ok)
+		save_failed(TRN(STORE_ERR_CODEPLUG_WRITE, "Couldn't write the codeplug: not saved"));
+}
+
+bool ui_svc_dstar_message(char text[DSTAR_MESSAGE_CHARS + 1], bool save)
+{
+	if (!save) {
+		dstar_message_read(text);
+		return true;
+	}
+	if (job_busy())
+		return false;
+	memcpy(pending_dstar_message, text, sizeof pending_dstar_message);
+	pending_dstar_message[DSTAR_MESSAGE_CHARS] = '\0';
+	return cp_post(dstar_message_job);
+}
+
+void ui_svc_dstar_received(ui_dstar_received_t *out)
+{
+	memset(out, 0, sizeof *out);
+	(void)radio_dstar_received(&out->rx);
+	out->now_ms = hal_millis();	// after the record: a newer one can't be older than the clock
+#if CONFIG_POSITION
+	position_fix_t own;
+	switch (position_fix(&own, out->now_ms)) {
+	case POSITION_SRC_GPS: out->own_source = UI_DSTAR_POS_GPS; break;
+	case POSITION_SRC_HOST: out->own_source = UI_DSTAR_POS_HOST; break;
+	case POSITION_SRC_FIXED: out->own_source = UI_DSTAR_POS_FIXED; break;
+	default: return;
+	}
+	out->own_lat_e7 = own.lat;
+	out->own_lon_e7 = own.lon;
+	if (out->rx.has_position) {
+		out->distance_m = aprs_distance_m(own.lat, own.lon, out->rx.lat_e7, out->rx.lon_e7);
+		out->distance_valid = true;
+	}
+#endif
+}
+#endif
 
 bool ui_svc_name_set(uint8_t which, const char *text)
 {

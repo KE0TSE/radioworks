@@ -60,6 +60,10 @@ typedef enum {
 	SCR_PAGER,			// W2WFP the page heard: the screen flashes red and white for two minutes (paging.md 5)
 	SCR_PAGER_SEND,			// W2WFP the pagers to send one from, with its two confirmations (paging.md 6)
 #endif
+#if CONFIG_DSTAR
+	SCR_DSTAR_RX,			// the last D-STAR caller's text and position (Settings > D-STAR > Last heard)
+	SCR_DSTAR_MESSAGE,		// its whole text, paged
+#endif
 	SCR_COUNT
 } ui_scr_t;
 
@@ -135,6 +139,9 @@ typedef struct {
 } ui_scr_def_t;
 
 extern const ui_scr_def_t *const ui_scr[SCR_COUNT];
+#if CONFIG_DSTAR
+extern const ui_scr_def_t ui_dstar_received_screen, ui_dstar_message_screen;	// ui_dstar.c
+#endif
 extern ui_state_t ui_st;
 extern ui_target_t ui_target;		// the target of SCR_ACTIONS / SCR_COMPOSE
 

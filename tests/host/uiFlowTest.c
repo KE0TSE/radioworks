@@ -259,6 +259,23 @@ static const flow_t flows[] = {
 	{ "E Mode: the saved D-STAR channel opens as D-STAR",
 	  "p25 nxdn dstar ok 5 ok down down ok ok ok long:ok back back back", "ok 5 ok",
 	  "screen=channel shows=D-STAR shows=URCALL hides=Color_code", 3, false },
+	// Settings > D-STAR, after My radio: the last caller, the text and suffix sent, the TX tone and D-PRS
+	{ "D-STAR settings open", "dstar", "ok 7 0 back down ok",
+	  "screen=group shows=Last_heard shows=TX_message shows=MY_suffix shows=TX_tone", 6, false },
+	{ "D-STAR TX message typed and saved", "dstar ok 7 0 back down ok down ok", "2 ok",
+	  "screen=group toast=Saved writes=1 focus=TX_message", 2, true },
+	{ "D-STAR MY suffix typed and saved", "dstar ok 7 0 back down ok down down ok", "2 ok",
+	  "screen=group toast=Saved writes=1 focus=MY_suffix", 2, true },
+	{ "D-STAR TX tone: Low cut", "dstar ok 7 0 back down ok down down down", "ok down ok",
+	  "screen=group shows=Low_cut hides=Normal", 3, true },
+	{ "D-STAR last heard: text, position and distance",
+	  "dstar dlmode:dstar dstarcall:N0CALL,Hello_from_Denver dstarpos ok 7 0 back down ok", "ok up",
+	  "screen=dstar-rx focus=Distance shows=40.0_km", 2, false },
+	{ "D-STAR last heard: the caller first", "dstar dlmode:dstar dstarcall:N0CALL,Hello_from_Denver ok 7 0 back down ok",
+	  "ok", "screen=dstar-rx shows=N0CALL shows=Hello_from_Denver", 1, false },
+	{ "D-STAR last heard: the whole text", "dstar dlmode:dstar dstarcall:N0CALL,Hello_from_Denver ok 7 0 back down ok ok",
+	  "down ok", "screen=dstar-message shows=Hello_from_Denver", 2, false },
+	{ "D-STAR last heard: nobody yet", "dstar ok 7 0 back down ok", "ok", "screen=dstar-rx shows=--", 1, false },
 	{ "D-STAR home: the caller and the message", "dstar dlmode:dstar", "dstarcall:N0CALL,Hello_from_Denver",
 	  "screen=home mode=dstar shows=N0CALL shows=Hello_from_Denver hides=No_tone", 0, false },
 #endif
@@ -1575,7 +1592,13 @@ static const flow_t flows_f[] = {
 	  "writes=1 toast=Saved_channel_3", 1, true },
 #endif
 	// No programmable keys: the Keys group ends at its three general rows (ui.md 3.1)
-	{ "F no key rows without keys", CONFIG_PAGER ? "ok up up ok up up up up up up ok" : "ok up ok up up up up up up ok",
+	// Settings > Keys counted up from the bottom: one row more where the build has the D-STAR group
+#if CONFIG_DSTAR
+#define FEW_KEYS_UP	"up up up up up up up"
+#else
+#define FEW_KEYS_UP	"up up up up up up"
+#endif
+	{ "F no key rows without keys", CONFIG_PAGER ? "ok up up ok " FEW_KEYS_UP " ok" : "ok up ok " FEW_KEYS_UP " ok",
 	  "down down down", "focus=Long hides=Key_1", 3, false },
 #if CONFIG_ZONE_EDIT
 	// No CONTEXT: long OK opens a zone's list in Zones and Channel actions in the list (information-architecture 7.5)

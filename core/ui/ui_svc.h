@@ -516,6 +516,10 @@ typedef enum {
 	UI_SET_MIC_GAIN_FM, UI_SET_MIC_GAIN_DMR, UI_SET_MIC_GAIN_NXDN, UI_SET_MIC_GAIN_P25,
 	// W2WFP: P25's transmit deviation, percent of nominal, 80-130 (settings_t.p25_tx_dev; hal_air.h)
 	UI_SET_P25_TX_DEV,
+	// D-STAR (docs/spec/dstar.md 3): the microphone's tone before the encoder, DSTAR_TX_EQ_* (settings_t.dstar_tx_eq,
+	// stored by dstar_tx_eq_to_stored); the position sent with each transmission (D-PRS), 0 off 1 on (settings_t.dstar_dprs).
+	// Both read by the radio at PTT
+	UI_SET_DSTAR_TX_EQ, UI_SET_DSTAR_DPRS,
 	UI_SET_COUNT
 } ui_setting_t;
 
@@ -583,9 +587,28 @@ typedef struct {
 void ui_svc_boot_text(char line1[17], char line2[17]);
 // The codeplug's name fields (Settings > My radio): the radio name (8 characters; APRS takes its first word as the
 // callsign) and the two boot screen lines (16 each). Set is a storage job: false while another one is pending
-enum { UI_NAME_RADIO, UI_NAME_BOOT1, UI_NAME_BOOT2, UI_NAME_COUNT };
+// D-STAR (CONFIG_DSTAR): the MY suffix sent after MYCALL, up to 4 characters (CODEPLUG_KEY_DSTAR_SUFFIX)
+enum { UI_NAME_RADIO, UI_NAME_BOOT1, UI_NAME_BOOT2, UI_NAME_DSTAR_SUFFIX, UI_NAME_COUNT };
 void ui_svc_name_get(uint8_t which, char out[17]);
 bool ui_svc_name_set(uint8_t which, const char *text);
+
+#if CONFIG_DSTAR
+// D-STAR's slow-data message sent with each transmission, up to DSTAR_MESSAGE_CHARS (20): read now (save false), or
+// written to the codeplug as a storage job (save true; empty removes it). False while another job is pending
+bool ui_svc_dstar_message(char text[DSTAR_MESSAGE_CHARS + 1], bool save);
+
+// The last D-STAR caller that sent its text or position, kept after the call (Settings > D-STAR > Last heard), with
+// this radio's own position to measure its distance
+enum { UI_DSTAR_POS_NONE, UI_DSTAR_POS_GPS, UI_DSTAR_POS_HOST, UI_DSTAR_POS_FIXED };
+typedef struct {
+	radio_dstar_received_t rx;
+	int32_t own_lat_e7, own_lon_e7;
+	uint32_t distance_m, now_ms;
+	uint8_t own_source;	// UI_DSTAR_POS_*
+	bool distance_valid;
+} ui_dstar_received_t;
+void ui_svc_dstar_received(ui_dstar_received_t *out);
+#endif
 
 // Queue an event for the UI (copies it). False when the queue is full (the event is dropped)
 bool ui_notify(const ui_event_t *ev);

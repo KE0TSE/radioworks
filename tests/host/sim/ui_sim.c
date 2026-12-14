@@ -950,6 +950,35 @@ bool codeplug_tag_rewrite(uint16_t number, const char *name, const codeplug_tag_
 }
 static bool dstar_radio;	// below: the "dstar" token
 bool radio_dstar_fits(void) { return dstar_radio; }
+// The codeplug's message (its own store here) and the last caller with its text and position (the "dstarcall" and
+// "dstarpos" tokens), 40 km north of the simulator's own fixed position when it has one
+static char sim_dstar_message[DSTAR_MESSAGE_CHARS + 1];
+static radio_dstar_received_t sim_dstar_rx;
+static uint32_t sim_cp_serial;	// codeplug_serial(), below
+bool ui_svc_dstar_message(char text[DSTAR_MESSAGE_CHARS + 1], bool save)
+{
+	if (!save) {
+		strcpy(text, sim_dstar_message);
+		return true;
+	}
+	snprintf(sim_dstar_message, sizeof sim_dstar_message, "%s", text);
+	sim_rec.codeplug_writes++;
+	sim_cp_serial++;	// written at once here: the page reads it back from the codeplug
+	return true;
+}
+void ui_svc_dstar_received(ui_dstar_received_t *out)
+{
+	memset(out, 0, sizeof *out);
+	out->rx = sim_dstar_rx;
+	out->now_ms = hal_millis();
+	if (sim_dstar_rx.has_position) {
+		out->own_source = UI_DSTAR_POS_FIXED;
+		out->own_lat_e7 = 397392000;	// Denver
+		out->own_lon_e7 = -1049903000;
+		out->distance_m = 40000u;
+		out->distance_valid = true;
+	}
+}
 #endif
 
 #if CONFIG_P25
@@ -997,7 +1026,9 @@ static bool sim_zone_builtin(uint16_t index, zone_t *out);
 uint16_t codeplug_zone_count(void) { return sim_zones_edited ? sim_zn : 3; }
 
 // A codeplug written while the radio runs (cpwrite, cpdel:N, zonesize:Z,N): codeplug_serial() moves on
-static uint32_t sim_cp_serial;
+#if !CONFIG_DSTAR
+static uint32_t sim_cp_serial;	// declared with D-STAR's store above when built
+#endif
 static bool sim_cp_insert;		// cpwrite: zone 0 starts with channel 40, its other channels one position down
 static uint16_t sim_cp_deleted;		// cpdel:N: channel N is in no zone
 static uint8_t sim_zone_size[3];	// zonesize:Z,N: zone Z has its first N channels only (0: all)
@@ -1897,6 +1928,7 @@ static void sim_names_reset(void)
 	strcpy(sim_names[UI_NAME_RADIO], "Q0TEST");
 	strcpy(sim_names[UI_NAME_BOOT1], "Q0TEST");
 	strcpy(sim_names[UI_NAME_BOOT2], "Jamie Thompson");
+	sim_names[UI_NAME_DSTAR_SUFFIX][0] = '\0';
 }
 void ui_svc_name_get(uint8_t which, char out[17])
 {
@@ -1909,6 +1941,10 @@ bool ui_svc_name_set(uint8_t which, const char *text)
 	strncpy(sim_names[which], text, 16);
 	sim_names[which][16] = '\0';
 	sim_rec.codeplug_writes++;
+#if CONFIG_DSTAR
+	if (which == UI_NAME_DSTAR_SUFFIX)
+		sim_cp_serial++;	// written at once here: the page reads it back from the codeplug
+#endif
 	return true;
 }
 void ui_svc_boot_text(char line1[17], char line2[17])
@@ -2851,6 +2887,10 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
 #if CONFIG_DSTAR
 	dstar_radio = false;
 	memset(&view.dstar, 0, sizeof view.dstar);
+	memset(&sim_dstar_rx, 0, sizeof sim_dstar_rx);
+	sim_dstar_message[0] = '\0';
+	(void)ui_svc_setting_set(UI_SET_DSTAR_TX_EQ, 0);
+	(void)ui_svc_setting_set(UI_SET_DSTAR_DPRS, 0);
 #endif
 #if CONFIG_NXDN
 	memset(&view.nxdn, 0, sizeof view.nxdn);
@@ -4126,6 +4166,14 @@ static bool run_token(char *t, char *err, size_t len)
 		dstar_radio = true;
 		return true;
 	}
+	if (strcmp(t, "dstarpos") == 0) {	// the last caller sent its position (D-PRS): 40 km north of ours
+		sim_dstar_rx.lat_e7 = 401000000;
+		sim_dstar_rx.lon_e7 = -1049903000;
+		sim_dstar_rx.has_position = true;
+		sim_dstar_rx.position_ms = now_ms;
+		changed();
+		return true;
+	}
 	if (strcmp(t, "dstarcall") == 0 && arg != NULL) {	// a D-STAR call heard on the channel: dstarcall:N0CALL[,message]
 		const char *comma = strchr(arg, ',');
 		size_t n = comma != NULL ? (size_t)(comma - arg) : strlen(arg);
@@ -4138,6 +4186,12 @@ static bool run_token(char *t, char *err, size_t len)
 				*ch = ' ';
 		view.dstar.rx = view.dstar.played = true;
 		view.state = RS_RX;
+		// Kept after the call (Settings > D-STAR > Last heard)
+		memset(&sim_dstar_rx, 0, sizeof sim_dstar_rx);
+		strcpy(sim_dstar_rx.source, view.dstar.source);
+		strcpy(sim_dstar_rx.message, view.dstar.message);
+		sim_dstar_rx.has_message = view.dstar.message[0] != '\0';
+		sim_dstar_rx.message_ms = now_ms;
 		changed();
 		advance(100);
 		return true;
