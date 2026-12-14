@@ -4971,13 +4971,17 @@ void ui_w2_facts(const radio_view_t *v, const ui_state_t *s, ui_w2_facts_t *f)
 		}
 	}
 #if CONFIG_P25_TRUNK
-	// A trunked channel's state between calls, as Standard's talk line says it
+	// A trunked channel's state between calls, as Standard's talk line says it. Simple mode (w2_home) shows only a
+	// denial: "Finding system" or "Control channel" is the system's business, not the user's (Will, 2026-12-13)
 	if (!f->rx && !f->tx && v->ch.mode == RADIO_MODE_P25 && v->ch.kind == CODEPLUG_KIND_P25_TRUNK &&
 	    v->p25.trunk != RADIO_P25_TRUNK_OFF) {
 		static char state[32];
 		sb_init(&b, state, sizeof state);
-		f->note_warn = p25t_state(v, &b) == 3;
-		f->note = state;
+		bool warn = p25t_state(v, &b) == 3;
+		if (warn || !s->w2_home) {
+			f->note_warn = warn;
+			f->note = state;
+		}
 	}
 #endif
 	if (v->ch.mode != RADIO_MODE_DMR && v->air_src_id != 0)
