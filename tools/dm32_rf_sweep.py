@@ -4,7 +4,7 @@
 """dm32_rf_sweep: can the DM-32UV's FD6818 receive 700 / 800 MHz? A bench probe over the debug link.
 
     py tools/dm32_rf_sweep.py --port COM12 lock [--from 600] [--to 1000] [--step 1]
-    py tools/dm32_rf_sweep.py --port COM12 rssi 851.0125 851.5125 769.40625 [--with 851.3 ...] [--seconds 10]
+    py tools/dm32_rf_sweep.py --port COM12 rssi 851.0125 851.5125 769.40625 [--seconds 10] [--gain 037E --gain 03FF]
     py tools/dm32_rf_sweep.py --port COM12 scan --from 851 --to 869 [--step 0.0125]
 
 Writes the FD6818's registers straight (the debug link's CHIP_REG, hardware-dm32.md 8.1-8.4), past the firmware's
@@ -31,6 +31,7 @@ from rfoundry_debug import DebugLink, DebugLinkError  # noqa: E402
 FD = 0		# the FD6818 is chip 0 on the DM-32UV (dm32_chip_reg)
 R_STATE, R_BAND1A, R_BAND40, R_F_LO, R_F_HI, R_BW = 0x30, 0x1A, 0x40, 0x38, 0x39, 0x43
 R_STATUS, R_RSSI, R_NOISE, R_ID = 0x0C, 0x67, 0x65, 0x3D
+R_GAIN = 0x13	# the receive gain word: 0x037E in FM and DMR, 0x03BE at init, AM's full gain (fd6818.c)
 LOCK_BIT = 1 << 9
 RX_ON = 0xBFF1
 # Set-up A's band words (hardware-dm32.md 8.3): f in 10 Hz units, the first row at or under f
@@ -110,6 +111,8 @@ def main():
 	ap.add_argument("--port")
 	ap.add_argument("--setup", choices=["A", "B"], help="the FD6818 set-up (default: read from the chip)")
 	ap.add_argument("--out", help="also write the results to this CSV file")
+	ap.add_argument("--gain", action="append", default=[],
+			help="the receive gain word (0x13) to measure with, hex; give it more than once to compare (rssi)")
 	sub = ap.add_subparsers(dest="cmd", required=True)
 	p = sub.add_parser("lock")
 	p.add_argument("--from", dest="lo", type=float, default=600.0)
@@ -135,7 +138,10 @@ def main():
 
 	with DebugLink(a.port) as dl:
 		fd = Fd(dl, a.setup or detect_setup(dl))
-		saved = {r: fd.rd(r) for r in (R_BAND1A, R_BAND40, R_F_LO, R_F_HI, R_BW, R_STATE)}
+		saved = {r: fd.rd(r) for r in (R_BAND1A, R_BAND40, R_F_LO, R_F_HI, R_BW, R_STATE, R_GAIN)}
+		gains = [int(g, 16) for g in a.gain] or [None]
+		if a.gain:
+			print(f"gain word (0x13) was 0x{saved[R_GAIN]:04X}")
 		print(f"FD6818 set-up {fd.setup}; was on {((saved[R_F_HI] << 16) | saved[R_F_LO]) * 10 / 1e6:.5f} MHz")
 		try:
 			if a.cmd == "lock":
@@ -155,9 +161,13 @@ def main():
 				print("locks: " + (", ".join(f"{s / 1e6:g}-{e / 1e6:g} MHz" for s, e in runs) or "nowhere"))
 			elif a.cmd == "rssi":
 				for r in range(a.rounds):
-					for f in a.freqs:
-						ok, avg, peak, nz = sample(fd, mhz(f), a.seconds)
-						emit(f"{float(f):.5f}  {'lock' if ok else 'NO LOCK'}  rssi {avg:.1f} dBm  peak {peak:.1f}  noise {nz:.0f}")
+					for g in gains:
+						if g is not None:
+							fd.wr(R_GAIN, g)
+						for f in a.freqs:
+							ok, avg, peak, nz = sample(fd, mhz(f), a.seconds)
+							tag = "" if g is None else f"gain {g:04X}  "
+							emit(f"{tag}{float(f):.5f}  {'lock' if ok else 'NO LOCK'}  rssi {avg:.1f} dBm  peak {peak:.1f}  noise {nz:.0f}")
 			else:
 				rows = []
 				for hz in frange(a.lo, a.hi, a.step):
@@ -181,6 +191,7 @@ def main():
 			fd.wr(R_F_LO, saved[R_F_LO])
 			fd.wr(R_F_HI, saved[R_F_HI])
 			fd.wr(R_BW, saved[R_BW])
+			fd.wr(R_GAIN, saved[R_GAIN])
 			if fd.setup == "B" and saved[R_STATE] == RX_ON:
 				fd.wr(R_STATE, 0x0200)
 			fd.wr(R_STATE, saved[R_STATE])
