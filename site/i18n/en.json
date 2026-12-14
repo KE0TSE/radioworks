@@ -2874,6 +2874,7 @@
  "editor.problem.id_mode_range": "A {mode} contact's ID is from {min} to {max}.",
  "editor.w2.fn.scanMode": "Scan: list / zone",
  "editor.w2.fn.brightDark": "Bright / Dark mode",
+ "editor.w2.fn.aprsMap": "APRS map",
  "editor.w2.style": "Display style",
  "editor.w2.style0": "Standard",
  "editor.w2.style1": "Tactical",

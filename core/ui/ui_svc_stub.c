@@ -83,6 +83,7 @@ WEAK void ui_svc_dtmf_block(bool blocked) { (void)blocked; }
 WEAK void ui_svc_volume_hold(bool hold) { (void)hold; }
 WEAK void ui_svc_poll(void) { }
 WEAK void ui_svc_keys_poll(void) { }
+WEAK void ui_svc_side_keys_zoom(bool on) { (void)on; }
 WEAK bool ui_svc_w2_take(void) { return false; }
 WEAK uint8_t ui_svc_w2_splash(void) { return 0; }
 WEAK uint8_t ui_svc_w2_night_color(void) { return 1; }

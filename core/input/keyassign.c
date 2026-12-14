@@ -22,6 +22,7 @@ static const uint8_t fn_action[KEYFN_COUNT] = {
 	[KEYFN_NIGHT] = ACT_NIGHT,
 	[KEYFN_SCAN_MODE] = ACT_SCAN_MODE,
 	[KEYFN_BRIGHT_DARK] = ACT_BRIGHT_DARK,
+	[KEYFN_APRS_MAP] = ACT_APRS_MAP,
 };
 
 bool keyassign_allowed(uint8_t fn, bool hold)
@@ -34,6 +35,11 @@ bool keyassign_allowed(uint8_t fn, bool hold)
 	}
 #if !CONFIG_FM_TX_TONES
 	if (fn == KEYFN_TONE_BURST) {
+		return false;
+	}
+#endif
+#if !CONFIG_APRS_MAP
+	if (fn == KEYFN_APRS_MAP) {
 		return false;
 	}
 #endif

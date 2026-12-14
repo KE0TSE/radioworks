@@ -216,6 +216,7 @@ typedef enum {
 	RREQ_AIR_BENCH,		// the air interface bench (CONFIG_AIR_RAW): arg 1 take the modem, 0 give it back
 	RREQ_AIR_TX,		// ... arg 1 key (arg2: the longest time in ms), 0 unkey
 	RREQ_NXDN_SET,		// radio_task.c: the pending NXDN settings were copied (radio_nxdn_set_settings); applied here
+	RREQ_APRS_LISTEN,	// APRS map tracking (CONFIG_APRS_MAP): arg = the APRS frequency's Hz (0 = back), arg2 = radio_bw_t
 	// New request types go above
 
 	RREQ_COUNT		// KEEP LAST: sizes req_flags[] (radio_sm.c)
@@ -351,14 +352,15 @@ typedef struct {
 #if CONFIG_BCAST_FM
 	bool bcast_on;			// the broadcast receiver is powered (radio_bcast.h)
 	bool bcast_missing;		// it didn't answer: the band is heard on the channel receiver from then on (bcast_tune)
-#if CONFIG_BCAST_FM
-	// W2WFP FM radio (w2wfp.md 47): what view.ch was before the station, put back when it ends
+	int8_t bcast_audio_out;		// last board.bcast audio / volume sent, -1 = not yet
+	int8_t bcast_volume_out;
+#endif
+#if CONFIG_BCAST_FM || CONFIG_APRS_MAP
+	// W2WFP FM radio (w2wfp.md 47), and the APRS map's tracking: what view.ch was before the station or the APRS
+	// frequency, put back when it ends (one of the two at a time)
 	channel_t fmr_ch;
 	bool fmr_vfo;
 	uint8_t fmr_base_mode;
-#endif
-	int8_t bcast_audio_out;		// last board.bcast audio / volume sent, -1 = not yet
-	int8_t bcast_volume_out;
 #endif
 	int8_t green_out;
 	int8_t red_out;

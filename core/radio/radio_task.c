@@ -780,6 +780,7 @@ static const debuglink_air_core_t bench_core = { bench_enter, bench_leave, bench
 #endif
 
 void radio_req_scan(uint8_t cmd) { post(RREQ_SCAN, cmd, 0); }
+void radio_req_aprs_listen(uint32_t hz, uint8_t bw) { post_pair(RREQ_APRS_LISTEN, (int32_t)hz, bw, pdMS_TO_TICKS(50)); }
 void radio_req_scan_w2(uint8_t cmd, bool zone_only) { post_pair(RREQ_SCAN, cmd, zone_only ? 1u : 0u, 0); }
 void radio_req_scan_vfo(uint32_t lo_hz, uint32_t hi_hz) { post_pair(RREQ_SCAN_VFO, (int32_t)lo_hz, hi_hz, 0); }
 void radio_req_scan_dual(uint16_t pos) { post_pair(RREQ_SCAN, RSCAN_DUAL, pos, 0); }

@@ -29,6 +29,7 @@ typedef enum {
 	ACT_NIGHT,		// W2WFP night mode on / off: the screen dim in red or green (a side key function)
 	ACT_SCAN_MODE,		// W2WFP: the next scan, the zone's scan list or its own channels (a side key function)
 	ACT_BRIGHT_DARK,	// W2WFP: Bright mode / Dark mode, the light and dark themes (a side key function)
+	ACT_APRS_MAP,		// the APRS map (a side key function, CONFIG_APRS_MAP)
 	// A home key with a function set (board.home_keys, keyassign.h): the UI turns it into that function on Home and
 	// back into the key's own action elsewhere. The gesture says press or long press
 	ACT_HOME_KEY_1, ACT_HOME_KEY_2, ACT_HOME_KEY_3, ACT_HOME_KEY_4,

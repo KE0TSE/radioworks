@@ -551,6 +551,9 @@ typedef struct {
 	// W2WFP FM radio (w2wfp.md 47): the broadcast band played on its own, from the FM radio screen. view.ch is then the
 	// station (an FM, receive only channel at its frequency); the channel or VFO comes back when it ends
 	bool fmr;
+	// The APRS map's tracking (CONFIG_APRS_MAP, docs/spec/aprs-map.md): view.ch is the APRS frequency, an FM receive only
+	// channel, until the map ends it or PTT talks on the channel or VFO it replaced
+	bool aprs_listen;
 	uint32_t bcast_khz;		// what the receiver reports it is tuned to, for the debug link (0 = not playing)
 #if CONFIG_DMR
 	radio_dmr_view_t dmr;
@@ -625,6 +628,8 @@ void radio_req_vfo_step(int8_t dir);
 // channel or VFO; step one broadcast step up (dir > 0) or down, wrapping in 87.5-108 MHz
 void radio_req_fmr(uint32_t hz);
 void radio_req_fmr_step(int8_t dir);
+// The APRS map's tracking (CONFIG_APRS_MAP): listen on hz at width bw (radio_bw_t) in FM, 0 = back to the channel or VFO
+void radio_req_aprs_listen(uint32_t hz, uint8_t bw);
 void radio_req_vfo_set(uint32_t hz);		// RX frequency; TX keeps a split's offset where it can transmit, else = RX
 void radio_req_vfo_tx(uint32_t hz);		// the VFO's TX frequency (split), 0 = simplex; in the VFO only
 // Copy to VFO: what is in effect on the channel now (temporary changes too) becomes the VFO's own settings and the VFO

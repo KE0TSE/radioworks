@@ -49,3 +49,5 @@ CONFIG_W2_STYLES ?= y
 CONFIG_HOTSPOT ?= n
 # W2WFP audio (docs/spec/w2wfp.md 36): EQ styles and receive sensitivity
 CONFIG_W2_AUDIO ?= y
+# The APRS map (docs/spec/aprs-map.md): the radar of the stations heard, tracking on the APRS frequency
+CONFIG_APRS_MAP ?= $(CONFIG_APRS_RX)

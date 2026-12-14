@@ -589,6 +589,9 @@ void ui_svc_poll(void);
 // Every UI pass: the side key assignment follows a codeplug a CPS wrote, and a change made in Settings goes to the
 // codeplug (CONFIG_KEY_ASSIGN)
 void ui_svc_keys_poll(void);
+// The APRS map (aprs-map.md 3): while on, the first two side keys zoom whatever they are assigned to, the first one in
+// (as 3) and the second one out (as 1); off gives them back. No-op without CONFIG_KEY_ASSIGN
+void ui_svc_side_keys_zoom(bool on);
 // W2WFP (docs/spec/w2wfp.md 3, 4): true once after a codeplug set Up/Down on Home, the auto lock or Home's layout: the
 // UI applies them again (ui_apply_setting)
 bool ui_svc_w2_take(void);

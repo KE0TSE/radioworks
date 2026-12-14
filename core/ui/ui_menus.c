@@ -61,6 +61,9 @@ extern const ui_scr_def_t ui_aprs_screen, ui_aprs_heard_screen, ui_aprs_station_
 extern const ui_scr_def_t ui_fixed_pos_screen;	// ui_position.c
 #endif
 extern const ui_scr_def_t ui_gps_screen;	// ui_gps.c
+#if CONFIG_APRS_MAP
+extern const ui_scr_def_t ui_aprs_map_screen;	// ui_aprs_map.c
+#endif
 #if CONFIG_BCAST_FM
 extern const ui_scr_def_t ui_fmr_screen, ui_fmr_presets_screen;	// ui_fmradio.c
 #endif
@@ -6653,6 +6656,9 @@ static const int16_t v_keyfn_press[] = { KEYFN_DEFAULT, KEYFN_NONE, KEYFN_MONITO
 #if CONFIG_W2_STYLES
 					 KEYFN_BRIGHT_DARK,
 #endif
+#if CONFIG_APRS_MAP
+					 KEYFN_APRS_MAP,
+#endif
 };
 static const tr_id_t n_keyfn_press[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYFN_VALUE_NOTHING, "Nothing"),
 	TRN(KEYFN_VALUE_MONITOR, "Monitor"), TRN(KEYFN_VALUE_TALK_TARGET, "Talk target"),
@@ -6679,6 +6685,9 @@ static const tr_id_t n_keyfn_press[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYF
 #if CONFIG_W2_STYLES
 					     TRN(KEYFN_VALUE_BRIGHT_DARK, "Bright / Dark mode"),
 #endif
+#if CONFIG_APRS_MAP
+					     TRN(KEYFN_VALUE_APRS_MAP, "APRS map"),
+#endif
 };
 static const int16_t v_keyfn_hold[] = { KEYFN_DEFAULT, KEYFN_NONE, KEYFN_TALK_TARGET, KEYFN_POWER, KEYFN_ZONE_UP,
 					KEYFN_ZONE_DOWN, KEYFN_SCAN,
@@ -6698,6 +6707,9 @@ static const int16_t v_keyfn_hold[] = { KEYFN_DEFAULT, KEYFN_NONE, KEYFN_TALK_TA
 					KEYFN_NIGHT, KEYFN_SCAN_MODE,
 #if CONFIG_W2_STYLES
 					KEYFN_BRIGHT_DARK,
+#endif
+#if CONFIG_APRS_MAP
+					KEYFN_APRS_MAP,
 #endif
 };
 static const tr_id_t n_keyfn_hold[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYFN_VALUE_NOTHING, "Nothing"),
@@ -6723,6 +6735,9 @@ static const tr_id_t n_keyfn_hold[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYFN
 					    TRN(KEYFN_VALUE_SCAN_MODE, "Scan: list / zone"),
 #if CONFIG_W2_STYLES
 					    TRN(KEYFN_VALUE_BRIGHT_DARK, "Bright / Dark mode"),
+#endif
+#if CONFIG_APRS_MAP
+					    TRN(KEYFN_VALUE_APRS_MAP, "APRS map"),
 #endif
 };
 #endif
@@ -8363,6 +8378,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
 #endif
 	[SCR_ROAM] = &roam_screen, [SCR_APRS] = &ui_aprs_screen, [SCR_APRS_HEARD] = &ui_aprs_heard_screen,
 	[SCR_APRS_STATION] = &ui_aprs_station_screen,
+#if CONFIG_APRS_MAP
+	[SCR_APRS_MAP] = &ui_aprs_map_screen,
+#endif
 	[SCR_ABOUT] = &about_screen,
 #if CONFIG_POSITION
 	[SCR_FIXED_POS] = &ui_fixed_pos_screen,
