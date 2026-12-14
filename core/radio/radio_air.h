@@ -20,6 +20,9 @@ typedef struct {
 	void (*tx_abort)(void);
 	uint8_t (*tx_state)(void);	// air_tx_state_t
 	void (*tx_clear)(void);		// after AIR_TX_DONE and hal_radio_t.tx_off()
+	// Optional (NULL: never): why the mode can't transmit now, a tx_deny_t (TXDENY_NONE: it can). Asked before keying
+	// (D-STAR: no callsign in the radio name, or its software codec fell behind)
+	uint8_t (*tx_fault)(void);
 } radio_air_ops_t;
 
 #endif

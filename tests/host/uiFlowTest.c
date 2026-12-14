@@ -250,6 +250,18 @@ static const flow_t flows[] = {
 	  "ok 5 ok", "screen=channel shows=P25 shows=NAC shows=293 hides=Color_code", 3, false },
 	{ "E Mode: the saved NXDN channel opens as NXDN", "p25 nxdn ok 5 ok down down ok ok long:ok back back back",
 	  "ok 5 ok", "screen=channel shows=NXDN shows=RAN hides=Color_code", 3, false },
+#if CONFIG_DSTAR
+	// D-STAR after NXDN: its route rows, empty (CQCQCQ, simplex); saved as a D-STAR channel and opened as one
+	{ "E Mode: NXDN to D-STAR", "p25 nxdn dstar ok 5 ok down down", "ok ok ok",
+	  "focus=Mode shows=D-STAR shows=URCALL shows=CQCQCQ shows=RPT1 shows=DIRECT hides=Color_code hides=RAN", 3, false },
+	{ "E Mode: DMR channel saved as D-STAR", "p25 nxdn dstar ok 5 ok down down ok ok ok", "long:ok",
+	  "screen=channel writes=1 toast=Saved_channel_3 shows=D-STAR shows=URCALL", 1, true },
+	{ "E Mode: the saved D-STAR channel opens as D-STAR",
+	  "p25 nxdn dstar ok 5 ok down down ok ok ok long:ok back back back", "ok 5 ok",
+	  "screen=channel shows=D-STAR shows=URCALL hides=Color_code", 3, false },
+	{ "D-STAR home: the caller and the message", "dstar dlmode:dstar", "dstarcall:N0CALL,Hello_from_Denver",
+	  "screen=home mode=dstar shows=N0CALL shows=Hello_from_Denver hides=No_tone", 0, false },
+#endif
 	// An own ID typed in P25 past NXDN's range is kept when the Mode row makes the channel NXDN: Save refuses it
 	{ "E Mode: NXDN with an ID past 65519 not saved",
 	  "p25 nxdn ok 5 ok down down ok down down down down down down down ok 7 0 0 0 0 ok up up up up up up up ok",
@@ -952,6 +964,13 @@ static const flow_t flows[] = {
 	  2, false },
 	{ "S VFO mode: NXDN back to FM", "nxdn ok 4 up ok quick 4 back quick 4 back", "quick 4", "toast=VFO:_FM mode=fm", 2,
 	  false },
+#if CONFIG_DSTAR
+	// D-STAR (core/dstar): after NXDN where the radio runs it, then FM
+	{ "S VFO mode: NXDN to D-STAR", "nxdn dstar ok 4 up ok quick 4 back quick 4 back", "quick 4",
+	  "toast=VFO:_D-STAR mode=dstar temporary=0 vfo=1", 2, false },
+	{ "S VFO mode: D-STAR back to FM", "nxdn dstar ok 4 up ok quick 4 back quick 4 back quick 4 back", "quick 4",
+	  "toast=VFO:_FM mode=fm", 2, false },
+#endif
 	{ "S VFO mode: P25 shows on the strip", "p25 ok 4 up ok quick 4 back quick 4 back", "", "mode=p25 screen=home shows=P25",
 	  0, false },
 	{ "S VFO DMR: color code 7", "ok 4 up ok quick 4 back", "quick 3 7 ok", "cc=7 temporary=0", 4, false },

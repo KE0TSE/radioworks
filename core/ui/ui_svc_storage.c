@@ -1263,6 +1263,12 @@ static bool air_save_now(uint16_t number, const channel_t *ch, bool *ok)
 		return true;
 	}
 #endif
+#if CONFIG_DSTAR
+	if (ch->mode == RADIO_MODE_DSTAR) {
+		*ok = dstar_channel_save(number, 0, ch, NULL);	// CQCQCQ, simplex: the editor sets a route
+		return true;
+	}
+#endif
 	(void)number;
 	(void)ok;
 	return false;
@@ -1339,6 +1345,13 @@ static bool air_conv_save(uint16_t number, uint16_t from, const channel_t *ch, c
 {
 	bool plain = ch->kind == CODEPLUG_KIND_NONE;
 	bool p25 = false, nxdn = false;
+#if CONFIG_DSTAR
+	bool dstar = plain ? ch->mode == RADIO_MODE_DSTAR : ch->kind == CODEPLUG_KIND_DSTAR;
+	if (dstar) {
+		*ok = dstar_channel_save(number, from, ch, &conv->dstar);	// its tag with the route, a copy's taken first
+		return true;
+	}
+#endif
 #if CONFIG_P25
 	p25 = plain ? ch->mode == RADIO_MODE_P25 : ch->kind == CODEPLUG_KIND_P25;
 #endif

@@ -2407,5 +2407,11 @@
  "editor.rr.sys.too_big_cats": "所选内容超出电台容量：只导入前面的站点和通话组，其余略去。请取消不需要的类别（县、机构），直到此警告消失。",
  "editor.rr.sys.phase2": "第二阶段：本电台无法解码第二阶段（TDMA）语音，因此略去 {n} 个 TDMA 通话组。第一阶段（FDMA）的通话组会导入并可收听。",
  "editor.err.bcast": "{mhz} MHz 是 FM 广播:请用电台的 FM 收音机(菜单 > FM 收音机)收听,不要设为信道。",
- "editor.bcast_removed": "已删除 {n} 个 FM 广播信道:广播电台现在从电台的 FM 收音机(菜单 > FM 收音机)收听。写入 codeplug 即可从电台中删除它们。"
+ "editor.bcast_removed": "已删除 {n} 个 FM 广播信道:广播电台现在从电台的 FM 收音机(菜单 > FM 收音机)收听。写入 codeplug 即可从电台中删除它们。",
+ "editor.dstar.ur_help": "留空发送 CQCQCQ。输入 E 测试热点回声。",
+ "editor.dstar.rpt1_help": "热点呼号和模块，例如 N0CALL B。直通通信时将两个中继字段留空。",
+ "editor.dstar.rpt2_help": "热点网关呼号，例如 N0CALL G。",
+ "editor.problem.dstar_ur_chars": "最多使用八个字符，仅限 A–Z、0–9、斜杠和空格。",
+ "editor.problem.dstar_route_pair": "请同时填写 RPT1 和 RPT2，或将两者都留空。",
+ "editor.problem.dstar_rpt_format": "请输入呼号和模块字母，例如 N0CALL B。"
 }

@@ -25,6 +25,18 @@ only to describe the workflow it follows.
   > CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF
   > CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS
   > SOFTWARE.
+- **D-STAR (GPL-3.0-or-later):** D-STAR digital voice comes from DM32-nxdn-p25
+  (https://github.com/donttellmeimcute/DM32-nxdn-p25), Copyright (c) 2026 lyra XE1POC, with D-STAR transmit audio
+  adapted from Jeff Gustafson (jeffgus) and RF-B transmit validation with help from 9V1BF. It is licensed under the
+  GNU General Public License, version 3 or later (`LICENSES/GPL-3.0-or-later.txt`). It covers:
+  - `core/dstar/` (except the two files below) and `core/radio/mic_gain_pcm.h`;
+  - its changes to `core/air/`, `core/mbe/mbe_est.c`, `drivers/modem/hrc7000/hrc7000_air.c`,
+    `platform/hrc7000/vocoder.c` and `boards/dm32/radio_dm32.c`.
+
+  `core/dstar/ambe2400.c` and `ambe2400_tables.h` are ISC-licensed (the mbelib tables, Copyright (C) 2010 mbelib
+  Author). **A firmware image built with `CONFIG_DSTAR=y` (the DM-32UV's default here) is a combined work distributed
+  under the GPL-3.0-or-later**: whoever passes it on must offer its complete source under that license. The
+  MIT-licensed files keep their MIT terms when taken on their own. See `docs/spec/dstar.md`.
 - **The W2WFP RadioWorks changes:** Copyright (c) 2026 W2WFP RadioWorks. Released under the same MIT License.
   They are described in `docs/spec/w2wfp.md`.
 - **W2WFP RadioWorks CPS** (the Windows program) is built with Electron (MIT License), which includes Chromium and its

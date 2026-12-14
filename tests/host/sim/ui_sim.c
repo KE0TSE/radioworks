@@ -928,6 +928,30 @@ bool codeplug_tag_copy(uint16_t from, uint16_t to, const channel_t *ch)
 	return true;
 }
 
+#if CONFIG_DSTAR
+// D-STAR (core/dstar): the channel editor's route reads back the block the simulated storage job kept
+int codeplug_tag_params(uint16_t number, const channel_t *ch, uint8_t *buf, uint16_t cap)
+{
+	const ui_air_conv_t *air = sim_air(number);
+	uint8_t packed[DSTAR_ROUTE_BYTES];
+	if (ch->kind != CODEPLUG_KIND_DSTAR || air == NULL || !dstar_route_pack(&air->dstar, packed))
+		return -1;
+	memcpy(buf, packed, cap < sizeof packed ? cap : sizeof packed);
+	return sizeof packed;
+}
+// Writes here go through ui_svc_write_channel_air, which keeps the block itself
+bool codeplug_tag_write(uint16_t number, const char *name, const codeplug_tag_t *t, const uint8_t *params, uint16_t len)
+{
+	return false;
+}
+bool codeplug_tag_rewrite(uint16_t number, const char *name, const codeplug_tag_t *t, const uint8_t *params, uint16_t len)
+{
+	return false;
+}
+static bool dstar_radio;	// below: the "dstar" token
+bool radio_dstar_fits(void) { return dstar_radio; }
+#endif
+
 #if CONFIG_P25
 static bool p25_radio;		// below: the "p25" token
 // A stored P25 channel's block (p25_codeplug.c): the defaults (NAC 293, normal squelch)
@@ -1831,6 +1855,15 @@ static bool bcast_rx;
 // P25 on this radio (UI_FEAT_P25: the VFO's mode tile offers it) only with the "p25" token; NXDN with "nxdn"
 static bool p25_radio;
 static bool nxdn_radio;
+// D-STAR with the "dstar" token, in a build with it (CONFIG_DSTAR)
+static bool dstar_on(void)
+{
+#if CONFIG_DSTAR
+	return dstar_radio;
+#else
+	return false;
+#endif
+}
 // Hardware options (Settings > Advanced > Hardware, hal_hwopt.h) only with the "hwopt" token: a revision that starts
 // unset and a plain option
 static int8_t hwopt_val[2];
@@ -1855,7 +1888,7 @@ uint32_t ui_svc_features(void)
 	return 0xFFFFFFFFu & ~(soft_volume ? 0 : UI_FEAT_VOLUME) & ~(bcast_rx ? 0 : UI_FEAT_BCAST) &
 	       ~(ref_trim ? 0 : UI_FEAT_REF_TRIM) &
 	       ~(knob_radio ? 0 : UI_FEAT_VOLUME_KNOB) & ~(p25_radio ? 0 : UI_FEAT_P25) &
-	       ~(nxdn_radio ? 0 : UI_FEAT_NXDN);
+	       ~(nxdn_radio ? 0 : UI_FEAT_NXDN) & ~(dstar_on() ? 0 : UI_FEAT_DSTAR);
 }
 // My radio's names (ui_svc_name_*): placeholders, as the user's own would be; a save writes at once
 static char sim_names[UI_NAME_COUNT][17];
@@ -2815,6 +2848,10 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
 #endif
 	p25_radio = false;
 	nxdn_radio = false;
+#if CONFIG_DSTAR
+	dstar_radio = false;
+	memset(&view.dstar, 0, sizeof view.dstar);
+#endif
 #if CONFIG_NXDN
 	memset(&view.nxdn, 0, sizeof view.nxdn);
 	view.nxdn.flags = RADIO_NXDN_9600;	// the NXDN settings' defaults (radio_nxdn.c): 9600 bit/s, RAN 1, group 1
@@ -3032,7 +3069,8 @@ static bool check(const char *kv, char *err, size_t len)
 #endif
 	else if (strcmp(key, "mode") == 0) snprintf(got, sizeof got, "%s", view.ch.mode == RADIO_MODE_DMR ? "dmr" :
 								     view.ch.mode == RADIO_MODE_P25 ? "p25" :
-								     view.ch.mode == RADIO_MODE_NXDN ? "nxdn" : "fm");
+								     view.ch.mode == RADIO_MODE_NXDN ? "nxdn" :
+								     view.ch.mode == RADIO_MODE_DSTAR ? "dstar" : "fm");
 	else if (strcmp(key, "tx") == 0) snprintf(got, sizeof got, "%u", (unsigned)sim_rec.tx_count);
 	else if (strcmp(key, "txid") == 0) snprintf(got, sizeof got, "%u", (unsigned)sim_rec.tx_id);
 	else if (strcmp(key, "txpriv") == 0) snprintf(got, sizeof got, "%u", sim_rec.tx_private);
@@ -3559,6 +3597,7 @@ static bool run_token(char *t, char *err, size_t len)
 	}
 	if (strcmp(t, "dlmode") == 0 && arg != NULL) {	// the debug link sets the mode (DMR_FIELDS): fm, dmr, p25 or nxdn
 		ui_svc_mode(strcmp(arg, "p25") == 0 ? RADIO_MODE_P25 : strcmp(arg, "nxdn") == 0 ? RADIO_MODE_NXDN :
+			    strcmp(arg, "dstar") == 0 ? RADIO_MODE_DSTAR :
 			    strcmp(arg, "dmr") == 0 ? RADIO_MODE_DMR : RADIO_MODE_FM);
 		advance(100);
 		return true;
@@ -3728,6 +3767,10 @@ static bool run_token(char *t, char *err, size_t len)
 					*ch = ' ';
 		}
 		c.kind = strcmp(k, "nxdn") == 0 ? CODEPLUG_KIND_NXDN : CODEPLUG_KIND_P25;
+#if CONFIG_DSTAR
+		if (strcmp(k, "dstar") == 0)
+			c.kind = CODEPLUG_KIND_DSTAR;
+#endif
 		c.mode = RADIO_MODE_DMR;
 		if (sim_write((uint16_t)n, &c) < 0) {
 			snprintf(err, len, "no room for %s", t);
@@ -4078,6 +4121,28 @@ static bool run_token(char *t, char *err, size_t len)
 		nxdn_radio = true;
 		return true;
 	}
+#if CONFIG_DSTAR
+	if (strcmp(t, "dstar") == 0) {		// this radio runs D-STAR
+		dstar_radio = true;
+		return true;
+	}
+	if (strcmp(t, "dstarcall") == 0 && arg != NULL) {	// a D-STAR call heard on the channel: dstarcall:N0CALL[,message]
+		const char *comma = strchr(arg, ',');
+		size_t n = comma != NULL ? (size_t)(comma - arg) : strlen(arg);
+		memset(&view.dstar, 0, sizeof view.dstar);
+		memcpy(view.dstar.source, arg, n < 8 ? n : 8);
+		if (comma != NULL)
+			snprintf(view.dstar.message, sizeof view.dstar.message, "%s", comma + 1);
+		for (char *ch = view.dstar.message; *ch; ch++)
+			if (*ch == '_')
+				*ch = ' ';
+		view.dstar.rx = view.dstar.played = true;
+		view.state = RS_RX;
+		changed();
+		advance(100);
+		return true;
+	}
+#endif
 	if (strcmp(t, "hwopt") == 0) {		// this radio has hardware options (sim_hwopts)
 		board.hwopts = sim_hwopts;
 		board.hwopt_count = 2;

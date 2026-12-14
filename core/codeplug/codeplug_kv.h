@@ -28,6 +28,7 @@
 #define CODEPLUG_KEY_T3_SUPL	0x0900u		// the supplementary user data the radio offers, 0x0900-0x09FF
 #define CODEPLUG_KEY_SIG_BEGIN	0x0007u		// record: the signaling tone of a transmission's start (radio/sigtone.h SIG_REC_LEN)
 #define CODEPLUG_KEY_SIG_END	0x0008u		// record: ... of its end
+#define CODEPLUG_KEY_DSTAR_SUFFIX 0x000Bu	// string: D-STAR's MYCALL suffix, up to four printable characters (as DM32-nxdn-p25)
 // W2WFP build keys, in the development range (0x8000-0xFFFE, never in an upstream release): docs/spec/w2wfp.md
 #define CODEPLUG_KEY_W2_PTT_DELAY	0x8001u	// uint: PTT held this many ms before the radio keys, 0 = none (max 3000)
 #define CODEPLUG_KEY_W2_UPDOWN	0x8002u	// enum: what Up / Down change on Home: 0 channel, 1 zone, 2 talk target

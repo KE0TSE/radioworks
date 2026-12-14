@@ -1341,6 +1341,12 @@ static bool ced_is_nxdn(const channel_t *ch)
 {
 	return CONFIG_NXDN && (ch->kind == CODEPLUG_KIND_NXDN || (ch->kind == CODEPLUG_KIND_NONE && ch->mode == RADIO_MODE_NXDN));
 }
+
+// The same for D-STAR DV (core/dstar): its route is URCALL, RPT1 and RPT2
+static bool ced_is_dstar(const channel_t *ch)
+{
+	return CONFIG_DSTAR && (ch->kind == CODEPLUG_KIND_DSTAR || (ch->kind == CODEPLUG_KIND_NONE && ch->mode == RADIO_MODE_DSTAR));
+}
 #endif
 
 // A trunked channel whose system isn't set up (dmr-trunking-codeplug.md 4) is locked out: selecting it says why
@@ -2622,7 +2628,7 @@ static const ui_scr_def_t chlist_screen = {
 // ======================= One channel's settings, edited in place (ui.md 2.1) =======================
 // Without CONFIG_CHANNEL_EDIT the rows are read only and OK goes to the channel
 
-enum { CE_NAME, CE_NUMBER, CE_MODE, CE_CODE, CE_RATE, CE_RX, CE_TX, CE_POWER, CE_RX_ONLY, CE_BW, CE_RX_TONE, CE_TX_TONE, CE_VOX,
+enum { CE_NAME, CE_NUMBER, CE_MODE, CE_CODE, CE_RATE, CE_URCALL, CE_RPT1, CE_RPT2, CE_RX, CE_TX, CE_POWER, CE_RX_ONLY, CE_BW, CE_RX_TONE, CE_TX_TONE, CE_VOX,
        CE_BURST, CE_CC, CE_TS, CE_CONTACT, CE_LIST, CE_ID, CE_DMO, CE_BEEP, CE_ALIAS1, CE_ALIAS2, CE_TOT, CE_SCAN, CE_ECO,
        CE_ZONES, CE_GO, CE_SHARE, CE_SAVE, CE_SAVE_NEW, CE_COUNT, CE_NONE = 0xFF };
 
@@ -2707,7 +2713,7 @@ static const struct { uint8_t off, len, bit; } ced_fields[CE_ZONES] = {
 // The Mode row's steps, in the order OK goes through them (channel-modes.md 2.4): the plain modes, the air modes, then
 // a kind of its own (a trunked channel). Each is offered where it can run; the step back to the one the channel was
 // opened with restores it as stored (its system, its NAC or RAN), so a slip never costs a channel its mode
-enum { CED_FM, CED_DMR, CED_P25, CED_NXDN, CED_KIND, CED_STEPS };
+enum { CED_FM, CED_DMR, CED_P25, CED_NXDN, CED_DSTAR, CED_KIND, CED_STEPS };
 
 static uint8_t ced_step_of(const channel_t *ch)
 {
@@ -2715,6 +2721,8 @@ static uint8_t ced_step_of(const channel_t *ch)
 		return CED_P25;
 	if (ced_is_nxdn(ch))
 		return CED_NXDN;
+	if (ced_is_dstar(ch))
+		return CED_DSTAR;
 	if (ch->kind != CODEPLUG_KIND_NONE)
 		return CED_KIND;
 	return CONFIG_DMR && ch->mode == RADIO_MODE_DMR ? CED_DMR : CED_FM;
@@ -2738,6 +2746,8 @@ static bool ced_step_ok(uint8_t s, bool listen)
 		return !listen && (orig || (!into && (feats() & UI_FEAT_P25) != 0));
 	case CED_NXDN:
 		return !listen && (orig || (!into && (feats() & UI_FEAT_NXDN) != 0));
+	case CED_DSTAR:
+		return CONFIG_DSTAR && !listen && (orig || (!into && (feats() & UI_FEAT_DSTAR) != 0));
 	default:
 		return !listen && orig;
 	}
@@ -2773,6 +2783,14 @@ static void ced_step_set(channel_t *c, uint8_t s)
 		ced_air_default(RADIO_MODE_NXDN);
 	}
 #endif
+#if CONFIG_DSTAR
+	if (s == CED_DSTAR) {
+		c->kind = CODEPLUG_KIND_DSTAR;	// CQCQCQ, simplex until a route is typed
+		c->mode = RADIO_MODE_DSTAR;
+		c->bw = RADIO_BW_12K5;
+		memset(&ced_air, 0, sizeof ced_air);
+	}
+#endif
 }
 
 #if CONFIG_P25 || CONFIG_NXDN
@@ -2791,6 +2809,11 @@ static bool ced_air_changed(uint8_t r)
 	if (ced_is_nxdn(&ced_ch))
 		return r == CE_CODE ? a->nxdn.rx_ran != b->nxdn.rx_ran || a->nxdn.tx_ran != b->nxdn.tx_ran :
 		       a->nxdn.rate9600 != b->nxdn.rate9600;
+#endif
+#if CONFIG_DSTAR
+	if (ced_is_dstar(&ced_ch))
+		return r >= CE_URCALL && r <= CE_RPT2 &&
+		       strcmp(a->dstar.call[r - CE_URCALL], b->dstar.call[r - CE_URCALL]) != 0;
 #endif
 	(void)a;
 	(void)b;
@@ -2813,7 +2836,7 @@ static bool ced_changed(uint8_t r)
 	if (r >= CE_ZONES)
 		return false;
 #if CONFIG_P25 || CONFIG_NXDN
-	if (r == CE_CODE || r == CE_RATE)
+	if (r == CE_CODE || r == CE_RATE || (r >= CE_URCALL && r <= CE_RPT2))
 		return ced_air_changed(r);
 #endif
 	const uint8_t *a = (const uint8_t *)&ced_ch + ced_fields[r].off, *b = (const uint8_t *)&ced_orig + ced_fields[r].off;
@@ -2839,7 +2862,7 @@ static void ced_rx_band(channel_t *c)
 	c->rx_only = true;
 	c->tx_hz = c->rx_hz;
 	if (radio_listen_band(c->rx_hz)) {
-		if (ced_is_p25(c) || ced_is_nxdn(c)) {
+		if (ced_is_p25(c) || ced_is_nxdn(c) || ced_is_dstar(c)) {
 			c->kind = CODEPLUG_KIND_NONE;
 			c->system = CODEPLUG_SYSTEM_NONE;
 		}
@@ -2903,6 +2926,10 @@ static void ced_air_read(uint16_t number, const channel_t *ch)
 		}
 	}
 #endif
+#if CONFIG_DSTAR
+	if (ced_is_dstar(ch))
+		dstar_channel_read(number, ch, &ced_air.dstar);	// none stored (the VFO, a new one): empty
+#endif
 #if CONFIG_CHANNEL_EDIT
 	ced_air_orig = ced_air;
 #endif
@@ -2916,6 +2943,7 @@ static void ced_build(void)
 {
 	bool listen = radio_listen_band(ced_ch.rx_hz);
 	bool p25 = ced_is_p25(&ced_ch), nxdn = ced_is_nxdn(&ced_ch), air = p25 || nxdn;
+	bool dv = ced_is_dstar(&ced_ch);	// D-STAR: its route, none of the FM or DMR rows
 	bool dmr = CONFIG_DMR && ced_ch.mode == RADIO_MODE_DMR && !listen && !air;
 	bool edit = CONFIG_CHANNEL_EDIT;
 	bool fresh = false, changed = false, into = false;
@@ -2931,6 +2959,8 @@ static void ced_build(void)
 		bool fm_only = r == CE_BW || r == CE_RX_TONE || r == CE_TX_TONE || r == CE_VOX || r == CE_BURST;
 		bool dmr_only = r >= CE_CC && r <= CE_ALIAS2;
 		bool tone = r == CE_RX_TONE || r == CE_TX_TONE;
+		if (r >= CE_URCALL && r <= CE_RPT2 ? !dv || into : dv && (fm_only || dmr_only || r == CE_CODE || r == CE_RATE))
+			continue;	// Copy here takes the source's route as it is
 		// P25 and NXDN: no sub-audio tones or width; of the digital rows the talk target and unit ID, P25's
 		// talkaround; the NAC or RAN, NXDN's rate
 		bool air_row = air && ((r == CE_CONTACT && CONFIG_DMR) || r == CE_ID || (r == CE_DMO && p25) ||
@@ -3126,7 +3156,8 @@ static void sb_ced_code(sbuf_t *b, const channel_t *ch, bool editing)
 static void chinfo_item(uint16_t i, ui_item_t *it)
 {
 	static const tr_id_t labels[CE_COUNT] = { TRN(LABEL_NAME, "Name"), TRN(CHAN_LABEL_NUMBER, "Number"),
-		TRN(LABEL_MODE, "Mode"), TRX(CHAN_LABEL_NAC, "NAC"), TRN(CHAN_LABEL_RATE, "Rate"), TRX(CHAN_LABEL_RX, "RX"), TRX(CHAN_LABEL_TX, "TX"), TRN(LABEL_POWER, "Power"),
+		TRN(LABEL_MODE, "Mode"), TRX(CHAN_LABEL_NAC, "NAC"), TRN(CHAN_LABEL_RATE, "Rate"), TRX(CHAN_LABEL_URCALL, "URCALL"),
+		TRX(CHAN_LABEL_RPT1, "RPT1"), TRX(CHAN_LABEL_RPT2, "RPT2"), TRX(CHAN_LABEL_RX, "RX"), TRX(CHAN_LABEL_TX, "TX"), TRN(LABEL_POWER, "Power"),
 		TRN(WORD_RX_ONLY, "RX only"), TRN(CHAN_LABEL_BANDWIDTH, "Bandwidth"),
 		TRN(CHAN_LABEL_RX_TONE, "RX CTCSS/DCS"), TRN(CHAN_LABEL_TX_TONE, "TX CTCSS/DCS"), TRX(WORD_VOX, "VOX"),
 		TRN(WORD_TONE_BURST, "Tone burst"), TRN(CHAN_LABEL_COLOR_CODE, "Color code"),
@@ -3183,6 +3214,8 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
 			sb_str(&b, "P25");
 		else if (ced_is_nxdn(ch))
 			sb_str(&b, "NXDN");
+		else if (ced_is_dstar(ch))
+			sb_str(&b, "D-STAR");
 		else if (ch->kind != CODEPLUG_KIND_NONE)
 			sb_str(&b, codeplug_kind_name(ch->kind));
 		else if (radio_am_tx_refused(ch->rx_hz))
@@ -3199,6 +3232,16 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
 		sb_str(&b, ced_air.nxdn.rate9600 ? "9600 bit/s" : "4800 bit/s");
 #endif
 		break;
+#endif
+#if CONFIG_DSTAR
+	case CE_URCALL:
+	case CE_RPT1:
+	case CE_RPT2: {
+		// As typed; empty: what the header carries then (CQCQCQ, simplex: DIRECT)
+		const char *call = ced_air.dstar.call[r - CE_URCALL];
+		sb_str(&b, call[0] != 0 ? call : r == CE_URCALL ? "CQCQCQ" : "DIRECT");
+		break;
+	}
 #endif
 	case CE_RX:
 		sb_freq(&b, ch->rx_hz);
@@ -3345,6 +3388,14 @@ static const char *ced_problem(void)
 	if (ced_is_nxdn(c) && c->dmr_id > NXDN_CP_UNIT_MAX)
 		return TR(CHAN_TOAST_NXDN_ID_MAX, "NXDN IDs go up to 65519");
 #endif
+#if CONFIG_DSTAR
+	// The route as the header needs it: callsigns, a module in RPT1 and RPT2's last place, both or neither
+	if (ced_is_dstar(c) && (ced_air_changed(CE_URCALL) || ced_air_changed(CE_RPT1) || ced_air_changed(CE_RPT2))) {
+		uint8_t packed[DSTAR_ROUTE_BYTES];
+		if (!dstar_route_pack(&ced_air.dstar, packed))
+			return TR(CHAN_WHY_DSTAR_ROUTE, "Check URCALL, RPT1 and RPT2");
+	}
+#endif
 	return NULL;
 }
 
@@ -3370,6 +3421,10 @@ static bool ced_write(uint16_t num, bool as_new)
 	// settings, a copy its source's tag)
 	if ((ced_is_p25(&ced_ch) || ced_is_nxdn(&ced_ch)) && (ced_air_changed(CE_CODE) || ced_air_changed(CE_RATE)))
 		return ui_svc_write_channel_air(num, &ced_ch, ced_src, &ced_air);
+#if CONFIG_DSTAR
+	if (ced_is_dstar(&ced_ch) && (ced_air_changed(CE_URCALL) || ced_air_changed(CE_RPT1) || ced_air_changed(CE_RPT2)))
+		return ui_svc_write_channel_air(num, &ced_ch, ced_src, &ced_air);
+#endif
 #endif
 	return ui_svc_write_channel(num, &ced_ch, ced_src);
 }
@@ -3710,6 +3765,14 @@ static void chinfo_select(uint16_t i, bool hold)
 	uint8_t r = ced_rows[i];
 	switch (r) {
 	case CE_NAME: ui_text_open(c->name, CODEPLUG_NAME_LEN); break;
+#if CONFIG_DSTAR
+	case CE_URCALL:
+	case CE_RPT1:
+	case CE_RPT2:
+		// "REF030CL", "KE0TSE B": RPT1 and RPT2 with their module last (dstar_route_pack moves it to column 8)
+		ui_text_open(ced_air.dstar.call[r - CE_URCALL], DSTAR_CALL_CHARS);
+		break;
+#endif
 	case CE_MODE: {
 		// The next step this channel can take (ced_step_ok). A stored channel of a kind left for another mode loses
 		// its tag when it is saved (channel-modes.md 2.4), after Save asks. In a listen band FM is all there is:

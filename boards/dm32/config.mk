@@ -51,3 +51,7 @@ CONFIG_HOTSPOT ?= n
 CONFIG_W2_AUDIO ?= y
 # The APRS map (docs/spec/aprs-map.md): the radar of the stations heard, tracking on the APRS frequency
 CONFIG_APRS_MAP ?= $(CONFIG_APRS_RX)
+# D-STAR DV (core/dstar, from DM32-nxdn-p25 by lyra XE1POC, GPL-3.0-or-later: docs/spec/dstar.md, NOTICE.md). Its AMBE
+# codec runs in software inside the DMR codec's RAM window, lent while a D-STAR channel runs (platform/hrc7000/vocoder.c
+# lend_window), so main RAM pays only its small state; TX is GMSK through the HR_C7000's FM sample path
+CONFIG_DSTAR ?= y

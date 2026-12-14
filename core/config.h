@@ -384,6 +384,16 @@
 #ifndef CONFIG_NXDN
 #define CONFIG_NXDN			0
 #endif
+// D-STAR DV (docs/spec/dstar.md): off unless a board turns it on
+#ifndef CONFIG_DSTAR
+#define CONFIG_DSTAR			0
+#endif
+#ifndef CONFIG_DSTAR_TX_EQ
+#define CONFIG_DSTAR_TX_EQ		CONFIG_DSTAR
+#endif
+#ifndef CONFIG_DSTAR_TX_GMSK
+#define CONFIG_DSTAR_TX_GMSK		0
+#endif
 #ifndef CONFIG_NXDN_SCRAMBLER
 #define CONFIG_NXDN_SCRAMBLER		0
 #endif
@@ -606,6 +616,12 @@
 #endif
 #if CONFIG_APRS && !CONFIG_APRS_AFSK && !CONFIG_APRS_DMR
 #error "CONFIG_APRS needs a backend: CONFIG_APRS_AFSK or CONFIG_APRS_DMR"
+#endif
+#if CONFIG_DSTAR_TX_EQ && !CONFIG_DSTAR
+#error "CONFIG_DSTAR_TX_EQ needs CONFIG_DSTAR"
+#endif
+#if CONFIG_DSTAR_TX_GMSK && !CONFIG_DSTAR
+#error "CONFIG_DSTAR_TX_GMSK needs CONFIG_DSTAR"
 #endif
 #if CONFIG_APRS_MAP && !CONFIG_APRS_RX
 #error "CONFIG_APRS_MAP needs CONFIG_APRS_RX"

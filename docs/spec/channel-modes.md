@@ -151,6 +151,7 @@ Ids are only appended and never reused. A kind and a system type that belong tog
 | 3 | P25 trunked | P25T | `CONFIG_P25_TRUNK` and a board whose air interface receives P25; receive, and transmit where the system allows it ([p25-trunking.md](p25-trunking.md) 5, 7) | [p25-codeplug.md](p25-codeplug.md) |
 | 4 | NXDN conventional | NXDN | `CONFIG_NXDN` and a board whose air interface carries NXDN (`radio_nxdn_fits`) | [nxdn-codeplug.md](nxdn-codeplug.md) |
 | 5 | DMR Capacity Plus | C+ | `CONFIG_DMR_TRUNK` | [dmr-capacity-plus.md](dmr-capacity-plus.md) |
+| 9 | D-STAR DV | D-STAR | `CONFIG_DSTAR` and a board whose air interface carries it (`radio_dstar_fits`); 9 as in DM32-nxdn-p25, whose codeplugs use it | [dstar.md](dstar.md) |
 
 | System type | Name | Short | Built when | Spec |
 |---|---|---|---|---|

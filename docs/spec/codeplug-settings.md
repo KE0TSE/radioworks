@@ -112,6 +112,7 @@ as absent, and the radio keeps its own values (4). A channel tag absent that way
 | 0x0007 | Start tone | record | The signaling tone of a transmission's start: outputs and chain (3.3) | `sig_dmr[0]`, `sig_fm[0]`, `sig_hz[0]`, `sig_ms[0]` | Signaling tones in the build (`CONFIG_SIG_TONES`) |
 | 0x0008 | End tone | record | The same for a transmission's end | `sig_dmr[1]`, `sig_fm[1]`, `sig_hz[1]`, `sig_ms[1]` | `CONFIG_SIG_TONES` |
 | 0x0009 | Idle tone | record | The same for a reception's end (no on-air output) | `sig_dmr[2]`, `sig_fm[2]`, `sig_hz[2]`, `sig_ms[2]` | `CONFIG_SIG_TONES` |
+| 0x000B | D-STAR MY suffix | string | Up to 4 printable characters sent after MYCALL in a D-STAR header (as DM32-nxdn-p25; [dstar.md](dstar.md) 2) | none: a codeplug setting | D-STAR in the build (`CONFIG_DSTAR`) |
 | 0x8001 | PTT hold delay | uint | W2WFP build: PTT held this many ms (0-3000) before the radio keys; the "talk now" beep, then the key. Let go sooner and nothing is sent ([w2wfp.md](w2wfp.md) 2) | none: a W2WFP codeplug setting | the W2WFP build |
 | 0x8002 | Up/Down on Home | enum | W2WFP build: what Up and Down change on Home: 0 channel, 1 zone, 2 talk target; taken when a codeplug is written ([w2wfp.md](w2wfp.md) 3) | `updown_home` bits 0-1 | the W2WFP build |
 | 0x8003 | Auto lock | uint | W2WFP build: lock the keys after this many seconds without a key press, 0 = never (0-3600) ([w2wfp.md](w2wfp.md) 3) | `auto_lock_s` | the W2WFP build |

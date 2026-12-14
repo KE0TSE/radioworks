@@ -223,7 +223,7 @@ static void *v_lend(size_t *len)
 #define v_lend NULL
 #endif
 static const hal_vocoder_t fake_vocoder = { v_present, v_reset, v_encode, v_decode, NULL, v_options, v_set_options,
-					    NULL, v_lend };
+					    NULL, v_lend, NULL, NULL, NULL };
 static const char *codec_profile;
 static const char *v_profile(void) { return codec_profile; }
 static uint8_t p_mic(void) { return 0; }
@@ -767,10 +767,31 @@ bool codeplug_kv_set(uint16_t key, const void *value, uint16_t len)
 		return true;
 	}
 #endif
+#if CONFIG_DSTAR
+	// D-STAR: its channels' tags (the route) and the MYCALL suffix, kept with the Tier III records
+	if (key >= 0x100u || key == CODEPLUG_KEY_DSTAR_SUFFIX) {
+		kv_t3_set(key, value, (uint8_t)len);
+		return true;
+	}
+#endif
 	(void)key; (void)value; (void)len;
 	return false;
 }
-bool codeplug_kv_remove(uint16_t key) { (void)key; return false; }
+bool codeplug_kv_remove(uint16_t key)
+{
+#if CONFIG_DSTAR
+	for (uint8_t i = 0; i < kv_t3_n; i++) {
+		if (kv_t3[i].key == key) {
+			memmove(&kv_t3[i], &kv_t3[i + 1], (kv_t3_n - i - 1u) * sizeof(kv_t3[0]));
+			kv_t3_n--;
+			kv_serial++;
+			return true;
+		}
+	}
+#endif
+	(void)key;
+	return false;
+}
 // The walk: c->at the next single key to try, up to CODEPLUG_KEY_TX_DENY_TONE, then the Tier III keys in order
 void codeplug_kv_begin(codeplug_kv_cursor_t *c, uint16_t lo, uint16_t hi)
 {
@@ -828,7 +849,12 @@ bool codeplug_set_dmr_id(uint32_t id)
 	return true;
 }
 void codeplug_boot_text(char line1[CODEPLUG_NAME_LEN + 1], char line2[CODEPLUG_NAME_LEN + 1]) { line1[0] = line2[0] = 0; }
-void codeplug_radio_name(char out[CODEPLUG_NAME_LEN + 1]) { out[0] = 0; }
+static const char *cp_radio_name = "";	// the codeplug's radio name (D-STAR's MYCALL)
+void codeplug_radio_name(char out[CODEPLUG_NAME_LEN + 1])
+{
+	strncpy(out, cp_radio_name, CODEPLUG_NAME_LEN);
+	out[CODEPLUG_NAME_LEN] = 0;
+}
 #if CONFIG_APRS_AFSK
 // APRS (radioCoreTestAprs): no APRS channel in the codeplug
 bool codeplug_aprs(uint8_t n, codeplug_aprs_t *out) { memset(out, 0, sizeof(*out)); return false; }
@@ -2633,7 +2659,7 @@ static void test_vfo_dmr(void)
 	CHECK(debuglink_radio_feature_op(DL_OP_DMR_FIELDS, (const uint8_t[]){ 1, 0xFF, 0 }, 3) == DL_ST_OK);
 	CHECK(sm.view.ch.mode == RADIO_MODE_DMR && sim.started && !radio_nxdn_running());
 #endif
-	CHECK(debuglink_radio_feature_op(DL_OP_DMR_FIELDS, (const uint8_t[]){ 4, 0xFF, 0 }, 3) == DL_ST_BAD_ARG);
+	CHECK(debuglink_radio_feature_op(DL_OP_DMR_FIELDS, (const uint8_t[]){ CONFIG_DSTAR ? 5 : 4, 0xFF, 0 }, 3) == DL_ST_BAD_ARG);
 	CHECK(debuglink_radio_feature_op(DL_OP_DMR_FIELDS, (const uint8_t[]){ 0xFF, 16, 0 }, 3) == DL_ST_BAD_ARG);
 	CHECK(debuglink_radio_feature_op(DL_OP_DMR_FIELDS, (const uint8_t[]){ 0xFF, 0xFF, 3 }, 3) == DL_ST_BAD_ARG);
 	CHECK(debuglink_radio_feature_op(DL_OP_DMR_FIELDS, (const uint8_t[]){ 0xFF, 0xFF }, 2) == DL_ST_BAD_ARG);
@@ -5952,7 +5978,7 @@ static void test_soft_volume(void)
 	CHECK(debuglink_is_feature_op(DL_OP_VOLUME));	// the dispatcher routes it here
 	// VERSION's codec=: a codec stopped for a stub upload (present() false) still reports its profile from flash
 	{
-		const hal_vocoder_t pv = { v_present, v_reset, v_encode, v_decode, v_profile, NULL, NULL, NULL, NULL };
+		const hal_vocoder_t pv = { v_present, v_reset, v_encode, v_decode, v_profile, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
 		bool was = codec_present;
 		CHECK(strcmp(debuglink_codec_id(NULL), "none") == 0);
 		codec_present = false;
@@ -7468,6 +7494,111 @@ static void test_p25_rx(void)
 	aud.feed = false;
 }
 
+
+#if CONFIG_DSTAR
+// --- D-STAR DV (core/dstar, from DM32-nxdn-p25): a channel of kind D-STAR runs the engine; PTT sends a header with
+// MYCALL from the radio name and the route from the channel's tag; a far station's call plays with its callsign ---
+#include "dstar/dv_engine.h"
+#include "dstar/dstar_codeplug.h"
+
+static struct {
+	dstar_header_t header;
+	unsigned headers, voice, ends;
+} dstar_far;
+
+static void dstar_far_start(const dstar_header_t *header, void *ctx)
+{
+	(void)ctx;
+	if (header != NULL) {
+		dstar_far.header = *header;
+		dstar_far.headers++;
+	}
+}
+static void dstar_far_voice(const uint8_t *voice, void *ctx) { (void)voice; (void)ctx; dstar_far.voice++; }
+static void dstar_far_end(void *ctx) { (void)ctx; dstar_far.ends++; }
+
+static void test_dstar(void)
+{
+	static const dstar_engine_hooks_t hooks = { .rx = { dstar_far_start, dstar_far_voice, dstar_far_end } };
+	static dstar_engine_t far;
+	const codeplug_tag_t tag = { .kind = CODEPLUG_KIND_DSTAR, .system = CODEPLUG_SYSTEM_NONE, .flags = CODEPLUG_TAG_TX };
+	static const uint8_t route[] = "REF030CLKE0TSE BKE0TSE G";
+
+	setup_codeplug();
+	cp_radio_name = "ke0tse";
+	add(3, "DV simplex", 446100000, RADIO_MODE_DMR, false, 2);
+	chans[3].kind = CODEPLUG_KIND_DSTAR;
+	start();
+	CHECK(strstr(build_modes_now(), "DSTAR") != NULL);
+	req(RREQ_ZONE_POS, 2);
+	run(100);
+	CHECK(sm.view.channel_number == 3 && sm.view.ch.mode == RADIO_MODE_DSTAR && sm.view.ch.bw == RADIO_BW_12K5);
+	CHECK(radio_dstar_running() && !sim.started);
+	memset(&dstar_far, 0, sizeof dstar_far);
+	CHECK(dstar_engine_open(&far, &fake_air1, &hooks, NULL));
+	aud.feed = true;
+
+	// No callsign in the radio name: refused before the board keys
+	cp_radio_name = "Baofeng";
+	req(RREQ_PTT, 1);
+	CHECK(sm.view.state == RS_TX_DENIED && sm.view.tx_deny == TXDENY_NO_CALLSIGN && !hw.keyed);
+	req(RREQ_PTT, 0);
+	run(100);
+	cp_radio_name = "ke0tse";
+
+	// A channel tag with no route: CQCQCQ, simplex (DIRECT)
+	CHECK(codeplug_tag_write(3, chans[3].name, &tag, NULL, 0));
+	req(RREQ_PTT, 1);
+	run(1500);
+	CHECK(hw.keyed && sm.view.state == RS_TX && sm.view.tx_deny == TXDENY_NONE && hw.tx_bw == RADIO_BW_12K5);
+	CHECK(!strcmp(sm.view.dstar.destination, "CQCQCQ"));
+	req(RREQ_PTT, 0);
+	run(600);
+	CHECK(!hw.keyed && sm.view.state != RS_TX);
+	CHECK(dstar_far.headers == 1 && dstar_far.ends == 1 && dstar_far.voice > 50);
+	CHECK(!memcmp(dstar_far.header.my, "KE0TSE  ", 8) && !memcmp(dstar_far.header.ur, "CQCQCQ  ", 8));
+	CHECK(!memcmp(dstar_far.header.rpt1, "DIRECT  ", 8) && !memcmp(dstar_far.header.rpt2, "DIRECT  ", 8));
+
+	// The route from the channel's tag (a reflector through a hotspot or repeater): read at PTT, no retune
+	CHECK(codeplug_tag_write(3, chans[3].name, &tag, route, sizeof route - 1u));
+	req(RREQ_PTT, 1);
+	run(800);
+	CHECK(hw.keyed && !strcmp(sm.view.dstar.destination, "REF030CL"));
+	req(RREQ_PTT, 0);
+	run(600);
+	CHECK(dstar_far.headers == 2 && dstar_far.ends == 2 && !hw.keyed);
+	CHECK(dstar_far.header.flags[0] == DSTAR_FLAG_REPEATER && !memcmp(dstar_far.header.ur, route, 8) &&
+	      !memcmp(dstar_far.header.rpt1, route + 8, 8) && !memcmp(dstar_far.header.rpt2, route + 16, 8));
+
+	// A far station's call: it plays, the view has its callsign (the home screen's caller)
+	dstar_header_t reply = dstar_far.header;
+	memcpy(reply.my, "N0CALL  ", 8);
+	CHECK(dstar_engine_prime(&far, &reply) && air_session_tx_go(&far.session));
+	run(800);
+	CHECK(sm.view.state == RS_RX && sm.view.dstar.rx && sm.view.dstar.played && !strcmp(sm.view.dstar.source, "N0CALL"));
+	CHECK(aud.pcm && hw.led[LED_GREEN]);
+	dstar_engine_stop(&far);
+	run(600);
+	CHECK(!sm.view.dstar.rx && sm.view.state != RS_RX);
+	dstar_engine_close(&far);
+
+	// A partial route refuses PTT before the board keys
+	CHECK(codeplug_tag_write(3, chans[3].name, &tag, route, 16));
+	req(RREQ_PTT, 1);
+	CHECK(!hw.keyed && sm.view.tx_deny == TXDENY_REFUSED);
+	req(RREQ_PTT, 0);
+	CHECK(codeplug_tag_remove(3));
+
+	// Off the channel: the engine stops
+	req(RREQ_ZONE_POS, 0);
+	run(100);
+	CHECK(!radio_dstar_running());
+	aud.feed = false;
+	cp_radio_name = "";
+	kv_t3_clear();
+}
+#endif
+
 static void test_p25_tx(void)
 {
 	radio_p25_stats_t st;
@@ -8823,6 +8954,9 @@ static void test_p25(void)
 #endif
 #endif
 	test_p25_tx();
+#if CONFIG_DSTAR
+	test_dstar();
+#endif
 	test_p25_denied();
 	test_p25_leave();
 	test_p25_vfo();

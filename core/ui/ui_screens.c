@@ -1658,6 +1658,18 @@ static void draw_chips(const radio_view_t *v, const ui_state_t *s)
 #endif
 		return;
 	}
+	if (v->ch.mode == RADIO_MODE_DSTAR) {
+		// D-STAR: the power and what PTT calls while it transmits (no tone, no width: DV is 6.25 kHz)
+		if (pw_temp)
+			x = gfx_text(f, x, y, GLYPH_DOT, ui_col.warn);
+		x = gfx_text(f, x, y, ui_power_name(v->power, v->ch.tx_hz), pw_temp ? ui_col.warn : ui_col.fg) + f->w;
+#if CONFIG_DSTAR
+		const char *ur = v->dstar.destination[0] != '\0' ? v->dstar.destination : "DV";
+		if (x + gfx_text_width(f, ur) <= w)
+			gfx_text(f, x, y, ur, ui_col.fg);
+#endif
+		return;
+	}
 	sb_init(&b, buf, sizeof buf);
 	bool tone_temp = (v->temp & (RADIO_TEMP_TX_TONE | RADIO_TEMP_RX_TONE)) != 0;
 	if (tone_temp)
@@ -1785,6 +1797,8 @@ static const char *deny_reason(const radio_view_t *v, char *buf, size_t len)
 	case TXDENY_REFUSED: sb_str(&b, TR(DENY_WHY_RADIO_REFUSED, "Radio refused to send")); break;
 	case TXDENY_BENCH: sb_str(&b, TR(DENY_WHY_AIR_BENCH, "Air bench: PTT off")); break;
 	case TXDENY_AIR_NO_TX: sb_str(&b, TR(DENY_WHY_AIR_NO_TX, "This mode: receive only")); break;
+	case TXDENY_CPU: sb_str(&b, TR(DENY_WHY_CPU, "Codec too slow: try again")); break;
+	case TXDENY_NO_CALLSIGN: sb_str(&b, TR(DENY_WHY_NO_CALLSIGN, "Radio name: set your callsign")); break;
 #if CONFIG_P25_TRUNK || CONFIG_DMR_TRUNK
 	case TXDENY_TRUNK:
 		switch (trunk_why(v)) {
@@ -2512,10 +2526,23 @@ static void draw_dmr_call(const radio_view_t *v, const ui_state_t *s)
 typedef struct {
 	bool played, enc, unit;
 	uint32_t src, dst;
+	const char *call;	// D-STAR: the caller's callsign (no IDs), else NULL
+	const char *text;	// D-STAR: its slow-data message so far ("" none)
 } air_call_t;
 
 static bool air_call(const radio_view_t *v, air_call_t *c)
 {
+	c->call = c->text = NULL;
+#if CONFIG_DSTAR
+	if (v->ch.mode == RADIO_MODE_DSTAR && (v->dstar.rx || v->dstar.played)) {
+		c->played = v->dstar.played;
+		c->enc = c->unit = false;
+		c->src = c->dst = 0;
+		c->call = v->dstar.source[0] != '\0' ? v->dstar.source : "D-STAR";
+		c->text = v->dstar.message;
+		return true;
+	}
+#endif
 #if CONFIG_P25
 	if (v->ch.mode == RADIO_MODE_P25 && (v->p25.flags & RADIO_P25_RX) != 0) {
 		const radio_p25_view_t *p = &v->p25;
@@ -2550,6 +2577,18 @@ static void air_call_line(const air_call_t *c, const font_t *f, int y)
 	char buf[64], fit[48];
 	sbuf_t b;
 
+	if (c->call != NULL) {
+		// D-STAR: "N0CALL", then its message where it fits ("N0CALL: Hello from Denver")
+		sb_init(&b, buf, sizeof buf);
+		sb_str(&b, c->call);
+		if (c->text != NULL && c->text[0] != '\0') {
+			sb_str(&b, ": ");
+			sb_str(&b, c->text);
+		}
+		gfx_text_fit(f, buf, gfx_width(), fit, sizeof fit);
+		gfx_text(f, 0, y, fit, c->played ? ui_col.rx : ui_col.dim);
+		return;
+	}
 	if (!c->played) {
 		gfx_text_fit(f, c->enc ? TR(CALL_WHY_ENCRYPTED, "Encrypted: not played") :
 			TR(CALL_WHY_OTHER_TG, "Other TG: not played"), gfx_width(), fit, sizeof fit);
@@ -2972,9 +3011,13 @@ static bool draw_w2_call(const radio_view_t *v, const ui_state_t *s)
 		if (dst == v->air_dst_id)
 			dst_name = v->air_dst_name;
 		sb_init(&b, name, sizeof name);
-		if (src != 0 && src == v->air_src_id)
+		if (ac.call != NULL)
+			sb_str(&b, ac.call);	// D-STAR: the callsign, large
+		else if (src != 0 && src == v->air_src_id)
 			sb_str(&b, v->air_src_name);
-		if (!ac.played)
+		if (ac.text != NULL && ac.text[0] != '\0')
+			why = ac.text;		// its message where the reason would go (a D-STAR call always plays)
+		else if (!ac.played)
 			why = ac.enc ? TR(CALL_WHY_ENCRYPTED, "Encrypted: not played") : TR(CALL_WHY_OTHER_TG, "Other TG: not played");
 	}
 #endif
@@ -3035,7 +3078,7 @@ static bool draw_w2_call(const radio_view_t *v, const ui_state_t *s)
 	}
 	if (why != NULL) {
 		gfx_text_fit(L->small, why, w, fit, sizeof fit);
-		gfx_text(L->small, 0, y, fit, ui_col.warn);
+		gfx_text(L->small, 0, y, fit, v->ch.mode == RADIO_MODE_DSTAR ? ui_col.fg : ui_col.warn);	// D-STAR: its message
 		y += L->small->h + 2;
 	}
 	// The signal: the meter and its reading, at the foot of the area
@@ -4907,7 +4950,10 @@ void ui_w2_facts(const radio_view_t *v, const ui_state_t *s, ui_w2_facts_t *f)
 		group = !ac.unit;
 		if (dst == v->air_dst_id)
 			dst_name = v->air_dst_name;
-		if (src != 0 && src == v->air_src_id) {
+		if (ac.call != NULL) {
+			sb_init(&b, name, sizeof name);
+			sb_str(&b, ac.call);	// D-STAR: the callsign
+		} else if (src != 0 && src == v->air_src_id) {
 			sb_init(&b, name, sizeof name);
 			sb_str(&b, v->air_src_name);
 		}

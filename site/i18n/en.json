@@ -3108,5 +3108,11 @@
  "editor.rr.cats.none": "None",
  "editor.rr.sys.too_big_cats": "What's ticked is more than the radio holds: the first sites and talkgroups come in and the rest are left out. Untick the categories (counties, agencies) you don't need until this warning goes away.",
  "editor.err.bcast": "{mhz} MHz is FM broadcast: listen on the radio's FM radio (Menu > FM radio), not a channel.",
- "editor.bcast_removed": "{n} FM broadcast channels were removed: broadcast stations now play from the radio's FM radio (Menu > FM radio). Write the codeplug to remove them from the radio."
+ "editor.bcast_removed": "{n} FM broadcast channels were removed: broadcast stations now play from the radio's FM radio (Menu > FM radio). Write the codeplug to remove them from the radio.",
+ "editor.dstar.ur_help": "Blank sends CQCQCQ. Enter E for hotspot echo.",
+ "editor.dstar.rpt1_help": "Hotspot callsign and module, for example N0CALL B. Leave both repeater fields blank for direct operation.",
+ "editor.dstar.rpt2_help": "Hotspot gateway callsign, for example N0CALL G.",
+ "editor.problem.dstar_ur_chars": "Use up to eight characters from A–Z, 0–9, slash and space.",
+ "editor.problem.dstar_route_pair": "Fill in both RPT1 and RPT2, or leave both blank.",
+ "editor.problem.dstar_rpt_format": "Enter a callsign followed by its module letter, for example N0CALL B."
 }

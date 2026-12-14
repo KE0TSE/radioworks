@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// D-STAR TX audio adapted from Jeff Gustafson (jeffgus), b50da3a8.
 // The MBE core's parameter estimator (mbe_est.h), in integers.
 //
 // A frame: the input is high-passed (a DC blocker) and joins the last 61 samples under a 221-sample Hamming window,
@@ -43,6 +44,7 @@ typedef uint32_t __attribute__((may_alias)) u32a;
 // voicing thresholds, Q15 (see band_threshold)
 #define TH_SCALE	19661			// 0.6 of what noise would leave unexplained
 #define TH_TILT		9830			// less 0.3 of that at the top band
+#define TH_SCALE_HI	42598			// 1.3: a frame at least mbe_est_state_t.confident periodic (clear voiced speech)
 #define TH_KEEP		8192			// a band voiced in the last frame gets a quarter more
 #define W_NOISE_BINS	207749			// 3.17 bins, Q16: the bins of noise one fitted sinusoid explains
 
@@ -302,14 +304,14 @@ int mbe_est_mismatch(const int32_t *buf, uint32_t w0)
 // What a band must leave unexplained less of to be voiced, Q15. Noise alone leaves 1 - 3.17 / (bins per harmonic)
 // unexplained (one fitted sinusoid always explains about 3.17 bins of it), so the threshold is a share of that: less
 // toward the top bands, where speech is less regular, and more for a band that was voiced in the last frame
-static int32_t band_threshold(uint32_t c1, int k, int K, int was)
+static int32_t band_threshold(uint32_t c1, int k, int K, int was, int32_t scale)
 {
 	int32_t noise = 32768 - (int32_t)(((uint32_t)W_NOISE_BINS << 13) / ((c1 >> 2) | 1u));
 	int32_t th;
 
 	if (noise < 0)
 		noise = 0;
-	th = (noise * TH_SCALE) >> 15;
+	th = (noise * scale) >> 15;
 	th -= (((th * TH_TILT) >> 15) * k) / (K > 1 ? K - 1 : 1);
 	if (was)
 		th += (th * TH_KEEP) >> 15;
@@ -323,6 +325,9 @@ void mbe_est_params(mbe_est_state_t *s, const int32_t *buf, const mbe_est_t *e, 
 	uint16_t voiced = 0;
 	int L = p->L, l = 1;
 	int32_t ex = (int32_t)e->exp * 2048;
+	// A clearly periodic frame is voiced speech: its upper bands, where speech is less regular, are let through as
+	// voiced more readily. Noise and pauses never reach the score, so they keep the threshold they had
+	int32_t scale = s->confident && e->periodic >= s->confident ? TH_SCALE_HI : TH_SCALE;
 
 	for (int k = 0; k < K; k++) {
 		int last = k == K - 1 ? L : (k + 1) * per, v;
@@ -350,7 +355,7 @@ void mbe_est_params(mbe_est_state_t *s, const int32_t *buf, const mbe_est_t *e, 
 			se >>= 1;
 			sr >>= 1;
 		}
-		v = se && e->period4 && (int32_t)((sr << 15) / se) < band_threshold(c1, k, K, (s->vprev >> k) & 1);
+		v = se && e->period4 && (int32_t)((sr << 15) / se) < band_threshold(c1, k, K, (s->vprev >> k) & 1, scale);
 		if (v)
 			voiced |= (uint16_t)(1u << k);
 		for (int i = l; i <= last; i++) {

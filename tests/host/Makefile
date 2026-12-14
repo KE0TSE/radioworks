@@ -401,6 +401,28 @@ radioCoreTestP25Nxdn: $(RCP25NX) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE
 	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=0 \
 		-DCONFIG_P25=1 -DCONFIG_NXDN=1 -DCONFIG_NXDN_SCRAMBLER=1 -DCONFIG_AIR_RAW=1 -o $@ $(RCP25NX) -lm
 
+# D-STAR DV (CONFIG_DSTAR, from DM32-nxdn-p25, GPL-3.0): the radio core with P25 and D-STAR on the fake air; the slow
+# data's late header; the microphone tone shaping before the AMBE encoder
+TESTS   += radioCoreTestDstar dstarLateHeaderTest dstarTxEqTest hrc7000AirTestDstar
+RCDSTAR := $(sort $(RCP25) $(wildcard $(CORE)/dstar/*.c) $(CORE)/aprs/aprs_fmt.c)
+radioCoreTestDstar: $(RCDSTAR) $(wildcard $(CORE)/dstar/*.h) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/air/*.h)
+	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=0 \
+		-DCONFIG_P25=1 -DCONFIG_AIR_RAW=1 -DCONFIG_DSTAR=1 -DHAL_VOCODER_LEND_BYTES=0x4000 -o $@ $(RCDSTAR) -lm
+dstarLateHeaderTest: dstarLateHeaderTest.c $(CORE)/dstar/dv_stream.c $(CORE)/dstar/dv_frame.c
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -o $@ dstarLateHeaderTest.c $(CORE)/dstar/dv_stream.c $(CORE)/dstar/dv_frame.c
+dstarTxEqTest: dstarTxEqTest.c $(CORE)/dstar/tx_eq.h $(CORE)/radio/mic_gain_pcm.h $(CORE)/dstar/ambe2400.c \
+		$(CORE)/dstar/ambe2400.h $(MBE) $(wildcard $(CORE)/mbe/*.h)
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -o $@ dstarTxEqTest.c $(CORE)/dstar/ambe2400.c $(MBE) -lm
+
+run: run-dstar
+run-dstar: radioCoreTestDstar dstarLateHeaderTest dstarTxEqTest uiFlowTestDstar hrc7000AirTestDstar
+	./hrc7000AirTestDstar
+	./uiFlowTestDstar
+	./radioCoreTestDstar
+	./dstarLateHeaderTest
+	./dstarTxEqTest
+.PHONY: run-dstar
+
 # The same with APRS: what the data service hears goes into the station list (a DMR APRS position, docs/spec/aprs.md 8.2)
 TESTS   += radioCoreTestAprs
 RCAPRS  := $(RCORE) $(CORE)/aprs/aprs.c $(CORE)/aprs/aprs_ax25.c $(CORE)/aprs/aprs_dmr.c $(CORE)/aprs/aprs_host.c $(APRSLIB) \
@@ -765,6 +787,11 @@ TESTS   += uiFlowTestSatellite
 
 uiFlowTest: uiFlowTest.c $(UIDEPS)
 	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_W2_STYLES=1 -DCONFIG_W2_AUDIO=1 -DCONFIG_APRS_MAP=1 -o $@ uiFlowTest.c $(UIAPP) -lz
+# The same flows with D-STAR built (CONFIG_DSTAR): its channel editor rows, the VFO's mode tile and the call line
+TESTS   += uiFlowTestDstar
+uiFlowTestDstar: uiFlowTest.c $(UIDEPS) $(CORE)/dstar/dstar_codeplug.c $(wildcard $(CORE)/dstar/*.h)
+	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_W2_STYLES=1 -DCONFIG_W2_AUDIO=1 -DCONFIG_APRS_MAP=1 \
+		-DCONFIG_DSTAR=1 -o $@ uiFlowTest.c $(UIAPP) $(CORE)/dstar/dstar_codeplug.c -lz
 
 # The same flows built as a radio with only a monochrome screen builds them (CONFIG_UI_COLOR=n): no color rows;
 # without a translation (CONFIG_LANG_ES=n): the Language screen dims Spanish; and with the backlight tests
@@ -1274,6 +1301,11 @@ TESTS   += hrc7000AirTest
 hrc7000AirTest: hrc7000AirTest.c fuzz.h $(HRC7)/hrc7000_air.c $(HRC7)/hrc7000_air.h $(HRC7)/hrc7000_dmr.c $(HRC7)/hrc7000.c $(ROOT)/hal/hal_air.h
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_P25=1 -o $@ hrc7000AirTest.c $(HRC7)/hrc7000_air.c $(HRC7)/hrc7000_dmr.c $(HRC7)/hrc7000.c \
 		$(CORE)/dmr/fec/dmrFec.c $(CORE)/dmr/fec/dmrSoftComb.c
+
+# The HR_C7000's air interface with D-STAR's GMSK transmit path built in (CONFIG_DSTAR_TX_GMSK): the others unchanged
+hrc7000AirTestDstar: hrc7000AirTest.c fuzz.h $(HRC7)/hrc7000_air.c $(HRC7)/hrc7000_air.h $(HRC7)/hrc7000_gmsk_rfb.inc $(HRC7)/hrc7000_dmr.c $(HRC7)/hrc7000.c
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_P25=1 -DCONFIG_DSTAR=1 -DCONFIG_DSTAR_TX_GMSK=1 -o $@ hrc7000AirTest.c $(HRC7)/hrc7000_air.c \
+		$(HRC7)/hrc7000_dmr.c $(HRC7)/hrc7000.c $(CORE)/dmr/fec/dmrFec.c $(CORE)/dmr/fec/dmrSoftComb.c -lm
 
 # The HR_C7000 BS outbound (drivers/modem/hrc7000/hrc7000_bs.c, split duplex TX half), and the slot engine's suite again
 # with its hooks built in

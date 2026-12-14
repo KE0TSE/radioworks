@@ -41,6 +41,9 @@ typedef struct {
 #endif
 #include "radio/radio_p25.h"
 #include "radio/radio_nxdn.h"
+#if CONFIG_DSTAR
+#include "dstar/radio_dstar.h"
+#endif
 
 typedef enum {
 	RS_IDLE,	// receiving, squelch closed
@@ -65,6 +68,8 @@ typedef enum {
 	TXDENY_INHIBIT, TXDENY_BATTERY, TXDENY_AM, TXDENY_BCAST, TXDENY_SFR_RPT, TXDENY_HWOPT, TXDENY_REFUSED,
 	TXDENY_CEASED,	// the system stopped the over (DMR reverse channel)
 	TXDENY_BENCH, TXDENY_TRUNK, TXDENY_AIR_NO_TX,
+	TXDENY_CPU,		// the mode's software codec can't keep up (D-STAR's AMBE: radio_air_ops_t.tx_fault)
+	TXDENY_NO_CALLSIGN,	// D-STAR: the radio name isn't a callsign (MYCALL)
 } tx_deny_t;
 
 // Busy channel lockout (FM): CARRIER refuses PTT while anything is heard on the channel; WRONG_TONE only while a
@@ -566,6 +571,9 @@ typedef struct {
 #endif
 #if CONFIG_NXDN
 	radio_nxdn_view_t nxdn;	// NXDN conventional (docs/spec/nxdn.md 6): the same
+#endif
+#if CONFIG_DSTAR
+	radio_dstar_view_t dstar;	// D-STAR DV (docs/spec/dstar.md): the call heard, its callsigns and message
 #endif
 #if CONFIG_DMR_TRUNK
 	radio_t3_brief_t t3;

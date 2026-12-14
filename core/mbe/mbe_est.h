@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// D-STAR TX audio adapted from Jeff Gustafson (jeffgus), b50da3a8.
 // The MBE core's parameter estimator: 20 ms of speech in, what a codec front end quantizes out. It finds the pitch,
 // and for a pitch the front end settles on (its own code's value) the voicing of each band and every harmonic's
 // amplitude. The model is TIA-102.BABA's (a windowed spectrum fitted harmonic by harmonic with the window's own
@@ -23,7 +24,8 @@ typedef struct mbe_est_state {
 	int16_t hp_x;			// and input
 	uint16_t vprev;			// the last frame's voiced bands (bit k: band k)
 	int16_t period4;		// the last frame's pitch period, quarter samples; 0: none
-	int16_t pad;
+	int16_t confident;		// 0, or a periodic score (mbe_est_t.periodic): frames at least this periodic get the
+					// higher voicing threshold (TH_SCALE_HI). The caller sets it, per frame if it likes; D-STAR does
 } mbe_est_state_t;
 
 // what mbe_est_frame found; the spectrum it belongs to is in the scratch until that is used for something else

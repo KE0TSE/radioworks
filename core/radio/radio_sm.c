@@ -219,10 +219,21 @@ static inline bool nxdn_ok(void)
 #endif
 }
 
-// An air-framed mode this build runs (P25, NXDN): the radio core runs it with the board in its digital mode
+// D-STAR on this board: built, and the air interface receives or transmits it (core/dstar/radio_dstar.c)
+static inline bool dstar_ok(void)
+{
+#if CONFIG_DSTAR
+	return radio_dstar_fits();
+#else
+	return false;
+#endif
+}
+
+// An air-framed mode this build runs (P25, NXDN, D-STAR): the radio core runs it with the board in its digital mode
 static inline bool air_mode(uint8_t mode)
 {
-	return (CONFIG_P25 && mode == RADIO_MODE_P25) || (CONFIG_NXDN && mode == RADIO_MODE_NXDN);
+	return (CONFIG_P25 && mode == RADIO_MODE_P25) || (CONFIG_NXDN && mode == RADIO_MODE_NXDN) ||
+	       (CONFIG_DSTAR && mode == RADIO_MODE_DSTAR);
 }
 // What a scan stop hears of an air mode's call (air_heard)
 enum { AIR_HEARD_NONE, AIR_HEARD_PENDING, AIR_HEARD_PLAYED, AIR_HEARD_OTHER };
@@ -276,7 +287,8 @@ static void step_update(radio_sm_t *sm)
 {
 	uint32_t hz = sm->vfo_step_set;
 	if (hz == 0)
-		hz = sm->view.ch.bw == RADIO_BW_25K || sm->view.am ? 25000u : RADIO_VFO_STEP_HZ;
+		hz = sm->view.ch.mode == RADIO_MODE_DSTAR ? 6250u :	// D-STAR's channels: 6.25 kHz apart
+		     sm->view.ch.bw == RADIO_BW_25K || sm->view.am ? 25000u : RADIO_VFO_STEP_HZ;
 #if CONFIG_BCAST_FM
 	// The band, whether the broadcast receiver plays it or the channel receiver does (bcast_tune): the stations are
 	// 200 kHz apart where the odd tenths are, and that is the step the user set for it. Not in the air band, which
@@ -666,6 +678,11 @@ bool radio_view_wakes(const radio_view_t *v)
 			return (v->nxdn.flags & RADIO_NXDN_PLAYED) != 0;
 		}
 #endif
+#if CONFIG_DSTAR
+		if (v->ch.mode == RADIO_MODE_DSTAR) {
+			return v->dstar.played;
+		}
+#endif
 		return true;		// FM: the squelch opened, something plays
 	default:
 		return false;
@@ -891,7 +908,8 @@ static bool parked(const channel_t *ch)
 	if (!codeplug_kind_built(ch->kind)) {
 		return true;
 	}
-	return ch->kind != CODEPLUG_KIND_DMR_TRUNK && ch->mode != RADIO_MODE_P25 && ch->mode != RADIO_MODE_NXDN;
+	return ch->kind != CODEPLUG_KIND_DMR_TRUNK && ch->mode != RADIO_MODE_P25 && ch->mode != RADIO_MODE_NXDN &&
+	       ch->mode != RADIO_MODE_DSTAR;
 }
 
 // Channel number from the codeplug as the radio runs it: the mode module of its kind takes it
@@ -905,6 +923,13 @@ static bool channel_read(uint16_t number, channel_t *ch)
 #endif
 #if CONFIG_NXDN
 	radio_nxdn_take(ch);
+#endif
+#if CONFIG_DSTAR
+	// A D-STAR channel (its route in the tag's parameters, read at PTT): narrow, on a board whose air interface runs it
+	if (ch->kind == CODEPLUG_KIND_DSTAR && dstar_ok()) {
+		ch->mode = RADIO_MODE_DSTAR;
+		ch->bw = RADIO_BW_12K5;
+	}
 #endif
 	return true;
 }
@@ -928,6 +953,11 @@ static bool digital_call_plays(const radio_sm_t *sm)
 #endif
 #if CONFIG_NXDN
 	if (sm->view.ch.mode == RADIO_MODE_NXDN && (sm->view.nxdn.flags & RADIO_NXDN_PLAYED) != 0) {
+		return true;
+	}
+#endif
+#if CONFIG_DSTAR
+	if (sm->view.ch.mode == RADIO_MODE_DSTAR && sm->view.dstar.played) {
 		return true;
 	}
 #endif
@@ -1004,6 +1034,11 @@ static void outputs(radio_sm_t *sm)
 #if CONFIG_NXDN
 	if (sm->view.ch.mode == RADIO_MODE_NXDN && !tx && sm->view.state == RS_RX &&
 	    (sm->view.nxdn.flags & RADIO_NXDN_PLAYED) != 0) {
+		green = true;
+	}
+#endif
+#if CONFIG_DSTAR
+	if (sm->view.ch.mode == RADIO_MODE_DSTAR && !tx && sm->view.state == RS_RX && sm->view.dstar.played) {
 		green = true;
 	}
 #endif
@@ -1880,7 +1915,7 @@ static uint8_t tx_check(const radio_sm_t *sm)
 		return TXDENY_RX_ONLY;
 	}
 	if (ch->mode == RADIO_MODE_DMR ? !CONFIG_DMR : ch->mode == RADIO_MODE_P25 ? !CONFIG_P25 :
-	    ch->mode == RADIO_MODE_NXDN ? !CONFIG_NXDN : !CONFIG_FM) {
+	    ch->mode == RADIO_MODE_NXDN ? !CONFIG_NXDN : ch->mode == RADIO_MODE_DSTAR ? !CONFIG_DSTAR : !CONFIG_FM) {
 		return TXDENY_MODE;
 	}
 	if (!trunk && !board_in_band(ch->tx_hz, true)) {
@@ -7641,8 +7676,21 @@ static bool nxdn_now(const radio_sm_t *sm)
 }
 #endif
 
+#if CONFIG_DSTAR
+// D-STAR is the mode whose engine runs, or the channel's
+static bool dstar_now(const radio_sm_t *sm)
+{
+	return radio_dstar_running() || sm->view.ch.mode == RADIO_MODE_DSTAR;
+}
+#endif
+
 static const radio_air_ops_t *air_ops(const radio_sm_t *sm)
 {
+#if CONFIG_DSTAR
+	if (dstar_now(sm)) {
+		return &radio_dstar_air;
+	}
+#endif
 #if CONFIG_NXDN && CONFIG_P25
 	return nxdn_now(sm) ? &radio_nxdn_air : &radio_p25_air;
 #elif CONFIG_NXDN
@@ -7663,12 +7711,20 @@ static bool air_running(void)
 #if CONFIG_NXDN
 	on = on || radio_nxdn_running();
 #endif
+#if CONFIG_DSTAR
+	on = on || radio_dstar_running();
+#endif
 	return on;
 }
 
 // The engine's view into the radio view. True when it changed
 static bool air_poll(radio_sm_t *sm)
 {
+#if CONFIG_DSTAR
+	if (dstar_now(sm)) {
+		return radio_dstar_poll(&sm->view.dstar);
+	}
+#endif
 #if CONFIG_NXDN
 	if (nxdn_now(sm)) {
 		return radio_nxdn_poll(&sm->view.nxdn);
@@ -7684,6 +7740,11 @@ static bool air_poll(radio_sm_t *sm)
 // A call on the channel (our NAC or RAN): it shows as a reception, whether or not it plays
 static bool air_rx(const radio_sm_t *sm)
 {
+#if CONFIG_DSTAR
+	if (dstar_now(sm)) {
+		return sm->view.dstar.rx || sm->view.dstar.played;
+	}
+#endif
 #if CONFIG_NXDN
 	if (nxdn_now(sm)) {
 		return (sm->view.nxdn.flags & RADIO_NXDN_RX) != 0;
@@ -7702,6 +7763,13 @@ static bool air_rx(const radio_sm_t *sm)
 static uint8_t air_heard(const radio_sm_t *sm)
 {
 	bool rx = false, played = false, pending = false;
+#if CONFIG_DSTAR
+	if (dstar_now(sm)) {
+		played = sm->view.dstar.played;
+		rx = sm->view.dstar.rx || played;
+		pending = !played;
+	} else
+#endif
 #if CONFIG_NXDN
 	if (nxdn_now(sm)) {
 		const radio_nxdn_view_t *v = &sm->view.nxdn;
@@ -7726,6 +7794,13 @@ static uint8_t air_heard(const radio_sm_t *sm)
 // On an air mode's channel, the board in its digital mode and tuned: the engine starts (dmr_end stopped any before)
 static void air_begin(radio_sm_t *sm)
 {
+#if CONFIG_DSTAR
+	if (sm->view.ch.mode == RADIO_MODE_DSTAR) {
+		radio_dstar_begin();
+		radio_dstar_poll(&sm->view.dstar);
+		return;
+	}
+#endif
 #if CONFIG_NXDN
 	if (sm->view.ch.mode == RADIO_MODE_NXDN) {
 		radio_nxdn_begin(&sm->view.ch, air_number(sm));
@@ -7748,6 +7823,10 @@ static void air_stop(radio_sm_t *sm)
 #endif
 #if CONFIG_NXDN
 	radio_nxdn_end();
+#endif
+#if CONFIG_DSTAR
+	radio_dstar_end();
+	memset(&sm->view.dstar, 0, sizeof(sm->view.dstar));
 #endif
 	if (sm->air_keyed) {
 		sm->air_keyed = false;
@@ -7784,6 +7863,18 @@ static void air_key(radio_sm_t *sm, uint32_t now_ms, uint32_t hz)
 		deny(sm, TXDENY_AIR_NO_TX);	// the provider receives this profile only
 		return;
 	}
+	uint8_t fault = o->tx_fault != NULL ? o->tx_fault() : (uint8_t)TXDENY_NONE;
+	if (fault != TXDENY_NONE) {
+		deny(sm, fault);		// the mode knows it can't (D-STAR: no callsign, or its codec fell behind)
+		return;
+	}
+#if CONFIG_DSTAR
+	// The channel's route read at PTT: an edit of URCALL needs no retune
+	if (o == &radio_dstar_air && !radio_dstar_set_tx_route(&sm->view.ch, air_number(sm))) {
+		deny(sm, TXDENY_REFUSED);
+		return;
+	}
+#endif
 	bool primed = o->tx_prepare();
 	sm->air_tx = o->tx_state() != AIR_TX_IDLE;
 	if (!primed) {
@@ -7815,6 +7906,11 @@ static void air_key(radio_sm_t *sm, uint32_t now_ms, uint32_t hz)
 // The settings sent while it transmitted (RREQ_P25_SET, RREQ_NXDN_SET): the engine takes them now
 static void air_apply(radio_sm_t *sm)
 {
+#if CONFIG_DSTAR
+	if (dstar_now(sm)) {
+		return;		// no settings of its own while it runs
+	}
+#endif
 #if CONFIG_NXDN
 	if (nxdn_now(sm)) {
 		radio_nxdn_apply(&sm->view.ch, air_number(sm));
@@ -7970,6 +8066,9 @@ static void w2_dst_names(radio_sm_t *sm, uint32_t dst, bool group)
 
 static void w2_air_name(radio_sm_t *sm)
 {
+	if (sm->view.ch.mode == RADIO_MODE_DSTAR) {
+		return;		// callsigns, not IDs: the D-STAR view has them (no contacts to look up)
+	}
 	uint32_t src = 0, dst = 0, talk = 0;
 	bool dst_group = true, talk_group = true;
 #if CONFIG_P25
@@ -8970,7 +9069,8 @@ static void restore_vfo(radio_sm_t *sm, const settings_t *st, uint8_t idx)
 	sm->vfo_ch.mode = v.mode == RADIO_MODE_DMR && CONFIG_VFO_DMR ? RADIO_MODE_DMR :
 		v.mode == RADIO_MODE_FM && CONFIG_VFO_FM ? RADIO_MODE_FM :
 		v.mode == RADIO_MODE_P25 && p25_ok() ? RADIO_MODE_P25 :
-		v.mode == RADIO_MODE_NXDN && nxdn_ok() ? RADIO_MODE_NXDN : VFO_MODE_DEFAULT;
+		v.mode == RADIO_MODE_NXDN && nxdn_ok() ? RADIO_MODE_NXDN :
+		v.mode == RADIO_MODE_DSTAR && dstar_ok() ? RADIO_MODE_DSTAR : VFO_MODE_DEFAULT;
 	if (sm->vfo_ch.mode != v.mode) {
 		sm->view.vfo_drop = (uint8_t)(v.mode + 1u);	// the debug link's vfo_drop: why the VFO came back changed
 	}
@@ -9656,6 +9756,9 @@ void radio_sm_init(radio_sm_t *sm, uint32_t now_ms)
 #endif
 #if CONFIG_NXDN
 	radio_nxdn_init();
+#endif
+#if CONFIG_DSTAR
+	radio_dstar_init(pcm_audio());
 #endif
 #if CONFIG_P25
 	radio_p25_init(pcm_audio());
@@ -10452,6 +10555,8 @@ static bool mode_allowed(const radio_sm_t *sm, int32_t mode)
 		return p25_ok() && !radio_listen_band(sm->view.ch.rx_hz);
 	case RADIO_MODE_NXDN:
 		return nxdn_ok() && !radio_listen_band(sm->view.ch.rx_hz);
+	case RADIO_MODE_DSTAR:
+		return sm->view.vfo && dstar_ok() && !radio_listen_band(sm->view.ch.rx_hz);	// a channel: its kind
 	default:
 		return false;
 	}

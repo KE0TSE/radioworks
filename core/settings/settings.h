@@ -262,7 +262,11 @@ typedef struct {
 	// W2WFP, appended (an older record reads SETTINGS_UNSET8: 100): P25's transmit deviation, percent of nominal,
 	// AIR_P25_TX_DEV_MIN..MAX (hal_air.h)
 	uint8_t p25_tx_dev;
-	uint8_t reserved12[3];		// 0
+	// D-STAR (docs/spec/dstar.md; was reserved12, 0 in an older record): the microphone's tone before the encoder
+	// (dstar/tx_eq.h: 0 Treble, 1 Low cut, 2 Bright, 3 Normal) and the position sent with each transmission (1: D-PRS)
+	uint8_t dstar_tx_eq;
+	uint8_t dstar_dprs;
+	uint8_t reserved12[1];		// 0
 } settings_t;
 
 // Pages: settings_t is stored as records of SETTINGS_PAGE_BYTES each (settings-store.md 2.1). Only the pages its size

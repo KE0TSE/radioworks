@@ -9,6 +9,9 @@
 #if CONFIG_P25 && CONFIG_IMBE
 #include "p25/p25Voice.h"
 #endif
+#if CONFIG_DSTAR
+#include "dstar/radio_dstar.h"
+#endif
 
 static volatile uint8_t mic_step = MIC_GAIN_UNITY;
 static volatile uint8_t mic_sens = MIC_SENS_MEDIUM;
@@ -38,8 +41,8 @@ static uint8_t index_of(uint8_t radio_mode)
 	if (m == RADIO_MODE_NXDN) {
 		return 2;
 	}
-	if (m == RADIO_MODE_P25) {
-		return 3;
+	if (m == RADIO_MODE_P25 || m == RADIO_MODE_DSTAR) {
+		return 3;	// D-STAR: P25's, the other software codec's
 	}
 	return 1;
 }
@@ -70,6 +73,9 @@ static void apply(void)
 	} else {
 		p25VoiceSetMicGainDb((int8_t)db);
 	}
+#endif
+#if CONFIG_DSTAR
+	radio_dstar_set_mic_gain_db((int8_t)(hw ? 0 : db));
 #endif
 }
 
