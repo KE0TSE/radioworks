@@ -415,7 +415,8 @@ dstarTxEqTest: dstarTxEqTest.c $(CORE)/dstar/tx_eq.h $(CORE)/radio/mic_gain_pcm.
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -o $@ dstarTxEqTest.c $(CORE)/dstar/ambe2400.c $(MBE) -lm
 
 run: run-dstar
-run-dstar: radioCoreTestDstar dstarLateHeaderTest dstarTxEqTest uiFlowTestDstar hrc7000AirTestDstar
+run-dstar: radioCoreTestDstar dstarLateHeaderTest dstarTxEqTest uiFlowTestDstar hrc7000AirTestDstar uiFlowTestNoPager
+	./uiFlowTestNoPager
 	./hrc7000AirTestDstar
 	./uiFlowTestDstar
 	./radioCoreTestDstar
@@ -787,6 +788,11 @@ TESTS   += uiFlowTestSatellite
 
 uiFlowTest: uiFlowTest.c $(UIDEPS)
 	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_W2_STYLES=1 -DCONFIG_W2_AUDIO=1 -DCONFIG_APRS_MAP=1 -o $@ uiFlowTest.c $(UIAPP) -lz
+# The DM-32UV's build here: no paging (boards/dm32/config.mk CONFIG_PAGER=n), with D-STAR
+TESTS   += uiFlowTestNoPager
+uiFlowTestNoPager: uiFlowTest.c $(UIDEPS) $(CORE)/dstar/dstar_codeplug.c $(wildcard $(CORE)/dstar/*.h)
+	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_W2_STYLES=1 -DCONFIG_W2_AUDIO=1 -DCONFIG_APRS_MAP=1 \
+		-DCONFIG_DSTAR=1 -DCONFIG_PAGER=0 -o $@ uiFlowTest.c $(UIAPP) $(CORE)/dstar/dstar_codeplug.c -lz
 # The same flows with D-STAR built (CONFIG_DSTAR): its channel editor rows, the VFO's mode tile and the call line
 TESTS   += uiFlowTestDstar
 uiFlowTestDstar: uiFlowTest.c $(UIDEPS) $(CORE)/dstar/dstar_codeplug.c $(wildcard $(CORE)/dstar/*.h)

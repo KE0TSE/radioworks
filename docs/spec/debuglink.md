@@ -173,6 +173,10 @@ does `features=`, and a build without the debug link sends them too, from the st
 When enabled, `SATELLITE_TLE` is included in `features=`. The web flasher also probes the satellite `INFO` operation
 so it can recognize older builds that do not report this feature.
 
+A build without paging (`CONFIG_PAGER=n`, the DM-32UV's default here) adds `NO_PAGER` to `features=`, and the Codeplug
+Editor hides its Paging tab ([paging.md](paging.md) 3). A build with paging, or one from before this token, says
+nothing, so the tab stays.
+
 `codec=` is the board's own check of the codec in flash, the same one that decides whether DMR voice runs: a
 profile id (`<profile>-s11` on an STM32F4 radio: the descriptor is valid and the signature word and the CRC-32 of
 every codec window match the codec as the merge places it, code in sector 11, as

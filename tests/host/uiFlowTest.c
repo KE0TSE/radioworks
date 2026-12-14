@@ -1542,7 +1542,8 @@ static const flow_t flows_k[] = {
 	  "talk=3100 pos=4 screen=home", 1, false },
 	{ "N encoder: down a list", "ok", "enc+ enc+", "focus=Recent", 2, false },
 	{ "N encoder: back up a list", "ok enc+ enc+", "enc-", "focus=Messages", 1, false },
-	{ "N encoder: wraps up to the last row", "ok", "enc-", "focus=Pager", 1, false },
+	// The hub's last row: Pager where the build has paging (CONFIG_PAGER), else Settings
+	{ "N encoder: wraps up to the last row", "ok", "enc-", CONFIG_PAGER ? "focus=Pager" : "focus=Settings", 1, false },
 	{ "N encoder: a number goes up", "ok 7 2 ok", "enc+", "focus=Brightness", 1, false },
 	{ "P auto power off warns", "ok 7 7 down ok long:back", "wait:1741000", "banner=Switching_off poweroff=0", 0,
 	  false },
@@ -1574,7 +1575,8 @@ static const flow_t flows_f[] = {
 	  "writes=1 toast=Saved_channel_3", 1, true },
 #endif
 	// No programmable keys: the Keys group ends at its three general rows (ui.md 3.1)
-	{ "F no key rows without keys", "ok up up ok up up up up up up ok", "down down down", "focus=Long hides=Key_1", 3, false },
+	{ "F no key rows without keys", CONFIG_PAGER ? "ok up up ok up up up up up up ok" : "ok up ok up up up up up up ok",
+	  "down down down", "focus=Long hides=Key_1", 3, false },
 #if CONFIG_ZONE_EDIT
 	// No CONTEXT: long OK opens a zone's list in Zones and Channel actions in the list (information-architecture 7.5)
 	{ "F 23 move the channel in use down", "", "ok down down down down ok long:ok long:ok down ok",

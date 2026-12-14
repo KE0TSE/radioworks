@@ -66,6 +66,11 @@ static const char features[] =
 #if CONFIG_SATELLITE_TLE
 	"SATELLITE_TLE,"
 #endif
+#if !CONFIG_PAGER
+	// Paging left out of this build: the Codeplug Editor hides its Paging tab. Said only when it's missing, so a
+	// firmware from before this token keeps the tab
+	"NO_PAGER,"
+#endif
 #if CONFIG_APRS
 	"APRS,"
 #endif

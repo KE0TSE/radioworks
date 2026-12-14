@@ -55,3 +55,7 @@ CONFIG_APRS_MAP ?= $(CONFIG_APRS_RX)
 # codec runs in software inside the DMR codec's RAM window, lent while a D-STAR channel runs (platform/hrc7000/vocoder.c
 # lend_window), so main RAM pays only its small state; TX is GMSK through the HR_C7000's FM sample path
 CONFIG_DSTAR ?= y
+# No two-tone / QCII paging on the DM-32UV (KE0TSE): it isn't used here, and leaving it out frees flash and RAM for
+# D-STAR. Its menu, decoder and alert go; pagers in a codeplug are kept but ignored, and the Codeplug Editor hides its
+# Paging tab (the radio reports NO_PAGER)
+CONFIG_PAGER ?= n

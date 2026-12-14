@@ -16,6 +16,12 @@ row and the alert sound (3); the two minute flashing screen (5); and the menu's 
 (6), with the radio's Pager entry always in the menu. **Next:** the digital paging standards that ride a mode's own
 signalling (2.3).
 
+**On the DM-32UV this build leaves paging out** (`boards/dm32/config.mk`: `CONFIG_PAGER ?= n`):
+- The radio has no Pager menu, decoder or alert.
+- Pager records already in a codeplug are kept but not used.
+- The Codeplug Editor hides the Paging tab when the radio reports `NO_PAGER` ([debuglink.md](debuglink.md)).
+- To put paging back, build with `CONFIG_PAGER=y`.
+
 ## 1. What a page is
 
 A paging tone is a single audio tone of a fixed pitch, sent for a measured time, in sequence: tone A, then tone B.

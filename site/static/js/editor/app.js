@@ -179,6 +179,12 @@ const NAV = [
 // The table a tab's count comes from (W2WFP: the KPG-style screens edit the channels, zones and contacts)
 const TAB_COUNT = { w2pers: "channels", w2zone: "zones", w2scan: null, w2pager: null, talkgroups: "talkgroups", w2contacts: "w2contacts" };
 
+// A tab the connected radio has no use for: Paging on a firmware built without it (its probe says NO_PAGER). The pagers
+// stay in the codeplug as they are
+function tabShown(k) {
+	return !(k === "w2pager" && String(features() ?? "").split(",").includes("NO_PAGER"));
+}
+
 function renderNav(counts, errors) {
 	const advanced = advancedPref();
 	const item = (k) => {
@@ -187,7 +193,7 @@ function renderNav(counts, errors) {
 			onclick: () => show(k) }, h("span", {}, t(`editor.tab.${k}`)), n != null ? h("span", { class: "ed-count" }, String(n)) : null);
 	};
 	const groups = NAV.filter(([, , adv]) => advanced || !adv).map(([title, keys]) =>
-		h("section", { class: "ed-nav-group" }, h("h3", {}, t(title)), h("div", { class: "ed-nav-items" }, ...keys.map(item))));
+		h("section", { class: "ed-nav-group" }, h("h3", {}, t(title)), h("div", { class: "ed-nav-items" }, ...keys.filter(tabShown).map(item))));
 	const adv = h("label", { class: "ed-nav-adv small muted", title: t("editor.w2.advanced_tabs_help") },
 		h("input", { type: "checkbox", checked: advanced, onchange: (e) => {
 			advancedPref(e.target.checked);
@@ -360,6 +366,10 @@ function renderView(p) {
 	if (tab === "w2pers") return view.replaceChildren(personalityTab(kpgCtx()));	// W2WFP: KPG-style screens
 	if (tab === "w2zone") return view.replaceChildren(zoneChannelTab(kpgCtx()));
 	if (tab === "w2scan") return view.replaceChildren(scanTab(kpgCtx()));	// W2WFP: scan lists
+	if (tab === "w2pager" && !tabShown(tab)) {	// connected to a radio without paging: its Radio tab instead
+		S.tab = "radio";
+		return view.replaceChildren(radioTab());
+	}
 	if (tab === "w2pager") return view.replaceChildren(pagingTab(kpgCtx()));	// W2WFP: pagers (paging.md 3)
 	if (tab === "talkgroups" || tab === "w2contacts" || tab === "iddb") {	// W2WFP (w2wfp.md 37, 17.2)
 		const unit = tab !== "talkgroups";
