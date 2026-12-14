@@ -70,6 +70,8 @@ typedef struct {
 	uint32_t freq_10hz;	// last frequency written, 10 Hz units (0 = none)
 	uint16_t bw_reg;	// last 0x43 value
 	uint16_t state;		// last 0x30 value
+	bool gain_full;		// 0x13 at full gain past the rated bands (fd6818_set_gain_full)
+	uint16_t gain_normal;	// 0x13 as it was before, written back when that ends
 #if CONFIG_AM_RX
 	bool am;		// the AM set-up is on (fd6818_set_am)
 	uint8_t am_noise_off;	// fd6818_am_noise's offset, from the variant's 0x4F
@@ -212,6 +214,10 @@ bool fd6818_rx_tone_ok(fd6818_t *dev, fd6818_tone_t type);
 // each status reading. Off (from AM): 0x47 to the FM word, 0x13 and 0x4A to what they were before AM; outside AM it
 // writes nothing. fd6818_set_mode ends AM first
 void fd6818_set_am(fd6818_t *dev, bool am);
+// The receiver at full gain (0x13 = FD6818_GAIN_AM_FULL), for frequencies far past the front end's filters (the DM-32UV's
+// 700 / 800 MHz receive, hardware-dm32.md 8.11): on saves 0x13 as it is and writes full gain; off writes the saved word
+// back, and does nothing when it wasn't on. The mode tables write 0x13, so fd6818_set_mode ends it without a write
+void fd6818_set_gain_full(fd6818_t *dev, bool full);
 // In AM, one status reading (0x65, 0x67): rssi_dbm gets the gain the loop took off added back, noise the AM squelch
 // value (fd6818_am_noise), and the gain loop takes its step (writing 0x13 when the gain changes). Outside AM it changes
 // nothing and returns false

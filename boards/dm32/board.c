@@ -40,6 +40,9 @@ static const band_t bands[] = {
 	{ 16000000, 65000000, false },
 	{ 174000000, 400000000, false },
 	{ 480000000, 740000000, false },
+	// 700 / 800 MHz (hardware-dm32.md 8.11): the synthesizer locks 759-1000 MHz on set-up A, not 630-758; receive is
+	// weak past the UHF filters (full gain, radio_dm32.c). The 700 MHz public safety band starts at 763
+	{ 759000000, 1000000000, false },
 #endif
 };
 
@@ -99,7 +102,7 @@ const board_t board = {
 	.bands = bands,
 	.band_count = sizeof(bands) / sizeof(bands[0]),
 #if CONFIG_RX_EXT
-	.rx_ext_count = 3,
+	.rx_ext_count = 4,
 	.rx_ext_on = &rx_ext_on,
 #endif
 	.power_count = sizeof(power_names) / sizeof(power_names[0]),

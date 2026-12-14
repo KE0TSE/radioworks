@@ -20,6 +20,10 @@
 #define DAC_C_INIT		0x06E2u
 
 #define UHF_FROM_HZ		280000000u	// PA / LNA band split (8.5)
+// 700 / 800 MHz receive (hardware-dm32.md 8.11): the synthesizer locks from 759 MHz, but the UHF front end's filters
+// leave the signal close to the noise there; full gain from here up
+#define GAIN_FULL_FROM_HZ	740000000u
+#define GAIN_FULL_DB		14	// 0x13 = 0x03FF over 0x037E on the RSSI, measured at 853.7 MHz (8.11)
 #define MIC_GAIN_DB		11u		// GCR_ADCL at init (9.1)
 // DMR bursts on the shared RF-burst task (dmr_rfburst.h), timed from the RF TX interrupt (hardware-dm32.md 8.5). The PA
 // keys up from the power cal table (radio/pa_keyup.h): a drive boost sized for the step, then the
@@ -433,10 +437,12 @@ static bool rx_tune(uint32_t hz, radio_bw_t bw, const subtone_t *tone, bool am, 
 		// receiving already
 	} else if (mode == RADIO_MODE_DMR) {
 		fd6818_set_freq(&fd, synth_hz(hz));
+		fd6818_set_gain_full(&fd, hz >= GAIN_FULL_FROM_HZ);
 		fd6818_set_bandwidth(&fd, fd.variant->bw_dmr);
 		fd6818_set_state(&fd, FD6818_STATE_RX);
 	} else {
 		fd6818_set_freq(&fd, synth_hz(hz));
+		fd6818_set_gain_full(&fd, hz >= GAIN_FULL_FROM_HZ);
 #if CONFIG_AM_RX
 		fd6818_set_bandwidth(&fd, am ? FD6818_BW_AM : fm_bw_reg(bw));
 #else
@@ -689,6 +695,9 @@ static void status(radio_status_t *st)
 	last_rssi_raw = fd6818_rssi_raw(r67);
 	last_noise_raw = r65 & 0xFFu;
 	st->rssi_dbm = fd6818_rssi_dbm(r67);
+	if (fd.gain_full) {
+		st->rssi_dbm -= GAIN_FULL_DB;	// full gain reads this much higher (hardware-dm32.md 8.11)
+	}
 	st->noise = fd6818_noise(r65);	// the chip's floor lifted above the core's squelch levels (fd6818.h)
 #if CONFIG_AM_RX
 	(void)fd6818_am_status(&fd, r65, r67, &st->rssi_dbm, &st->noise);	// AM: its own level and squelch value

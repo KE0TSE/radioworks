@@ -127,6 +127,8 @@ void fd6818_attach_variant(fd6818_t *dev, rfbus_t *bus, const fd6818_variant_t *
 	dev->freq_10hz = 0;
 	dev->bw_reg = 0;
 	dev->state = 0;
+	dev->gain_full = false;
+	dev->gain_normal = 0;
 #if CONFIG_AM_RX
 	dev->am = false;
 	dev->am_noise_off = 0;
@@ -174,6 +176,7 @@ void fd6818_set_mode(fd6818_t *dev, fd6818_mode_t mode)
 #if CONFIG_AM_RX
 	fd6818_set_am(dev, false);	// 0x4A: the mode tables don't write it
 #endif
+	dev->gain_full = false;		// the tables below write 0x13
 	if (mode == FD6818_MODE_DMR) {
 		if (v->dmr != NULL) {
 			write_table(dev, v->dmr, v->dmr_n);
@@ -359,6 +362,20 @@ static bool fm_value(const fd6818_variant_t *v, uint8_t reg, uint16_t *val)
 {
 	return last_in(v->fm, v->fm_n, reg, val) || last_in(v->post_init, v->post_init_n, reg, val) ||
 		last_in(v->init, v->init_n, reg, val);
+}
+
+void fd6818_set_gain_full(fd6818_t *dev, bool full)
+{
+	if (full) {
+		if (!dev->gain_full) {
+			dev->gain_normal = fd6818_read(dev, FD6818_REG_GAIN);
+			dev->gain_full = true;
+		}
+		fd6818_write(dev, FD6818_REG_GAIN, FD6818_GAIN_AM_FULL);
+	} else if (dev->gain_full) {
+		dev->gain_full = false;
+		fd6818_write(dev, FD6818_REG_GAIN, dev->gain_normal);
+	}
 }
 
 void fd6818_set_am(fd6818_t *dev, bool am)

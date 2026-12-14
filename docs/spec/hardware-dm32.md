@@ -1201,16 +1201,29 @@ AM has been heard on one of those radios.
 
 With no receive tone RadioFoundry writes the DCS 0x2E / 0x2F pair, which is also the power-on 0x2F.
 
-### 8.11 700 / 800 MHz receive (open)
+### 8.11 700 / 800 MHz receive
 
-For P25 trunking on 700 MHz (763-776 MHz) and 800 MHz (851-869 MHz) systems. Not known yet: whether the FD6818's
-synthesizer locks there (the band table's last row starts at 740 MHz and gives no top), and how much the UHF front end
-(LNA, filters made for 400-480 MHz) loses there. `tools/dm32_rf_sweep.py` measures both over the debug link without a
-firmware change: `lock` sweeps the lock bit (0x0C bit 9), `rssi` compares a known control channel with an empty
-frequency, `scan` lists the strongest frequencies in a range. Results go here, per set-up (A, B).
+For P25 trunking on 700 MHz (763-776 MHz) and 800 MHz (851-869 MHz) systems. `tools/dm32_rf_sweep.py` measures over
+the debug link without a firmware change: `lock` sweeps the lock bit (0x0C bit 9), `rssi` compares a known control
+channel with an empty frequency (`--gain` compares 0x13 words), `scan` lists the strongest frequencies in a range.
 
-If it locks and hears: the receive-only RX_EXT ranges in `boards/dm32/board.c` (`bands[]`) grow to cover the locked
-ranges, and the P25 trunk follow (`radio_p25.c`, `board_in_band`) can then tune the voice channels there.
+Measured on one radio, set-up A, the stock antenna, indoors in Denver (2026-12-14):
+
+| Check | Result |
+|---|---|
+| Lock, 600-1000 MHz in 1 MHz steps | locks 600-629 and 759-1000 MHz; not 630-758 |
+| A P25 control channel (853.7125 MHz) against an empty frequency (853.9625), 0x13 = 0x037E | 1-2.5 dB above it; both near -131 dBm, the RSSI's floor |
+| The same at 0x13 = 0x03FF (full gain) | about 3 dB above it (-116 against -119 dBm); noise 62-63 against 66-67 |
+
+Full gain lifts both readings by about 14 dB and the margin barely: the loss is ahead of the gain stage (the stock
+antenna, the UHF front end's filters for 400-480 MHz). P25 needs about 10 dB; not decoded yet. Next: an 800 MHz
+antenna, a site nearer.
+
+In the firmware: 759-1000 MHz is a receive-only RX_EXT range (`boards/dm32/board.c`), so channels, the VFO and the P25
+trunk follow can tune there with Settings > Advanced's extended receive on. From 740 MHz up `rx_tune` puts the FD6818
+at full gain (`fd6818_set_gain_full`, 0x13 = 0x03FF; the saved word goes back below, and the mode tables end it), and
+`status` takes 14 dB off the RSSI there so it reads as at the normal gain. The UHF LNA (from 280 MHz, 8.5) is the
+receive path.
 
 ## 9. Audio path
 
@@ -1651,4 +1664,4 @@ calibration (modem-hrc7000.md 10.4).
 
 ## Receive past the rated bands
 
-16-65, 174-400 and 480-740 MHz: the FD6818 band table (8.3). The chip documents give no other range. Receive only, FM, off by default ([radio-features.md](radio-features.md) 6.2). Not measured on the radio.
+16-65, 174-400 and 480-740 MHz: the FD6818 band table (8.3), not measured on the radio; and 759-1000 MHz, measured (8.11). Receive only, off by default ([radio-features.md](radio-features.md) 6.2).

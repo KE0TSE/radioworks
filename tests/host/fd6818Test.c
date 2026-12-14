@@ -753,6 +753,34 @@ static void test_detect(void)
 	chip.css = NULL;
 }
 
+// Full gain past the rated bands (hardware-dm32.md 8.11): 0x13 saved and raised, written back once, ended by the
+// mode tables without a write of its own
+static void test_gain_full(void)
+{
+	fd6818_t dev;
+	reset_chip();
+	fd6818_attach(&dev, bus());
+	fd6818_set_gain_full(&dev, false);	// never on: nothing
+	CHECK(chip.n == 0);
+	chip.regs[FD6818_REG_GAIN] = 0x037E;
+	fd6818_set_gain_full(&dev, true);
+	CHECK(chip.n == 1 && chip.log[0].reg == FD6818_REG_GAIN && chip.log[0].val == 0x03FF);
+	fd6818_set_gain_full(&dev, true);	// the next tune up there: full again, the saved word kept
+	CHECK(chip.n == 2 && chip.log[1].val == 0x03FF);
+	fd6818_set_gain_full(&dev, false);
+	CHECK(chip.n == 3 && chip.log[2].reg == FD6818_REG_GAIN && chip.log[2].val == 0x037E);
+	fd6818_set_gain_full(&dev, false);
+	CHECK(chip.n == 3);
+	// A mode change rewrites 0x13 from its table: off after it writes nothing
+	fd6818_set_gain_full(&dev, true);
+	fd6818_set_mode(&dev, FD6818_MODE_DMR);
+	int n = chip.n;
+	fd6818_set_gain_full(&dev, false);
+	CHECK(chip.n == n);
+	int i = find_last(FD6818_REG_GAIN);
+	CHECK(i >= 0 && chip.log[i].val == 0x037E);
+}
+
 int main(void)
 {
 	test_setup_b();
@@ -770,6 +798,7 @@ int main(void)
 	test_am();
 	test_am_agc();
 	test_am_noise();
+	test_gain_full();
 	if (failures) {
 		printf("fd6818Test: %d failures\n", failures);
 		return 1;
