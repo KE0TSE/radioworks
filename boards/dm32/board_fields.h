@@ -26,9 +26,11 @@
 	.side_keys = side_keys,
 	.side_key_names = side_key_names,
 	.side_key_count = sizeof(side_keys),
+#ifdef BOARD_HAS_HOME_ARROWS
 	.home_keys = home_keys,
 	.home_key_names = home_key_names,
 	.home_key_count = sizeof(home_keys),
+#endif
 	.radio = &dm32_radio,
 #if CONFIG_FREQ_SEARCH
 	.freq_search = &dm32_freq_search,

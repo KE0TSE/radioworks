@@ -1087,6 +1087,8 @@ the knob, and tone volume 10 is about 20 dB louder. Tone volume 0 turns beeps of
 
 ## Baofeng DM-36
 
+Use Up and Down to navigate menus. In **Settings > Keys**, you can assign the two side keys, SK1 and SK2.
+
 The channel knob steps through channels. The separate volume/power knob controls speaker volume and switches the handset off. The programming cable connects to the accessory jack. The battery's USB-C socket is for charging.
 
 On radios with RF set-up B, P25 Phase 1 reception uses a wider filter to reduce dropouts when the signal is slightly off frequency. The radio selects the filter automatically.
