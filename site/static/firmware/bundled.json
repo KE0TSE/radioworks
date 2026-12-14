@@ -1,9 +1,9 @@
 {
  "name": "RadioWorks Firmware",
  "board": "dm32",
- "version": "2.0",
- "git": "b5fcef73",
- "image": "radioworks_dm32-2.0.bin",
- "size": 793084,
- "sha256": "60a0f28102190ac393f37559dbfdd1d1fb3114cce9270a85dcdeaa2dfb9c39af"
+ "version": "2.1",
+ "git": "a6199f8d",
+ "image": "radioworks_dm32-2.1.bin",
+ "size": 795868,
+ "sha256": "4a65580f45c5e31aaacdcc40943e2256748005c3c79251704af4728e8681faa8"
 }
