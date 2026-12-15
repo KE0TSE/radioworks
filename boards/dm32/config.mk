@@ -29,8 +29,10 @@ DM32_FB_BYTES := $(shell echo $$(( (240 - $(CONFIG_DISPLAY_INSET_LEFT) - $(CONFI
 	(320 - $(CONFIG_DISPLAY_INSET_TOP) - $(CONFIG_DISPLAY_INSET_BOTTOM)) )))
 MCU_DEFS += -DGFX_FB_BYTES=$(DM32_FB_BYTES)u
 # The owner's start screen image in place of the RadioWorks mark (boards/dm32/boot_image_data.h, tools/boot_image.py;
-# ui_screens.c draw_boot_image), made from the 1254x1254 Mountain Man ComTech picture with:
-#   tools/boot_image.py PICTURE.png --size 216x216 --crop 22,22,1232,1232 --circle --colors 13 > boards/dm32/boot_image_data.h
+# ui_screens.c draw_boot_image): the flat Mountain Man ComTech mark (tools/boot_art/mountain_mark.py) with the name drawn
+# in the radio's fonts:
+#   tools/boot_image.py tools/boot_art/mountain_mark_200x74.png --size 200x74 --flat --colors 4 \
+#       --title "MOUNTAIN MAN" --subtitle COMTECH --tag "TG 80918" > boards/dm32/boot_image_data.h
 MCU_DEFS += -DBOOT_IMAGE=1
 # VOX reads the microphone level through hal_power_t.mic_level, which this board doesn't have yet
 CONFIG_VOX ?= n
