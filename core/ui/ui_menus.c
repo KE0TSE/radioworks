@@ -9,6 +9,7 @@
 #include "ui_nav.h"
 #include "ui_svc.h"
 #include "ui_svc_aprs.h"
+#include "ui_screens.h"
 #include "aprs/aprs_fmt.h"
 #include "font.h"
 #include "fmt.h"
@@ -123,9 +124,12 @@ static void hub_item(uint16_t i, ui_item_t *it)
 		TRN(TITLE_MESSAGES, "Messages"), TRN(TITLE_RECENT, "Recent"), TRN(TITLE_ZONES, "Zones"),
 		TRN(TITLE_CHANNELS, "Channels"), TRN(TITLE_TOOLS, "Tools"), TRN(TITLE_SETTINGS, "Settings"),
 		TRN(TITLE_PAGER, "Pager"), TRN(TITLE_FM_RADIO, "FM radio") };
+	static const uint8_t icons[] = { UI_ICON_CALLER, UI_ICON_CONTACTS, UI_ICON_MESSAGES, UI_ICON_RECENT, UI_ICON_ZONES,
+		UI_ICON_CHANNELS, UI_ICON_TOOLS, UI_ICON_SETTINGS, UI_ICON_PAGER, UI_ICON_RADIO };
 	uint8_t e = hub_entry(i);
 	str_copy(it->label, sizeof it->label, tr(names[e]));
 	item_num(it, e);
+	it->icon = icons[e];
 	sbuf_t b;
 	sb_init(&b, it->value, sizeof it->value);
 	if (e == HUB_MESSAGES && ui_st.unread) {
@@ -177,7 +181,7 @@ static void hub_select(uint16_t i, bool hold)
 }
 
 static const ui_scr_def_t hub_screen = {
-	.name = "hub", .flags = SF_LIST | SF_NUMBERED | SF_FIELD, .hint = TRN(HINT_1_8_OPEN_BACK, "1-8 open  Back"),
+	.name = "hub", .flags = SF_LIST | SF_NUMBERED | SF_FIELD | SF_GRID, .hint = TRN(HINT_1_8_OPEN_BACK, "1-8 open  Back"),
 	.count = hub_count, .item = hub_item, .select = hub_select,
 };
 
@@ -205,7 +209,7 @@ static uint8_t act_list(uint8_t *out)
 			out[n++] = A_POLL;	// short data polling: a trunked system's service (dmr-trunking.md 7.6)
 #endif
 	}
-	if (ui_view()->temporary)
+	if (ui_view()->temp != 0)	// talkaround and reverse are never saved: alone, nothing to save
 		out[n++] = A_SAVE_CHANNEL;
 	return n;
 }
@@ -289,7 +293,8 @@ static void act_item(uint16_t i, ui_item_t *it)
 		break;
 	case A_SPEAK:
 		sb_str(&b, TR(ACT_ROW_SPEAK_STATUS, "Speak status"));
-		it->flags |= UI_ITEM_DIM;
+		if (!ui_svc_voice_ready())
+			it->flags |= UI_ITEM_DIM;	// W2WFP: says the zone, channel and mode with a voice pack (w2wfp.md 51)
 		break;
 	case A_SAVE_CHANNEL:
 		sb_str(&b, TR(ACT_ROW_SAVE_TO_CHANNEL, "Save to channel"));
@@ -307,6 +312,18 @@ static void act_item(uint16_t i, ui_item_t *it)
 	default:
 		break;
 	}
+}
+
+// The channel can send DMR data now (packet: text, else signaling); otherwise the reason is shown, as PTT shows it, and
+// nothing is sent: never a "No answer" for a send that didn't go. buf: the caller's toast buffer (static)
+static bool data_ready(bool packet, char *buf, size_t len)
+{
+	const radio_view_t *v = ui_view();
+	uint8_t deny = packet ? v->packet_deny : v->data_deny;
+	if (deny == TXDENY_NONE)
+		return true;
+	ui_toast(ui_deny_text(v, deny, buf, len));
+	return false;
 }
 
 static void act_select(uint16_t i, bool hold)
@@ -335,12 +352,18 @@ static void act_select(uint16_t i, bool hold)
 		ui_talk(&ui_target, true);
 		break;
 	case A_MESSAGE:
-		if (feats() & UI_FEAT_SMS)
-			ui_push(SCR_COMPOSE, 0);
-		else
+		if (!(feats() & UI_FEAT_SMS))
 			ui_toast(TR(WHY_MESSAGES_NOT_IN_BUILD, "Messages: not in this build"));
+		else if (data_ready(true, msg, sizeof msg))
+			ui_push(SCR_COMPOSE, 0);
 		break;
 	case A_CHECK:
+		if (!(feats() & UI_FEAT_SIGNALING)) {
+			ui_toast(TR(WHY_RADIO_CHECK_NOT_IN_BUILD, "Radio check: not in this build"));
+			break;
+		}
+		if (!data_ready(false, msg, sizeof msg))
+			break;
 		if (ui_svc_radio_check(ui_target.id)) {
 			sb_str(&b, TR(ACT_TOAST_CHECKING, "Checking "));
 			sb_str(&b, name);
@@ -348,17 +371,23 @@ static void act_select(uint16_t i, bool hold)
 			ui_go_home();
 			ui_toast(msg);
 		} else {
-			ui_toast(TR(WHY_RADIO_CHECK_NOT_IN_BUILD, "Radio check: not in this build"));
+			ui_toast(TR(MSG_TOAST_SEND_FAILED, "Couldn't send: try again"));	// another one still running
 		}
 		break;
 	case A_ALERT:
+		if (!(feats() & UI_FEAT_SIGNALING)) {
+			ui_toast(TR(WHY_CALL_ALERT_NOT_IN_BUILD, "Call alert: not in this build"));
+			break;
+		}
+		if (!data_ready(false, msg, sizeof msg))
+			break;
 		if (ui_svc_call_alert(ui_target.id)) {
 			sb_str(&b, TR(ACT_TOAST_CALL_ALERT_TO, "Call alert to "));
 			sb_str(&b, name);
 			ui_go_home();
 			ui_toast(msg);
 		} else {
-			ui_toast(TR(WHY_CALL_ALERT_NOT_IN_BUILD, "Call alert: not in this build"));
+			ui_toast(TR(MSG_TOAST_SEND_FAILED, "Couldn't send: try again"));	// another one still running
 		}
 		break;
 	case A_POSITION:
@@ -375,7 +404,10 @@ static void act_select(uint16_t i, bool hold)
 			TR(ACT_TOAST_ADD_CONTACTS_IN_QDMR, "Add contacts in qdmr"));
 		break;
 	case A_SPEAK:
-		ui_toast(TR(WHY_VOICE_PROMPTS_NOT_IN_BUILD, "Voice prompts: not in this build"));
+		if (ui_svc_voice_ready())
+			radio_req_announce();
+		else
+			ui_toast(TR(WHY_VOICE_PROMPTS_NOT_IN_BUILD, "Voice prompts: not in this build"));
 		break;
 	case A_SAVE_CHANNEL:
 		if (ui_try_save_channel())
@@ -468,7 +500,7 @@ static void compose_item(uint16_t i, ui_item_t *it)
 	}
 }
 
-static void send_text(const char *text, bool aprs, int reply_index)
+static void send_text(const char *text, bool aprs, int reply_id)
 {
 	static char msg[40];
 	char name[24];
@@ -486,8 +518,10 @@ static void send_text(const char *text, bool aprs, int reply_index)
 	} else {
 		ui_sb_target(name, sizeof name, &ui_target);
 	}
+	if (!aprs && !data_ready(true, msg, sizeof msg))
+		return;	// the channel changed since the message was opened
 	bool sent = aprs ? ui_svc_aprs_send_message(aprs_to, text, aprs_message_flags) :
-		reply_index >= 0 ? ui_svc_msg_reply((uint16_t)reply_index, text) :
+		reply_id >= 0 ? ui_svc_msg_reply((uint16_t)reply_id, text) :
 		ui_svc_msg_send(ui_target.id, ui_target.group, text);
 	if (!sent) {
 		ui_toast(TR(MSG_TOAST_SEND_FAILED, "Couldn't send: try again"));
@@ -764,6 +798,7 @@ static bool text_page_key(const input_event_t *ev, uint16_t *first, uint16_t max
 #define MSG_INDEX(arg)	((uint16_t)((arg) & ~(MSG_APRS_ARG | MSG_LONG_ARG)))
 _Static_assert(DMR_DATA_INBOX_SIZE <= MSG_LONG_ARG && APRS_MESSAGES <= MSG_LONG_ARG,
 	       "an inbox index must stay under the arg's flag bits");
+_Static_assert(DMR_DATA_INBOX_ID_MAX < MSG_LONG_ARG, "a DMR inbox ID must stay under the arg's flag bits");
 
 static bool aprs_new_available(void)
 {
@@ -863,20 +898,24 @@ static void msgs_select(uint16_t i, bool hold)
 	else {
 		bool aprs;
 		uint16_t index;
-		if (msg_row(i, &aprs, &index))
-			ui_push(SCR_MESSAGE, aprs ? (uint16_t)(MSG_APRS_ARG | index) : index);
+		if (msg_row(i, &aprs, &index)) {
+			uint16_t arg = aprs ? (uint16_t)(MSG_APRS_ARG | index) : ui_svc_msg_get(index, NULL);
+			if (arg != 0)
+				ui_push(SCR_MESSAGE, arg);
+		}
 	}
 }
 
-static void msg_target_of(uint16_t i, ui_target_t *t)
+static bool msg_target_of(uint16_t id, ui_target_t *t)
 {
 	ui_msg_t m;
 	memset(t, 0, sizeof *t);
-	if (ui_svc_msg_get(i, &m)) {
-		t->id = m.src;
-		strcpy(t->name, m.name);
-		t->saved = m.name[0] != 0;
-	}
+	if (ui_svc_msg_find(id, &m, false) < 0)
+		return false;
+	t->id = m.src;
+	strcpy(t->name, m.name);
+	t->saved = m.name[0] != 0;
+	return true;
 }
 
 static void msgs_context(uint16_t i)
@@ -892,8 +931,9 @@ static void msgs_context(uint16_t i)
 		return;
 	}
 	ui_target_t t;
-	msg_target_of(index, &t);
-	ui_open_actions(&t);
+	uint16_t id = ui_svc_msg_get(index, NULL);
+	if (id != 0 && msg_target_of(id, &t))
+		ui_open_actions(&t);
 }
 
 static const ui_scr_def_t messages_screen = {
@@ -909,8 +949,8 @@ static const ui_scr_def_t messages_screen = {
 enum { MV_READ, MV_REPLY_OK, MV_REPLY_WAY, MV_CALL, MV_DELETE, MV_COUNT };
 
 static bool message_aprs(void) { return (ui_frame()->arg & MSG_APRS_ARG) != 0; }
-static uint16_t message_index(void) { return MSG_INDEX(ui_frame()->arg); }
-static uint8_t message_aprs_index(void) { return (uint8_t)message_index(); }
+static uint16_t message_id(void) { return MSG_INDEX(ui_frame()->arg); }
+static uint8_t message_aprs_index(void) { return (uint8_t)message_id(); }
 
 static const char *msg_title(void);
 static const char *msg_body(void);
@@ -928,7 +968,7 @@ static void msg_enter(void)
 		aprs_msg_t m;
 		(void)ui_svc_aprs_msg(message_aprs_index(), &m, true);
 	} else {
-		ui_svc_msg_read(message_index());
+		(void)ui_svc_msg_find(message_id(), NULL, true);
 	}
 	ui_list_t l;
 	memset(&l, 0, sizeof l);
@@ -964,8 +1004,10 @@ static void msg_select(uint16_t i, bool hold)
 		return;
 	}
 	i = a;
-	if (!message_aprs())
-		msg_target_of(message_index(), &ui_target);
+	if (!message_aprs() && i != MV_DELETE && !msg_target_of(message_id(), &ui_target)) {
+		ui_toast(TR(MSG_TOAST_DELETED, "Message deleted"));
+		return;
+	}
 	switch (i) {
 	case MV_REPLY_OK:
 	case MV_REPLY_WAY:
@@ -977,22 +1019,24 @@ static void msg_select(uint16_t i, bool hold)
 				send_text(tr(i == MV_REPLY_OK ? canned[0] : canned[1]), true, -1);
 			}
 		} else {
-			send_text(tr(i == MV_REPLY_OK ? canned[0] : canned[1]), false, message_index());
+			send_text(tr(i == MV_REPLY_OK ? canned[0] : canned[1]), false, message_id());
 		}
 		break;
 	case MV_CALL:
 		if (!message_aprs())
 			ui_talk(&ui_target, false);
 		break;
-	case MV_DELETE:
-		if (message_aprs() ? ui_svc_aprs_msg_delete(message_aprs_index()) :
-		    ui_svc_msg_delete(message_index())) {
+	case MV_DELETE: {
+		bool deleted = message_aprs() ? ui_svc_aprs_msg_delete(message_aprs_index()) :
+			ui_svc_msg_delete(message_id());
+		if (deleted || (!message_aprs() && ui_svc_msg_find(message_id(), NULL, false) < 0)) {
 			ui_pop();
 			ui_toast(TR(MSG_TOAST_DELETED, "Message deleted"));
 		} else {
 			ui_toast(TR(MSG_TOAST_DELETE_FAILED, "Couldn't delete: try again"));
 		}
 		break;
+	}
 	default:
 		break;
 	}
@@ -1003,8 +1047,7 @@ static bool msg_target(uint16_t i, ui_target_t *t)
 	(void)i;
 	if (message_aprs())
 		return false;
-	msg_target_of(message_index(), t);
-	return t->id != 0;
+	return msg_target_of(message_id(), t) && t->id != 0;
 }
 
 static void msg_context(uint16_t i)
@@ -1016,8 +1059,8 @@ static void msg_context(uint16_t i)
 			ui_aprs_compose(m.from);
 	} else {
 		ui_target_t t;
-		msg_target_of(message_index(), &t);
-		ui_open_actions(&t);
+		if (msg_target_of(message_id(), &t))
+			ui_open_actions(&t);
 	}
 }
 
@@ -1028,8 +1071,11 @@ static const char *msg_title(void)
 	sb_init(&b, t, sizeof t);
 	uint16_t row = 0, index;
 	bool aprs;
+	int selected = message_aprs() ? message_aprs_index() : ui_svc_msg_find(message_id(), NULL, false);
+	if (selected < 0)
+		return TR(MSG_TOAST_DELETED, "Message deleted");
 	while (msg_row(row, &aprs, &index) &&
-	       (aprs != message_aprs() || index != message_index()))
+	       (aprs != message_aprs() || index != (uint16_t)selected))
 		row++;
 	sb_u32(&b, row + 1u, 1);
 	sb_str(&b, TR(PART_OF, " of "));
@@ -1054,7 +1100,7 @@ static const char *msg_body(void)
 		return message_buffer;
 	}
 	ui_msg_t m;
-	if (!ui_svc_msg_get(message_index(), &m))
+	if (ui_svc_msg_find(message_id(), &m, false) < 0)
 		return TR(MSG_TOAST_DELETED, "Message deleted");
 	// "From Joe Smith, 2m ago" (the ID where there is no name; # gives the station's actions), then the text
 	sbuf_t b;
@@ -1230,7 +1276,7 @@ static void chans_enter(void)
 
 static void chans_item(uint16_t i, ui_item_t *it)
 {
-	static zone_t z;
+	zone_t *const z = &ui_tmp_zone;
 	const radio_view_t *v = ui_view();
 	uint16_t raw = ui_filter_raw(i);
 	sbuf_t vb;
@@ -1246,9 +1292,9 @@ static void chans_item(uint16_t i, ui_item_t *it)
 		return;
 	}
 	uint16_t zi = (uint16_t)(raw - CH_VFO);
-	if (!codeplug_zone(zi, &z))
+	if (!codeplug_zone(zi, z))
 		return;
-	str_copy(it->label, sizeof it->label, z.name);
+	str_copy(it->label, sizeof it->label, z->name);
 	// The zone's name whole; beside it "Here" for the zone in use and the channel count, as much as fits:
 	// "Here, 16 channels", "Here, 16 ch", "Here" (or "16 channels", "16 ch", nothing)
 	bool here = !v->vfo && zi == v->zone_index;
@@ -1259,8 +1305,8 @@ static void chans_item(uint16_t i, ui_item_t *it)
 		if (here)
 			sb_str(&vb, form < 2 ? TR(ZONE_VALUE_HERE_AND, "Here, ") : TR(ZONE_VALUE_HERE, "Here"));
 		if (form < 2) {
-			sb_u32(&vb, z.count, 1);
-			sb_str(&vb, form == 0 ? (z.count == 1 ? TR(UNIT_CHANNEL, " channel") :
+			sb_u32(&vb, z->count, 1);
+			sb_str(&vb, form == 0 ? (z->count == 1 ? TR(UNIT_CHANNEL, " channel") :
 				TR(UNIT_CHANNELS, " channels")) : TR(UNIT_CH, " ch"));
 		}
 	}
@@ -1272,7 +1318,6 @@ static void chans_context(uint16_t i);
 static void chans_select(uint16_t i, bool hold)
 {
 	static char msg[CODEPLUG_NAME_LEN + 8];
-	static zone_t z;
 	if (hold && !ui_has_action(ACT_CONTEXT)) {
 		chans_context(i);	// few-key boards: long OK opens what CONTEXT would (information-architecture 7.5)
 		return;
@@ -1298,11 +1343,12 @@ static void chans_select(uint16_t i, bool hold)
 		radio_req_vfo(false);
 	radio_req_zone(zi);
 	ui_go_home();
-	if (codeplug_zone(zi, &z)) {
+	char name[CODEPLUG_NAME_LEN + 1];
+	if (codeplug_zone_name(zi, name)) {
 		sbuf_t b;
 		sb_init(&b, msg, sizeof msg);
 		sb_str(&b, TR(ZONE_TOAST_ZONE, "Zone: "));
-		sb_str(&b, z.name);
+		sb_str(&b, name);
 		ui_toast(msg);
 	}
 }
@@ -1357,9 +1403,9 @@ static bool ced_is_dstar(const channel_t *ch)
 static bool ch_locked(uint16_t num)
 {
 #if CONFIG_DMR_TRUNK
-	static channel_t ch;
+	channel_t *const ch = &ui_tmp_ch;
 	bool usable = true;
-	if (codeplug_channel(num, &ch) && ui_svc_t3_channel(num, &ch, &usable) >= 0 && !usable) {
+	if (codeplug_channel(num, ch) && ui_svc_t3_channel(num, ch, &usable) >= 0 && !usable) {
 		ui_toast(TR(TRUNK_WHY_SYSTEM_NOT_SET_UP, "System not set up"));
 		return true;
 	}
@@ -1586,7 +1632,7 @@ void ui_menus_resume(void)
 
 static void zone_item(uint16_t i, ui_item_t *it)
 {
-	static channel_t ch;
+	channel_t *const ch = &ui_tmp_ch;
 	const zone_t *z = zone_of_frame();
 	uint16_t raw = ui_filter_raw(i);
 #if CONFIG_ZONE_EDIT
@@ -1596,15 +1642,15 @@ static void zone_item(uint16_t i, ui_item_t *it)
 	}
 #endif
 	raw = (uint16_t)(raw - ZE_ADD);		// the position in the zone
-	if (raw >= z->count || !codeplug_channel(z->channels[raw], &ch))
+	if (raw >= z->count || !codeplug_channel(z->channels[raw], ch))
 		return;
 	sbuf_t b;
 	sb_init(&b, it->label, sizeof it->label);
 	sb_u32(&b, raw + 1u, 2);
 	sb_chr(&b, ' ');
-	sb_str(&b, ch.name);
+	sb_str(&b, ch->name);
 	sb_init(&b, it->value, sizeof it->value);
-	if (!sb_channel_row(&b, z->channels[raw], &ch))
+	if (!sb_channel_row(&b, z->channels[raw], ch))
 		it->flags |= UI_ITEM_DIM;	// a trunked channel whose system isn't set up: locked out
 	const radio_view_t *v = ui_view();
 	if (!v->vfo && v->zone_index == ui_frame()->arg && v->zone_pos == raw)
@@ -2049,15 +2095,15 @@ static uint16_t offer_zone_count(void) { return codeplug_zone_count(); }
 
 static void offer_zone_item(uint16_t i, ui_item_t *it)
 {
-	static zone_t z;
-	if (!codeplug_zone(i, &z))
+	zone_t *const z = &ui_tmp_zone;
+	if (!codeplug_zone(i, z))
 		return;
-	str_copy(it->label, sizeof it->label, z.name);
+	str_copy(it->label, sizeof it->label, z->name);
 	sbuf_t b;
 	sb_init(&b, it->value, sizeof it->value);
-	sb_u32(&b, z.count, 1);
+	sb_u32(&b, z->count, 1);
 	sb_str(&b, TR(SHARE_UNIT_CHANNELS, TEXT_ALT_OPEN " channels" TEXT_ALT_NEXT " ch" TEXT_ALT_CLOSE));
-	if (z.count >= CODEPLUG_ZONE_MAX)
+	if (z->count >= CODEPLUG_ZONE_MAX)
 		it->flags |= UI_ITEM_DIM;
 }
 
@@ -2138,10 +2184,11 @@ uint8_t ui_menus_zones_moved(ui_frame_t *stack, uint8_t sp, uint32_t from, uint3
 #if CONFIG_CHANNEL_EDIT || CONFIG_APRS_AFSK || CONFIG_DMR_SMS || CONFIG_SATELLITE_TLE
 // ======================= Text entry: keypad letters (ui.md 2.1) =======================
 // Phone keypad: in ABC / abc, 2-9 cycle their letters, the digit, then the letters in the other case (ABC: A B C 2 a b
-// c); 1 cycles punctuation and 0 a space, 0 and a few signs. The same key within 1 s takes the next one, another key
-// or the pause moves on. In 123 a digit types itself, as a held digit does
+// c); 1 cycles punctuation and 0 a space, 0 and a few signs (+, 0 and a few signs where * is the space). The same key
+// within 1 s takes the next one, another key or the pause moves on. In 123 a digit types itself, as a held digit does
 // in any mode. # cycles ABC -> 123 -> abc. BACK deletes the last character and leaves once the field is empty, without
-// a change (the phone convention; the one exception to P4, principles 4); * or Left delete too. OK keeps. Without a
+// a change (the phone convention; the one exception to P4, principles 4); * or Left delete too (* types a space where
+// board.text_star_space says so; held, it still deletes). OK keeps. Without a
 // keypad Up / Down step the last character (down past the space deletes it), OK adds one and long OK keeps
 
 #define TEXT_MULTI_MS	1000u
@@ -2351,7 +2398,8 @@ static bool text_key_fn(const input_event_t *ev)
 	uint32_t now = hal_millis();
 	if (ev->action >= ACT_DIGIT_0 && ev->action <= ACT_DIGIT_9 && press) {
 		int8_t k = (int8_t)(ev->action - ACT_DIGIT_0);
-		const char *set = keys[k];
+		// The AnyTone keypad prints + on 0 and the space on * (board.text_star_space): 0 starts at +
+		const char *set = k == 0 && board.text_star_space ? "+0#*" : keys[k];
 		if (text_mode == TEXT_DIGITS || ev->gesture == GESTURE_LONG) {
 			text_append((char)('0' + k));	// 123, or a held digit: the digit itself
 			text_key = -1;
@@ -2394,6 +2442,12 @@ static bool text_key_fn(const input_event_t *ev)
 	}
 	if (ev->action == ACT_BACK && ev->gesture == GESTURE_PRESS && text_len == 0) {
 		ui_pop();	// an empty field: BACK leaves, the name as it was
+		return true;
+	}
+	if (board.text_star_space && ev->action == ACT_QUICK && ev->gesture == GESTURE_PRESS) {
+		text_append(' ');	// * is the space bar on this radio (board.text_star_space)
+		text_key = -1;
+		ui_dirty();
 		return true;
 	}
 	if (((ev->action == ACT_BACK || ev->action == ACT_NAV_LEFT) && ev->gesture == GESTURE_PRESS) ||
@@ -2467,11 +2521,11 @@ static uint16_t ced_into_pos;
 // The channel the radio is on, 0 in the VFO or when its zone can't be read
 static uint16_t chlist_current(void)
 {
-	static zone_t z;
+	zone_t *const z = &ui_tmp_zone;
 	const radio_view_t *v = ui_view();
-	if (v->vfo || !codeplug_zone(v->zone_index, &z) || v->zone_pos >= z.count)
+	if (v->vfo || !codeplug_zone(v->zone_index, z) || v->zone_pos >= z->count)
 		return 0;
-	return z.channels[v->zone_pos];
+	return z->channels[v->zone_pos];
 }
 
 static uint16_t chlist_raw_count(void)
@@ -2553,18 +2607,18 @@ static void chlist_enter(void)
 
 static void chlist_item(uint16_t i, ui_item_t *it)
 {
-	static channel_t ch;
+	channel_t *const ch = &ui_tmp_ch;
 	if (CHLIST_NEW && ui_filter_raw(i) == 0) {
 		str_copy(it->label, sizeof it->label, TR(CHAN_ROW_NEW_FROM_CURRENT, "New from current"));
 		return;
 	}
 	uint16_t num = CHLIST_NUM(ui_filter_raw(i));
-	if (!codeplug_channel(num, &ch))
+	if (!codeplug_channel(num, ch))
 		return;
-	ch_label(num, ch.name, it->label, sizeof it->label);
+	ch_label(num, ch->name, it->label, sizeof it->label);
 	sbuf_t b;
 	sb_init(&b, it->value, sizeof it->value);
-	if (!sb_channel_row(&b, num, &ch))
+	if (!sb_channel_row(&b, num, ch))
 		it->flags |= UI_ITEM_DIM;
 	if (num == chlist_current())
 		it->flags |= UI_ITEM_TEMP;	// the channel we are on
@@ -2573,7 +2627,7 @@ static void chlist_item(uint16_t i, ui_item_t *it)
 // Go to channel num: in the zone in use if it holds it, else the first zone that does. false: no zone holds it
 static bool chlist_tune(uint16_t num)
 {
-	static zone_t z;
+	zone_t *const z = &ui_tmp_zone;
 	const radio_view_t *v = ui_view();
 	uint16_t zones = codeplug_zone_count();
 	if (ch_locked(num))
@@ -2581,10 +2635,10 @@ static bool chlist_tune(uint16_t num)
 	for (uint16_t k = 0; k <= zones; k++) {
 		// k == 0 tries the zone in use first, then every zone in order
 		uint16_t zi = k == 0 ? v->zone_index : (uint16_t)(k - 1u);
-		if ((k == 0 && v->vfo) || (k > 0 && zi == v->zone_index && !v->vfo) || !codeplug_zone(zi, &z))
+		if ((k == 0 && v->vfo) || (k > 0 && zi == v->zone_index && !v->vfo) || !codeplug_zone(zi, z))
 			continue;
-		for (uint16_t pos = 0; pos < z.count; pos++) {
-			if (z.channels[pos] != num)
+		for (uint16_t pos = 0; pos < z->count; pos++) {
+			if (z->channels[pos] != num)
 				continue;
 			if (v->vfo)
 				radio_req_vfo(false);
@@ -2639,7 +2693,7 @@ static const ui_scr_def_t chlist_screen = {
 // Without CONFIG_CHANNEL_EDIT the rows are read only and OK goes to the channel
 
 enum { CE_NAME, CE_NUMBER, CE_MODE, CE_CODE, CE_RATE, CE_URCALL, CE_RPT1, CE_RPT2, CE_RX, CE_TX, CE_POWER, CE_RX_ONLY, CE_BW, CE_RX_TONE, CE_TX_TONE, CE_VOX,
-       CE_BURST, CE_CC, CE_TS, CE_CONTACT, CE_LIST, CE_ID, CE_DMO, CE_BEEP, CE_ALIAS1, CE_ALIAS2, CE_TOT, CE_SCAN, CE_ECO,
+       CE_BURST, CE_AES, CE_CC, CE_TS, CE_CONTACT, CE_LIST, CE_ID, CE_DMO, CE_BEEP, CE_ALIAS1, CE_ALIAS2, CE_TOT, CE_SCAN, CE_ECO,
        CE_ZONES, CE_GO, CE_SHARE, CE_SAVE, CE_SAVE_NEW, CE_COUNT, CE_NONE = 0xFF };
 
 static channel_t ced_ch;		// what the screen shows (the working copy when editing)
@@ -2673,6 +2727,7 @@ static void ced_air_default(uint8_t mode)
 	(void)mode;
 }
 #endif
+static bool ced_keys_available;
 static uint8_t ced_rows[CE_COUNT];
 static uint8_t ced_n;
 
@@ -2845,6 +2900,10 @@ static bool ced_changed(uint8_t r)
 	}
 	if (r >= CE_ZONES)
 		return false;
+#if CONFIG_DMR_AES
+	if (r == CE_AES)
+		return ced_ch.kind != ced_orig.kind || ced_ch.system != ced_orig.system || ced_ch.aes_ref != ced_orig.aes_ref;
+#endif
 #if CONFIG_P25 || CONFIG_NXDN
 	if (r == CE_CODE || r == CE_RATE || (r >= CE_URCALL && r <= CE_RPT2))
 		return ced_air_changed(r);
@@ -2905,6 +2964,11 @@ static void ced_from_view(void)
 // plain channel in P25 or NXDN, the radio's settings from its view
 static void ced_air_read(uint16_t number, const channel_t *ch)
 {
+#if CONFIG_DMR_AES && CONFIG_CHANNEL_EDIT
+	channel_t first = { 0 };
+	ui_svc_next_aes_key(&first);
+	ced_keys_available = first.kind == CODEPLUG_KIND_DMR_AES;
+#endif
 #if CONFIG_P25 || CONFIG_NXDN
 	const radio_view_t *v = ui_view();
 	bool here = ch->kind == CODEPLUG_KIND_NONE && (v->vfo ? number == 0 : v->channel_number == number);
@@ -2966,6 +3030,8 @@ static void ced_build(void)
 #endif
 	ced_n = 0;
 	for (uint8_t r = 0; r < CE_COUNT; r++) {
+		if (r == CE_AES && (!CONFIG_DMR_AES || (!ced_keys_available && ced_ch.kind != CODEPLUG_KIND_DMR_AES) || !dmr || into || (ced_ch.kind && ced_ch.kind != CODEPLUG_KIND_DMR_AES)))
+			continue;
 		bool fm_only = r == CE_BW || r == CE_RX_TONE || r == CE_TX_TONE || r == CE_VOX || r == CE_BURST;
 		bool dmr_only = r >= CE_CC && r <= CE_ALIAS2;
 		bool tone = r == CE_RX_TONE || r == CE_TX_TONE;
@@ -3052,26 +3118,26 @@ static const char *chinfo_title(void)
 	return ced_ch.name[0] != 0 ? ced_ch.name : TR(CHAN_TITLE_NEW, "New Channel");
 }
 
-static zone_t chz_z;	// a zone read to find a channel in it (the Zones row, the channel editor's Zones)
 
 // The zones holding the channel, as much as fits: "Fav, Local, Ga" / "Fav +2" / "3 zones" (text alternates)
 static void sb_chinfo_zones(sbuf_t *b, uint16_t num)
 {
+	zone_t *const z = &ui_tmp_zone;
 	char all[24], first[CODEPLUG_NAME_LEN + 1] = "";
 	sbuf_t ab;
 	sb_init(&ab, all, sizeof all);
 	uint16_t found = 0;
 	for (uint16_t zi = 0; zi < codeplug_zone_count(); zi++) {
-		if (!codeplug_zone(zi, &chz_z))
+		if (!codeplug_zone(zi, z))
 			continue;
-		for (uint16_t pos = 0; pos < chz_z.count; pos++) {
-			if (chz_z.channels[pos] != num)
+		for (uint16_t pos = 0; pos < z->count; pos++) {
+			if (z->channels[pos] != num)
 				continue;
 			if (found++)
 				sb_str(&ab, ", ");
 			else
-				str_copy(first, sizeof first, chz_z.name);
-			sb_str(&ab, chz_z.name);
+				str_copy(first, sizeof first, z->name);
+			sb_str(&ab, z->name);
 			break;
 		}
 	}
@@ -3170,7 +3236,7 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
 		TRX(CHAN_LABEL_RPT1, "RPT1"), TRX(CHAN_LABEL_RPT2, "RPT2"), TRX(CHAN_LABEL_RX, "RX"), TRX(CHAN_LABEL_TX, "TX"), TRN(LABEL_POWER, "Power"),
 		TRN(WORD_RX_ONLY, "RX only"), TRN(CHAN_LABEL_BANDWIDTH, "Bandwidth"),
 		TRN(CHAN_LABEL_RX_TONE, "RX CTCSS/DCS"), TRN(CHAN_LABEL_TX_TONE, "TX CTCSS/DCS"), TRX(WORD_VOX, "VOX"),
-		TRN(WORD_TONE_BURST, "Tone burst"), TRN(CHAN_LABEL_COLOR_CODE, "Color code"),
+		TRN(WORD_TONE_BURST, "Tone burst"), TRN(CHAN_AES_KEY, "AES key"), TRN(CHAN_LABEL_COLOR_CODE, "Color code"),
 		TRN(LABEL_TIMESLOT, "Timeslot"), TRN(CHAN_LABEL_TX_CONTACT, "TX contact"),
 		TRN(CHAN_LABEL_RX_GROUP_LIST, "RX group list"), TRN(CHAN_LABEL_OWN_ID, "Own ID"),
 		TRN(CHAN_LABEL_DIRECT_MODE, "Direct mode"), TRN(CHAN_LABEL_TALK_PERMIT_BEEPS, "Talk permit beeps"),
@@ -3338,6 +3404,16 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
 		else
 			sb_str(&b, TR(CHAN_VALUE_RADIO_DEFAULT, "Radio's"));
 		break;
+#if CONFIG_DMR_AES
+	case CE_AES:
+		if (ch->kind == CODEPLUG_KIND_DMR_AES) {
+			sb_u32(&b, ch->system + 1u, 1);
+			sb_chr(&b, '/');
+			if (ch->aes_ref) sb_u32(&b, ch->aes_ref - 1u, 1);
+			else sb_chr(&b, '?');
+		} else sb_str(&b, TR(VALUE_NONE, "None"));
+		break;
+#endif
 	case CE_DMO:
 		// P25 talkaround: on, or automatic (on where RX = TX; p25-codeplug.md 2.2)
 		if (ced_is_p25(ch) && !ch->dmo)
@@ -3854,6 +3930,12 @@ static void chinfo_select(uint16_t i, bool hold)
 	case CE_CONTACT: ui_push(SCR_CHPICK, 0); break;
 	case CE_LIST: ui_push(SCR_CHPICK, 1); break;
 #endif
+#if CONFIG_DMR_AES
+	case CE_AES: {
+		ui_svc_next_aes_key(c);
+		break;
+	}
+#endif
 	case CE_DMO: c->dmo = !c->dmo; break;
 	case CE_BEEP: c->no_beep = !c->no_beep; break;
 	case CE_ALIAS1: c->alias_tx ^= CODEPLUG_ALIAS_TS1_TEXT; break;
@@ -4222,12 +4304,12 @@ static char zc_name[CODEPLUG_NAME_LEN + 1];
 
 static void zchan_enter(void)
 {
-	static channel_t ch;
+	channel_t *const ch = &ui_tmp_ch;
 	ze_read();
 	uint16_t pos = ui_frame()->arg;
 	zc_name[0] = 0;
-	if (pos < ze_z.count && codeplug_channel(ze_z.channels[pos], &ch))
-		strcpy(zc_name, ch.name);
+	if (pos < ze_z.count && codeplug_channel(ze_z.channels[pos], ch))
+		strcpy(zc_name, ch->name);
 }
 
 static uint16_t zchan_count(void) { return ZC_COUNT; }
@@ -4348,14 +4430,14 @@ static void zpick_raw_each(ui_raw_fn fn, void *ctx, bool labels)
 
 static void zpick_item(uint16_t i, ui_item_t *it)
 {
-	static channel_t ch;
+	channel_t *const ch = &ui_tmp_ch;
 	uint16_t num = (uint16_t)(ui_filter_raw(i) + 1u);
-	if (!codeplug_channel(num, &ch))
+	if (!codeplug_channel(num, ch))
 		return;
-	ch_label(num, ch.name, it->label, sizeof it->label);
+	ch_label(num, ch->name, it->label, sizeof it->label);
 	sbuf_t b;
 	sb_init(&b, it->value, sizeof it->value);
-	sb_channel_row(&b, num, &ch);	// adding to a zone: allowed, the row says the system isn't set up
+	sb_channel_row(&b, num, ch);	// adding to a zone: allowed, the row says the system isn't set up
 }
 
 static void zpick_select(uint16_t i, bool hold)
@@ -4390,11 +4472,12 @@ static const ui_scr_def_t zpick_screen = {
 };
 
 // --- The channel editor's Zones: every zone, and whether the channel is in it; OK puts it in or takes it out ---
+// chz_pos reads the zone into ui_tmp_zone (ui_nav.h); its callers use it before anything else reads one
 static int chz_pos(uint16_t zi)
 {
-	if (!codeplug_zone(zi, &chz_z))
+	if (!codeplug_zone(zi, &ui_tmp_zone))
 		return -2;
-	return zone_list_find(&chz_z, ui_frame()->arg);
+	return zone_list_find(&ui_tmp_zone, ui_frame()->arg);
 }
 
 static uint16_t chz_count(void) { return codeplug_zone_count(); }
@@ -4404,7 +4487,7 @@ static void chz_item(uint16_t i, ui_item_t *it)
 	int at = chz_pos(i);
 	if (at == -2)
 		return;
-	strcpy(it->label, chz_z.name);
+	strcpy(it->label, ui_tmp_zone.name);
 	str_copy(it->value, sizeof it->value, at >= 0 ? TR(ZONE_VALUE_IN, "In") : "-");
 }
 
@@ -4414,17 +4497,17 @@ static void chz_select(uint16_t i, bool hold)
 	int at = chz_pos(i);
 	if (at == -2)
 		return;
-	if (at < 0 && chz_z.count >= codeplug_zone_capacity()) {
+	if (at < 0 && ui_tmp_zone.count >= codeplug_zone_capacity()) {
 		ui_toast("Zone full");
 		return;
 	}
 	// The zone screens' op, for this zone (ze_zone stays the open zone's: this editor may sit on its list)
-	zone_op_t *op = ze_op_new(at >= 0 ? ZONE_OP_REMOVE : ZONE_OP_INSERT, at >= 0 ? (uint16_t)at : chz_z.count);
+	zone_op_t *op = ze_op_new(at >= 0 ? ZONE_OP_REMOVE : ZONE_OP_INSERT, at >= 0 ? (uint16_t)at : ui_tmp_zone.count);
 	op->zone = i;
 	op->channel = ui_frame()->arg;
 	if (ze_post())
 		ze_toast(at >= 0 ? TR(ZONE_TOAST_REMOVED_FROM, "Removed from ") : TR(ZONE_TOAST_ADDED_TO, "Added to "),
-			chz_z.name);
+			ui_tmp_zone.name);
 }
 
 static const ui_scr_def_t chz_screen = {
@@ -5696,7 +5779,7 @@ static const ui_scr_def_t about_screen = {
 #if CONFIG_BACKLIGHT_TEST
 // A bench tool (docs/testing/backlight-curve.md), so its text is untranslated. OK steps through the pages the board
 // has; each draws the boot splash with its reading.
-// 1, the PWM compare value (the board's raw hooks): the knob steps 1; Up / Down 1 on a knob with end stops, else 50;
+// 1, the board's raw duty setting (its raw hooks), 0 off to backlight_raw_max full: the knob steps 1; Up / Down 1 on a knob with end stops, else 50;
 //    digits type a value, applied at as many digits as the maximum has (# applies fewer, BACK takes one back); * the
 //    rate; OK held flips to full and back. Shows the duty and the on and off time a period.
 // 2, the brightness, 0-100 % in 10 % steps: kept as the setting on leaving it (10 % for 0).
@@ -5809,7 +5892,7 @@ static void bt_leave(void)
 
 static void bt_draw(void)
 {
-	char a[24], b[24];
+	char a[24], b[32];
 	sbuf_t sa, sb;
 	sb_init(&sa, a, sizeof a);
 	sb_init(&sb, b, sizeof b);
@@ -5822,42 +5905,45 @@ static void bt_draw(void)
 		sb_u32(&sb, bt_hz, 1);
 		sb_str(&sb, " Hz");
 	} else {
-		// "7324 Hz CV 2137" / "52.1% 71.2/65.3us" (on / off time a period); "CV 21_" while typing; "full" held
+		// "52.1% 7324 Hz" / "2137/4096 71.2/65.3us": the duty and rate, then the board's raw setting over its
+		// maximum and the on / off time a period. "213_/4096" while typing; "full" held
 		uint32_t max = bt_disp()->backlight_raw_max;
 		uint16_t raw = bt_full ? (uint16_t)max : bt_raw;
-		if (bt_hz != 0) {
-			sb_u32(&sa, bt_hz, 1);
-			sb_str(&sa, " Hz ");
-		}
-		sb_str(&sa, "CV ");
-		if (bt_ndig != 0) {
-			sb_u32(&sa, bt_typed, bt_ndig);
-			sb_chr(&sa, '_');
-		} else {
-			sb_u32(&sa, raw, 1);
-		}
 		if (bt_full) {
-			sb_str(&sb, "full");
+			sb_str(&sa, "full");
 		} else {
 			uint32_t pm = (uint32_t)raw * 1000u / max;	// duty, 0.1 %
-			sb_u32(&sb, pm / 10u, 1);
+			sb_u32(&sa, pm / 10u, 1);
+			sb_chr(&sa, '.');
+			sb_u32(&sa, pm % 10u, 1);
+			sb_chr(&sa, '%');
+		}
+		if (bt_hz != 0) {
+			sb_chr(&sa, ' ');
+			sb_u32(&sa, bt_hz, 1);
+			sb_str(&sa, " Hz");
+		}
+		if (bt_ndig != 0) {
+			sb_u32(&sb, bt_typed, bt_ndig);
+			sb_chr(&sb, '_');
+		} else {
+			sb_u32(&sb, raw, 1);
+		}
+		sb_chr(&sb, '/');
+		sb_u32(&sb, max, 1);
+		if (bt_hz != 0 && bt_ndig == 0 && !bt_full) {
+			uint32_t period = 1000000000u / bt_hz;	// ns
+			uint32_t on = (uint32_t)((uint64_t)raw * 1000000000u / ((uint64_t)bt_hz * max));
+			uint32_t off = period > on ? period - on : 0;
+			sb_chr(&sb, ' ');
+			sb_u32(&sb, on / 1000u, 1);
 			sb_chr(&sb, '.');
-			sb_u32(&sb, pm % 10u, 1);
-			sb_chr(&sb, '%');
-			if (bt_hz != 0) {
-				uint32_t period = 1000000000u / bt_hz;	// ns
-				uint32_t on = (uint32_t)((uint64_t)raw * 1000000000u / ((uint64_t)bt_hz * max));
-				uint32_t off = period > on ? period - on : 0;
-				sb_chr(&sb, ' ');
-				sb_u32(&sb, on / 1000u, 1);
-				sb_chr(&sb, '.');
-				sb_u32(&sb, on % 1000u / 100u, 1);
-				sb_chr(&sb, '/');
-				sb_u32(&sb, off / 1000u, 1);
-				sb_chr(&sb, '.');
-				sb_u32(&sb, off % 1000u / 100u, 1);
-				sb_str(&sb, "us");
-			}
+			sb_u32(&sb, on % 1000u / 100u, 1);
+			sb_chr(&sb, '/');
+			sb_u32(&sb, off / 1000u, 1);
+			sb_chr(&sb, '.');
+			sb_u32(&sb, off % 1000u / 100u, 1);
+			sb_str(&sb, "us");
 		}
 	}
 	ui_draw_splash(board.name, RFOUNDRY_RELEASE[0] != '\0' ? RFOUNDRY_RELEASE : RFOUNDRY_GIT, a, b);
@@ -6660,9 +6746,9 @@ static const tr_id_t n_backlight[] = { TRX(SET_VALUE_BACKLIGHT_5S_20S, "5s/20s")
 	TRN(SET_VALUE_BACKLIGHT_1M_DIM, "1m/dim"), TRN(SET_VALUE_BACKLIGHT_2M_DIM, "2m/dim"), TRN(VALUE_NEVER, "Never")
 };
 #if CONFIG_UI_COLOR
-static const int16_t v_theme[] = { UI_THEME_DARK, UI_THEME_LIGHT, UI_THEME_HIGH_CONTRAST, UI_THEME_NIGHT };
-static const tr_id_t n_theme[] = { TRN(SET_VALUE_THEME_DARK, "Dark"), TRN(SET_VALUE_THEME_LIGHT, "Light"),
-	TRN(SET_VALUE_THEME_HIGH_CONTRAST, "High contrast"), TRN(SET_VALUE_THEME_NIGHT, "Night (red)") };
+// W2WFP: Dark or Light mode only, as the CPS's Mode (key 0x802A). Night mode stays on its key (w2wfp.md 15)
+static const int16_t v_theme[] = { UI_THEME_DARK, UI_THEME_LIGHT };
+static const tr_id_t n_theme[] = { TRN(SET_VALUE_THEME_DARK, "Dark"), TRN(SET_VALUE_THEME_LIGHT, "Light") };
 #if CONFIG_W2_STYLES
 // W2WFP (w2wfp.md 30, 33): the display style, also set from the CPS (key 0x8029); a change here is written back to it
 #if CONFIG_W2_STYLE_STANDARD
@@ -6677,12 +6763,6 @@ static const tr_id_t n_w2_style[] = { TRN(SET_VALUE_STYLE_TACTICAL, "Tactical"),
 #define W2_STYLE_WORDS	"look Tactical Modern"
 #endif
 #endif
-static const int16_t v_accent[] = { UI_ACCENT_DEFAULT, UI_ACCENT_RED, UI_ACCENT_ORANGE, UI_ACCENT_YELLOW, UI_ACCENT_TEAL,
-				     UI_ACCENT_BLUE, UI_ACCENT_PURPLE, UI_ACCENT_PINK };
-static const tr_id_t n_accent[] = { TRN(VALUE_DEFAULT, "Default"), TRN(SET_VALUE_ACCENT_RED, "Red"),
-	TRN(SET_VALUE_ACCENT_ORANGE, "Orange"), TRN(SET_VALUE_ACCENT_YELLOW, "Yellow"),
-	TRN(SET_VALUE_ACCENT_TEAL, "Teal"), TRN(SET_VALUE_ACCENT_LIGHT_BLUE, "Light blue"),
-	TRN(SET_VALUE_ACCENT_PURPLE, "Purple"), TRN(SET_VALUE_ACCENT_PINK, "Pink") };
 #endif
 static const int16_t v_tot[] = { 0, 30, 60, 120, 180, 300, 600 };
 static const tr_id_t n_tot[] = { TRN(VALUE_OFF, "Off"), TRX(VALUE_30_S, "30 s"), TRN(VALUE_1_MIN, "1 min"),
@@ -6711,7 +6791,9 @@ static const tr_id_t n_possend[] = { TRN(VALUE_OFF, "Off"), TRN(VALUE_1_MIN, "1 
 // Side keys (core/input/keyassign.h, KEYFN_* values): monitor needs the key held, so it is a press only;
 // emergency is hold to activate, so a long press only
 static const int16_t v_keyfn_press[] = { KEYFN_DEFAULT, KEYFN_NONE, KEYFN_MONITOR, KEYFN_TALK_TARGET, KEYFN_POWER,
-					 KEYFN_ZONE_UP, KEYFN_ZONE_DOWN, KEYFN_SCAN, KEYFN_KEY_LOCK,
+					 KEYFN_ZONE_UP, KEYFN_ZONE_DOWN, KEYFN_SCAN, KEYFN_SCAN_SKIP, KEYFN_MONITOR_TOGGLE,
+					 KEYFN_SPLIT,
+					 KEYFN_KEY_LOCK,
 					 KEYFN_HOME_ZONE,
 #if CONFIG_FM_TX_TONES
 					 KEYFN_TONE_BURST,
@@ -6739,6 +6821,8 @@ static const tr_id_t n_keyfn_press[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYF
 					     TRN(KEYFN_VALUE_POWER_LEVEL, "Power level"),
 					TRN(KEYFN_VALUE_NEXT_ZONE, "Next zone"),
 					TRN(KEYFN_VALUE_PREV_ZONE, "Prev zone"), TRN(WORD_SCAN, "Scan"),
+					     TRN(KEYFN_VALUE_SCAN_SKIP, "Scan skip"), TRN(KEYFN_VALUE_MONITOR_TOGGLE, "Monitor toggle"),
+					     TRN(KEYFN_VALUE_TALKAROUND, "Talkaround/Rev"),
 					     TRN(WORD_KEY_LOCK, "Key lock"), TRN(KEYFN_VALUE_HOME_ZONE, "Home zone"),
 #if CONFIG_FM_TX_TONES
 					     TRN(WORD_TONE_BURST, "Tone burst"),
@@ -6764,7 +6848,8 @@ static const tr_id_t n_keyfn_press[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYF
 #endif
 };
 static const int16_t v_keyfn_hold[] = { KEYFN_DEFAULT, KEYFN_NONE, KEYFN_TALK_TARGET, KEYFN_POWER, KEYFN_ZONE_UP,
-					KEYFN_ZONE_DOWN, KEYFN_SCAN,
+					KEYFN_ZONE_DOWN, KEYFN_SCAN, KEYFN_SCAN_SKIP, KEYFN_MONITOR_TOGGLE,
+					KEYFN_SPLIT,
 #if CONFIG_DMR_EMERGENCY
 					KEYFN_EMERGENCY,
 #endif
@@ -6790,6 +6875,8 @@ static const tr_id_t n_keyfn_hold[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYFN
 	TRN(KEYFN_VALUE_TALK_TARGET, "Talk target"), TRN(KEYFN_VALUE_POWER_LEVEL, "Power level"),
 					    TRN(KEYFN_VALUE_NEXT_ZONE, "Next zone"),
 					TRN(KEYFN_VALUE_PREV_ZONE, "Prev zone"), TRN(WORD_SCAN, "Scan"),
+					TRN(KEYFN_VALUE_SCAN_SKIP, "Scan skip"), TRN(KEYFN_VALUE_MONITOR_TOGGLE, "Monitor toggle"),
+					TRN(KEYFN_VALUE_TALKAROUND, "Talkaround/Rev"),
 #if CONFIG_DMR_EMERGENCY
 					    TRN(TITLE_EMERGENCY, "Emergency"),
 #endif
@@ -6819,11 +6906,20 @@ static const int16_t v_updown[] = { 0, 1, 2 };
 static const tr_id_t n_updown[] = { TRN(SET_VALUE_UPDOWN_CHANNEL, "Channel"), TRN(WORD_ZONE, "Zone"),
 	TRN(KEYFN_VALUE_TALK_TARGET, "Talk target") };
 #if CONFIG_VFO
-static const int16_t v_step[] = { 0, 250, 500, 625, 833, 1000, 1250, 2000, 2500, 5000, 10000 };	// 10 Hz units
+// 1 step = 10 Hz
+static const int16_t v_step[] = { 0, 250, 500, 625,
+#if CONFIG_AM_RX
+	// 8.33 kHz is the air band's channel spacing
+	833,
+#endif
+	1000, 1250, 2000, 2500, 5000, 10000 };
 static const tr_id_t n_step[] = { TRN(VALUE_AUTO, "Auto"), TRX(VALUE_2_5_KHZ, "2.5 kHz"), TRX(VALUE_5_KHZ, "5 kHz"),
-	TRX(VALUE_6_25_KHZ, "6.25 kHz"), TRX(VALUE_8_33_KHZ, "8.33 kHz"), TRX(VALUE_10_KHZ, "10 kHz"),
-	TRX(VALUE_12_5_KHZ, "12.5 kHz"), TRX(VALUE_20_KHZ, "20 kHz"), TRX(VALUE_25_KHZ, "25 kHz"),
-	TRX(VALUE_50_KHZ, "50 kHz"), TRX(VALUE_100_KHZ, "100 kHz") };
+	TRX(VALUE_6_25_KHZ, "6.25 kHz"),
+#if CONFIG_AM_RX
+	TRX(VALUE_8_33_KHZ, "8.33 kHz"),
+#endif
+	TRX(VALUE_10_KHZ, "10 kHz"), TRX(VALUE_12_5_KHZ, "12.5 kHz"), TRX(VALUE_20_KHZ, "20 kHz"),
+	TRX(VALUE_25_KHZ, "25 kHz"), TRX(VALUE_50_KHZ, "50 kHz"), TRX(VALUE_100_KHZ, "100 kHz") };
 #endif
 #if CONFIG_VFO && CONFIG_BCAST_FM
 static const int16_t v_bcast_step[] = { 200, 100 };	// kHz
@@ -6848,7 +6944,7 @@ static const tr_id_t n_msgfmt[] = {
 	TRN(SET_VALUE_MSGFMT_AUTOMATIC, "Automatic"), TRX(SET_VALUE_MSGFMT_ETSI, "ETSI"),
 	TRN(SET_VALUE_MSGFMT_ETSI_SHORT, "ETSI short"),
 #if CONFIG_DMR_TMS
-	TRX(VALUE_MOTOROLA, "Motorola"),
+	TRX(SET_VALUE_MSGFMT_TMS, "TMS"),
 #endif
 };
 #endif
@@ -6870,11 +6966,6 @@ static const tr_id_t n_sfrrx[] = { TRN(SFR_VALUE_REPEATER, "Repeater"), TRN(SET_
 static const int16_t v_sfrcwid[] = { 0, 1, 2, 3, 4 };	// radio_cwid_interval_ms codes
 static const tr_id_t n_sfrcwid[] = { TRN(VALUE_OFF, "Off"), TRN(VALUE_5_MIN, "5 min"), TRN(VALUE_10_MIN, "10 min"),
 	TRN(VALUE_15_MIN, "15 min"), TRN(VALUE_30_MIN, "30 min") };
-#endif
-#if CONFIG_DMR && CONFIG_DMR_PRIVACY
-static const int16_t v_ptype[] = { 0, 1, 2 };	// dmrPrivacyType_t
-static const tr_id_t n_ptype[] = { TRN(VALUE_OFF, "Off"), TRX(VALUE_MOTOROLA, "Motorola"),
-	TRX(SET_VALUE_KEY_TYPE_ANYTONE, "Anytone") };
 #endif
 
 #if CONFIG_SIG_TONES
@@ -6907,6 +6998,12 @@ static const set_item_t s_sound[] = {
 #if CONFIG_VIBRATE
 	TOGGLE(TRN(SET_LABEL_VIBRATE, "Vibrate"), "vibration motor silent", UI_SET_VIBRATE),
 #endif
+#if CONFIG_SPEAKER_SELECT
+	TOGGLE(TRN(SET_LABEL_HANDSET_SPK, "Hand mic speaker"), "speaker mic handset hand microphone external",
+	       UI_SET_HANDSET_SPK),
+#endif	// W2WFP: last, so the rows above keep their places
+	TOGGLE(TRN(SET_LABEL_ZONE_START_TONE, "Zone start tone"), "first channel top of zone accessibility blind",
+	       UI_SET_ZONE_TOP_TONE),
 };
 #if CONFIG_SIG_TONES
 // Settings > Signaling tones: where each event sounds, then a row per event that opens its chain's steps (SCR_SIG_CHAIN:
@@ -6939,7 +7036,6 @@ static const set_item_t s_display[] = {
 		n_backlight),
 #if CONFIG_UI_COLOR	// a radio whose only screen is monochrome has no colors to set: no rows for them
 	LIST(TRN(SET_LABEL_THEME, "Theme"), "contrast", UI_SET_THEME, v_theme, n_theme),
-	LIST(TRN(SET_LABEL_HIGHLIGHT_COLOR, "Highlight color"), "accent", UI_SET_ACCENT, v_accent, n_accent),
 	TOGGLE(TRN(SET_LABEL_FILLED_STATUS_BAR, "Filled status bar"), "top line", UI_SET_STRIP),
 #endif
 	TOGGLE(TRN(SET_LABEL_LARGE_TEXT, "Large text"), "accessibility", UI_SET_LARGE_TEXT),
@@ -6960,6 +7056,9 @@ static const set_item_t s_talk[] = {
 	NUMBER(TRN(SET_LABEL_REPLY_WINDOW, "Reply window"), NULL, UI_SET_REPLY_S, 0, 30, 1, " s"),
 	LIST(TRN(SET_LABEL_TX_TIMEOUT, "TX timeout"), "TOT", UI_SET_TOT_S, v_tot, n_tot),
 	NUMBER(TRN(SET_LABEL_DEFAULT_SQUELCH, "Default squelch"), NULL, UI_SET_SQUELCH, 0, 9, 1, NULL),
+	// The range is the board's levels (set_range): 15 only sizes the row
+	NUMBER(TRN(SET_LABEL_DEFAULT_POWER, "Default power"), "transmit TX power level watts master",
+		UI_SET_MASTER_POWER, 0, 15, 1, NULL),
 #if CONFIG_VFO
 	LIST(TRN(SET_LABEL_VFO_STEP, "VFO step"), "frequency tuning channel spacing", UI_SET_VFO_STEP, v_step, n_step),
 #endif
@@ -7030,13 +7129,6 @@ static const set_item_t s_audio[] = {
 #endif
 };
 
-#if CONFIG_DMR && CONFIG_DMR_PRIVACY
-static const set_item_t s_privacy[] = {
-	LIST(TRN(SET_LABEL_PRIVACY_KEY_TYPE, "Key type"), "privacy encryption", UI_SET_PRIVACY_TYPE, v_ptype, n_ptype),
-	// the range follows the type (set_range)
-	NUMBER(TRN(SET_LABEL_PRIVACY_KEY, "Key"), "privacy BP", UI_SET_PRIVACY_KEY, 1, 255, 1, NULL),
-};
-#endif
 // The key lock's rules: when it locks by itself and what still works while locked
 static const set_item_t s_lock[] = {
 	LIST(TRN(SET_LABEL_AUTO_LOCK, "Auto lock"), "keylock", UI_SET_AUTO_LOCK_S, v_lock, n_lock),
@@ -7062,7 +7154,6 @@ static const set_item_t s_location[] = {
 #endif
 };
 static const set_item_t s_connections[] = {
-	TOGGLE(TRN(SET_LABEL_HOTSPOT_ALLOWED, "Hotspot allowed"), "MMDVM", UI_SET_HOTSPOT_AUTO),
 	TOGGLE(TRN(SET_LABEL_ANSWER_RADIO_CHECKS, "Answer radio checks"), NULL, UI_SET_CHECK_REPLY),
 	TOGGLE(TRN(SET_LABEL_ANSWER_CALL_ALERTS, "Answer call alerts"), NULL, UI_SET_ALERT_ANSWER),
 #if CONFIG_TFTP
@@ -7085,6 +7176,9 @@ static const set_item_t s_connections[] = {
 		UI_SET_PC_ENDPOINT),
 	LIST(TRN(SET_LABEL_USB_ADDRESS, "USB address"), "dispatch IP link", UI_SET_USB_FIXED_LINK, v_netlink,
 		n_netlink),
+#endif
+#if CONFIG_BT_PTT
+	TOGGLE(TRX(WORD_BLUETOOTH, "Bluetooth"), "PTT hand mic key fob", UI_SET_BLUETOOTH),
 #endif
 #if DATA_IDS	// last, so the rows above keep their places
 	ACTION(TRN(SET_ROW_DATA_SERVICES, "Data services"), "ARS registration presence server IP gateway off-net",
@@ -7249,12 +7343,9 @@ static const set_item_t s_advanced[] = {
 static const set_group_t groups[] = {
 	GROUP(TRN(SET_ROW_SOUND, "Sound"), s_sound), GROUP(TRN(SET_ROW_DISPLAY, "Display"), s_display),
 	GROUP_T(TRN(SET_ROW_TALK_LISTEN, "Talk & listen"), TRN(SET_TITLE_TALK_LISTEN, "Talk & Listen"), s_talk),
-#if CONFIG_DMR && CONFIG_DMR_PRIVACY
-		GROUP(TRN(SET_ROW_PRIVACY, "Privacy"), s_privacy),
-#else
-		// Privacy compiled out: a row with no settings keeps the groups after it on their keys (settings_select)
-		{ TRN(SET_ROW_PRIVACY, "Privacy"), TRN(SET_ROW_PRIVACY, "Privacy"), NULL, 0 },
-#endif
+	// W2WFP: key 4 is Encryption, where basic privacy was. Not in this line's builds: the row is dimmed, so the groups
+	// after it stay on their keys
+	{ TRN(SET_ROW_ENCRYPTION, "Encryption"), TRN(SET_ROW_ENCRYPTION, "Encryption"), NULL, 0 },
 	GROUP(TRN(SET_ROW_LOCATION, "Location"), s_location), GROUP(TRN(SET_ROW_CONNECTIONS, "Connections"),
 		s_connections),
 	GROUP_T(TRN(SET_ROW_POWER_SAVING, "Power saving"), TRN(SET_TITLE_POWER_SAVING, "Power Saving"), s_power),
@@ -7309,7 +7400,13 @@ static bool set_hidden(const set_item_t *s)
 	if (s->type != ST_ACTION && s->id == UI_SET_VOLUME)
 		return !(feats() & UI_FEAT_VOLUME);	// a knob sets the volume on the other radios
 	if (s->type != ST_ACTION && s->id == UI_SET_KNOB_WHEN_LOCKED)
-		return !(feats() & UI_FEAT_VOLUME_KNOB);	// only where the MCU reads the knob
+		return board_no_key_lock() || !(feats() & UI_FEAT_VOLUME_KNOB);	// only where the MCU reads the knob
+	if (s->type != ST_ACTION && (s->id == UI_SET_AUTO_LOCK_S || s->id == UI_SET_PTT_LOCKED))
+		return board_no_key_lock();	// a radio with no key lock (board.no_key_lock)
+#if CONFIG_SPEAKER_SELECT
+	if (s->type != ST_ACTION && s->id == UI_SET_HANDSET_SPK)
+		return !(feats() & UI_FEAT_SPEAKER_SELECT);	// only a radio with a speaker besides its own
+#endif
 	if (s->type != ST_ACTION && s->id == UI_SET_BCAST_STEP)
 		return !(feats() & UI_FEAT_BCAST);
 #if CONFIG_RX_EXT
@@ -7370,27 +7467,34 @@ void ui_open_setting(uint8_t g, uint8_t i)
 	ui_frame()->focus = i;
 }
 
+// Key lock on a radio with no key lock (board.no_key_lock): the group keeps its number (the user docs count the
+// groups, and the digits open them by number), dimmed as the Privacy placeholder is, and OK says why. Its rows are
+// hidden (set_hidden), so Find doesn't offer them either
+static bool group_absent(uint8_t g) { return board_no_key_lock() && groups[g].items == s_lock; }
+
 static uint16_t settings_count(void) { return GROUPS; }
 
 static void settings_item(uint16_t i, ui_item_t *it)
 {
 	str_copy(it->label, sizeof it->label, tr(groups[i].name));
 	item_num(it, (uint16_t)(i + 1u));
-#if !(CONFIG_DMR && CONFIG_DMR_PRIVACY)
 	if (groups[i].items == NULL)
-		it->flags |= UI_ITEM_DIM;	// the Privacy placeholder
-#endif
+		it->flags |= UI_ITEM_DIM;	// the Encryption placeholder
+	if (group_absent((uint8_t)i))
+		it->flags |= UI_ITEM_DIM;
 }
 
 static void settings_select(uint16_t i, bool hold)
 {
 	(void)hold;
-#if !(CONFIG_DMR && CONFIG_DMR_PRIVACY)
-	if (groups[i].items == NULL) {	// the Privacy placeholder: dimmed, and OK says why instead of opening it
-		ui_toast(TR(WHY_PRIVACY_NOT_IN_BUILD, "Privacy: not in this build"));
+	if (groups[i].items == NULL) {	// the Encryption placeholder: dimmed, and OK says why instead of opening it
+		ui_toast(TR(WHY_ENCRYPTION_NOT_IN_BUILD, "Encryption: not in this build"));
 		return;
 	}
-#endif
+	if (group_absent((uint8_t)i)) {
+		ui_toast(TR(WHY_NOT_ON_THIS_RADIO, "Not on this radio"));
+		return;
+	}
 	ui_push(SCR_GROUP, i);
 }
 
@@ -7667,6 +7771,10 @@ static void set_value_text(const set_item_t *s, int32_t v, char *out, size_t len
 		sb_i32(&b, v);
 		break;
 	case ST_NUMBER:
+		if (s->id == UI_SET_MASTER_POWER) {	// the level's name on the current channel's band
+			sb_str(&b, ui_power_name((uint8_t)v, ui_view()->ch.tx_hz));
+			break;
+		}
 #if CONFIG_REF_TRIM
 		if (s->id == UI_SET_REF_TRIM) {
 			sb_ppm(&b, v);
@@ -7705,7 +7813,7 @@ static const char *set_why_not(const set_item_t *s)
 			TR(WHY_TONES_NOT_IN_BUILD, "Tones: not in this build") : NULL;
 	switch (s->id) {
 	case UI_SET_VOICE_PROMPTS:
-		return TR(WHY_VOICE_PROMPTS_NOT_IN_BUILD, "Voice prompts: not in this build");
+		return ui_svc_voice_ready() ? NULL : TR(WHY_VOICE_PROMPTS_NOT_IN_BUILD, "Voice prompts: not in this build");
 	case UI_SET_TALK_PERMIT:
 		return CONFIG_DMR && CONFIG_BEEP ? NULL :
 			TR(WHY_PERMIT_TONE_NOT_IN_BUILD, "Talk permit tone: not in this build");
@@ -7722,6 +7830,8 @@ static const char *set_why_not(const set_item_t *s)
 			TR(WHY_TONES_NOT_IN_BUILD, "Tones: not in this build");
 	case UI_SET_SIG_FM ... UI_SET_SIG_FM_LAST:
 		return CONFIG_BEEP ? NULL : TR(WHY_TONES_NOT_IN_BUILD, "Tones: not in this build");
+	case UI_SET_ZONE_TOP_TONE:
+		return CONFIG_BEEP ? NULL : TR(WHY_TONES_NOT_IN_BUILD, "Tones: not in this build");
 	case UI_SET_SCAN_TONE:
 		return !CONFIG_BEEP ? TR(WHY_TONES_NOT_IN_BUILD, "Tones: not in this build") : feats() & UI_FEAT_SCAN ?
 			NULL : TR(WHY_SCAN_NOT_IN_BUILD, "Scan: not in this build");
@@ -7732,6 +7842,8 @@ static const char *set_why_not(const set_item_t *s)
 	case UI_SET_MESSAGE_TONE:
 		return (feats() & UI_FEAT_SMS) || CONFIG_APRS_AFSK ? NULL :
 			TR(WHY_MESSAGES_NOT_IN_BUILD, "Messages: not in this build");
+	case UI_SET_MASTER_POWER:
+		return board.power_count > 1 ? NULL : TR(SET_WHY_ONE_POWER_LEVEL, "This radio has one power level");
 	case UI_SET_VIBRATE:
 		return feats() & UI_FEAT_VIBRATE ? NULL :
 			TR(SET_WHY_NO_VIBRATION_MOTOR, "This radio has no vibration motor");
@@ -7781,6 +7893,8 @@ static const char *set_why_not(const set_item_t *s)
 	case UI_SET_POS_FORMAT:
 	case UI_SET_POS_SEND_S:
 		return board_has_gps() ? NULL : TR(SET_WHY_NO_GPS_ON_RADIO, "No GPS on this radio");
+	case UI_SET_BLUETOOTH:
+		return board_has_bt() ? NULL : TR(SET_WHY_NO_BLUETOOTH_MODULE, "No Bluetooth module found");
 	case UI_SET_POS_DMR_CALLS:
 		return CONFIG_DMR_GPS ? NULL : TR(WHY_DMR_POSITION_NOT_IN_BUILD, "DMR position: not in this build");
 	default:
@@ -7788,7 +7902,7 @@ static const char *set_why_not(const set_item_t *s)
 	}
 }
 
-// A number setting's range: the privacy key's follows its type (Motorola 1-255, Anytone 0-65535)
+// A number setting's range: the privacy key's follows its type (8-bit 1-255, 16-bit 0-65535)
 static void set_range(const set_item_t *s, int32_t *lo, int32_t *hi)
 {
 	*lo = s->min;
@@ -7797,7 +7911,10 @@ static void set_range(const set_item_t *s, int32_t *lo, int32_t *hi)
 		*lo = 0;
 		*hi = 65535;
 	}
-
+	if (s->id == UI_SET_MASTER_POWER) {	// the board's levels, lowest first
+		*lo = 0;
+		*hi = board.power_count > 0 ? board.power_count - 1 : 0;
+	}
 }
 
 static void group_item(uint16_t i, ui_item_t *it)
@@ -7862,6 +7979,13 @@ static void group_select(uint16_t i, bool hold)
 	int32_t v = ui_svc_setting_get(s->id);
 	switch (s->type) {
 	case ST_TOGGLE:
+#if CONFIG_RX_EXT
+		// W2WFP: on only past the disclaimer (radio-features.md 6.2); off at once
+		if (s->id == UI_SET_RX_EXT && !v) {
+			ui_push(SCR_RX_EXT_OK, 0);
+			break;
+		}
+#endif
 		set_store(s, !v);
 		break;
 	case ST_LIST: {
@@ -8096,6 +8220,45 @@ static const ui_scr_def_t hwopt_screen = {
 };
 #endif
 
+#if CONFIG_RX_EXT
+// ======================= W2WFP: experimental receive, the disclaimer accepted first (defaults to No) ================
+
+static uint16_t rxok_count(void) { return 2; }
+
+static void rxok_item(uint16_t i, ui_item_t *it)
+{
+	str_copy(it->label, sizeof it->label, i == 0 ? TR(RXEXT_ROW_KEEP_OFF, "No, keep it off") :
+		TR(RXEXT_ROW_ACCEPT, "I accept, turn on"));
+	if (i == 1)
+		it->flags |= UI_ITEM_WARN;
+}
+
+static void rxok_select(uint16_t i, bool hold)
+{
+	(void)hold;
+	ui_pop();
+	if (i != 1)
+		return;
+	if (ui_svc_setting_set(UI_SET_RX_EXT, 1)) {
+		ui_apply_setting(UI_SET_RX_EXT, 1);
+		ui_svc_apply(UI_SET_RX_EXT, 1);
+	} else {
+		ui_toast(TR(TOAST_SAVE_FAILED, "Couldn't save: try again"));
+	}
+}
+
+static const char *rxok_body(void)
+{
+	return TR(RXEXT_ASK, "Experimental. May not work, may damage the radio. Your own risk, no warranty. RX only.");
+}
+
+static const ui_scr_def_t rxok_screen = {
+	.name = "rxext", .flags = SF_LIST, .prefix = TRN(RXEXT_TITLE, "RX past bands"),
+	.hint = TRN(HINT_OK_CHOOSE_BACK_CANCELS, "OK choose  Back cancel"),
+	.count = rxok_count, .item = rxok_item, .select = rxok_select, .body = rxok_body,
+};
+#endif
+
 // ======================= Confirmation (destructive only, defaults to No; P7) =======================
 
 static uint16_t confirm_count(void) { return 2; }
@@ -8157,6 +8320,7 @@ static const ui_scr_def_t settings_screen = {
 };
 #define group_screen	settings_screen
 #define confirm_screen	settings_screen
+#define rxok_screen	settings_screen
 #endif
 
 // ======================= Talk target picker (SK2, quick 8) =======================
@@ -8530,6 +8694,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
 	[SCR_RECENT] = &recent_screen, [SCR_ZONES] = &channels_screen, [SCR_ZONE] = &zone_screen,
 	[SCR_TOOLS] = &tools_screen, [SCR_SETTINGS] = &settings_screen, [SCR_GROUP] = &group_screen,
 	[SCR_PICKER] = &picker_screen, [SCR_INFO] = &info_screen, [SCR_CONFIRM] = &confirm_screen,
+#if CONFIG_RX_EXT
+	[SCR_RX_EXT_OK] = &rxok_screen,
+#endif
 #if CONFIG_DMR_TRUNK
 	[SCR_INCOMING_CALL] = &incoming_call_screen,
 #endif

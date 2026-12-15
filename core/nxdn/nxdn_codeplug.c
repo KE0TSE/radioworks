@@ -5,6 +5,7 @@
 #include "config.h"
 #include "nxdn/nxdn_codeplug.h"
 #include "nxdn/nxdn.h"
+#include "codeplug/codeplug_ident.h"
 #include "codeplug/codeplug_kv.h"
 #include "codeplug/codeplug_tag.h"
 #include "codeplug/codeplug_records.h"
@@ -57,14 +58,18 @@ uint16_t nxdn_unit_id_decode(const uint8_t *b, int len, uint32_t dmr_id)
 	return unit_ok(dmr_id) ? (uint16_t)dmr_id : 1u;
 }
 
-// Our unit ID: the channel's (the record's own ID), else the radio-wide NXDN one, else the DMR ID, else 1
+// Our unit ID: the channel's (the record's own ID), else the zone's (W2WFP, w2wfp.md 50), else the radio-wide NXDN
+// one, else the DMR ID in use, else 1
 static uint16_t unit_id(const channel_t *ch)
 {
 	uint8_t b[8];
+	uint32_t zone = codeplug_ident_id(CODEPLUG_IDENT_NXDN);
 
 	if (unit_ok(ch->dmr_id))
 		return (uint16_t)ch->dmr_id;
-	return nxdn_unit_id_decode(b, codeplug_mode_settings(CODEPLUG_KIND_NXDN, b, sizeof b), codeplug_dmr_id());
+	if (unit_ok(zone))
+		return (uint16_t)zone;
+	return nxdn_unit_id_decode(b, codeplug_mode_settings(CODEPLUG_KIND_NXDN, b, sizeof b), codeplug_own_dmr_id());
 }
 
 // The talk target from the record's contact (2): a group, a unit, all call; none or an ID out of range = group 1

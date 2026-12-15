@@ -23,7 +23,7 @@ Find your problem in the left column. Try the fixes in order.
 | **Other talkgroups on the same DMR frequency** | Tick **Group ID scan** on the channel, or put them in its **RX group list** ([example](04-dmr.md#example-five-talkgroups-on-one-frequency)) |
 | **A DMR repeater at all** | Frequency, offset, color code. Screen says "Other TG: not played"? Then it hears it but the talkgroup isn't yours |
 | **A P25 conventional channel** | NAC matches? Squelch **Selective** plays only your talkgroup; set **Normal** to hear every talkgroup |
-| **A P25 trunked system** | Control channel right? Phase II talkgroups can't be heard. Encrypted ones neither. 700/800 MHz is out of range |
+| **A P25 trunked system** | Control channel right? Phase II talkgroups are heard, not talked on. Encrypted ones can't be heard. 700/800 MHz is out of range |
 | **NXDN** | Look at the diagnosis line in simple mode. "Heard RAN x" means fix the RX RAN. Spacing (4800/9600) must match |
 | **Weak stations** | **Receive sensitivity** set too high? Set it to **Normal**. Squelch too high? |
 | **Anything, with the other radio right next to me** | Desense: a radio transmitting on a repeater's input next to your radio can block your receiver. Move the radios a room apart and try again |
@@ -36,7 +36,10 @@ Find your problem in the left column. Try the fixes in order.
 | **An NXR repeater ignores my NXDN** | Set **Transmit frame type** to **Direct (RDCH)**. Check the TX RAN |
 | **The channel won't transmit** | It may be receive only. Imported public safety channels always are. Ham channels: turn transmit on in the channel |
 | **They say I'm too loud / quiet / muffled** | [Audio](09-audio.md): Mic sensitivity, Mic gain, Mic EQ |
-| **Another NXDN radio shows my ID, not my name** | NXDN alias set on the Radio tab? Channel clear (not scrambled)? The other radio must be set to show aliases |
+| **Another NXDN radio shows my ID, not my name** | NXDN talk alias set on **Radio → Identity → NXDN**? Channel clear (not scrambled)? |
+| **A Kenwood plays my NXDN but shows no ID** | It has Optional Signaling on and no Group ID: turn on **Call group 0 (Kenwood with no Group ID)** on the channel ([NXDN](06-nxdn.md#talking-to-kenwood-radios)) |
+| **A Kenwood doesn't hear my NXDN at all** | Set **TX RAN** to the Kenwood's decode RAN. Spacing (4800/9600) must match |
+| **A Kenwood shows on my radio by ID only, no name** | Turn on **Over-the-Air Alias** in the Kenwood's KPG and set **Unit ID Name (Own)** |
 | **PTT does nothing** | Keys locked and **PTT when locked** off? Hold **\*** to unlock. A **PTT delay** makes it wait before transmitting |
 
 ## Scanning

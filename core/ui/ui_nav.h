@@ -64,6 +64,9 @@ typedef enum {
 	SCR_DSTAR_RX,			// the last D-STAR caller's text and position (Settings > D-STAR > Last heard)
 	SCR_DSTAR_MESSAGE,		// its whole text, paged
 #endif
+#if CONFIG_RX_EXT
+	SCR_RX_EXT_OK,			// W2WFP: the experimental-receive disclaimer, accepted before RX past bands goes on
+#endif
 	SCR_COUNT
 } ui_scr_t;
 
@@ -75,6 +78,7 @@ typedef enum {
 #define SF_FIND		0x10u	// digits type the query (Find)
 #define SF_NO_STRIP	0x20u	// no status strip while the radio is idle (About: the owner's call); RX / TX bring it back
 #define SF_HINT_FN	0x40u	// the hint is built when drawn (hint_fn), not a marked text (hint)
+#define SF_GRID		0x80u	// W2WFP: drawn as a grid of icon tiles in the Modern style (ui_draw_grid), a list otherwise
 
 typedef struct {
 	uint8_t scr;
@@ -144,6 +148,11 @@ extern const ui_scr_def_t ui_dstar_received_screen, ui_dstar_message_screen;	// 
 #endif
 extern ui_state_t ui_st;
 extern ui_target_t ui_target;		// the target of SCR_ACTIONS / SCR_COMPOSE
+// The screens' one zone record for reading a zone and being done with it (a zone is too big for the UI task's stack,
+// and a copy per function took about 1 KB): read into it, use it, and call nothing that reads another zone into it
+// before the last use. A zone kept across calls (a list's, an editor's) has its own. The same for a channel record
+extern zone_t ui_tmp_zone;
+extern channel_t ui_tmp_ch;
 
 const radio_view_t *ui_view(void);
 ui_frame_t *ui_frame(void);
@@ -183,6 +192,9 @@ bool ui_has_action(uint8_t action);
 void ui_apply_setting(uint8_t id, int32_t v);
 // Scan on / off (quick 7, Tools 1, long SK2), with a toast that says what scans: the zone, or the band in the VFO
 void ui_scan_toggle(void);
+void ui_monitor_toggle(void);	// a side key set to Monitor toggle: what quick tile 5 does
+void ui_split_key(void);	// a side key set to Talkaround/Rev: repeat, talkaround, reverse in turn
+void ui_scan_skip(void);	// a side key set to Scan skip: skip the channel that stopped the scan
 // Actions for the last caller (CONTEXT on Home), or a toast when there is none
 void ui_open_caller_actions(void);
 // A list row's number key ('1'..'9', '0')
@@ -266,6 +278,9 @@ void ui_diag_draw(void);
 bool ui_diag_key(const input_event_t *ev);
 void ui_home_draw(void);
 bool ui_home_key(const input_event_t *ev);
+#if CONFIG_DMR
+bool ui_talk_step(int dir);	// Up / Down set to Talk target: the next talk target (false: nothing to step through)
+#endif
 void ui_quick_draw(void);
 bool ui_quick_key(const input_event_t *ev);
 void ui_quick_enter(void);

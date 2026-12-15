@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 The RadioFoundry Authors
-"""dmr_rxlog: record every non-voice DMR burst the radio hears (docs/spec/debuglink.md 3.31).
+"""dmr_rxlog: record every non-voice DMR burst the radio hears (docs/spec/debuglink.md 3.32).
 
     python tools/dmr_rxlog.py --port COM5 [--seconds 600] [--out site.jsonl] [--all]
 
@@ -23,9 +23,8 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from rfoundry_debug import DebugLink, DebugLinkError  # noqa: E402
+from rfoundry_debug import DMRLOG as CMD_DMRLOG, DebugLink, DebugLinkError  # noqa: E402
 
-CMD_DMRLOG = 0x29
 START, STOP, STATUS, READ = 1, 2, 3, 4
 REC = 32
 KINDS = {0: "PI", 1: "VLC", 2: "TLC", 3: "CSBK", 4: "MBC_H", 5: "MBC_C", 6: "DATA_H", 7: "R12", 8: "R34",

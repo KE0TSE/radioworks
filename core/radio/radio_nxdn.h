@@ -28,6 +28,7 @@ typedef struct {
 } radio_nxdn_settings_t;
 
 #define RADIO_NXDN_RAN_MAX	63
+#define RADIO_NXDN_ALIAS_MAX	14	// a Kenwood alias's characters (NXDN_ALIAS_CHARS)
 #define RADIO_NXDN_UNIT_MAX	65519u	// the IDs above are special (TS 1-B)
 
 // view flags
@@ -52,6 +53,9 @@ typedef struct {
 	uint16_t src;		// the caller's unit ID, 0 not known yet
 	uint16_t dst;		// the group or unit called
 	uint16_t talk;		// what PTT calls (the settings' tx_dst): a group, or a unit with RADIO_NXDN_TALK_UNIT
+	// W2WFP: the call heard is full rate (9600 EFR, not played: nxdn.md), and its caller's Kenwood alias ("" none)
+	bool full_rate;
+	char alias[RADIO_NXDN_ALIAS_MAX + 1];
 	// W2WFP (w2wfp.md 10): what the receiver drops, for simple mode's diagnosis line
 	uint16_t rejects;	// frames of another RAN (the engine's count, wrapping)
 	uint8_t rej_ran;	// ... the last one's RAN
@@ -69,7 +73,11 @@ typedef struct {
 	uint32_t rx_calls, tx_calls, tx_filler;
 	uint32_t frames, lich_fail, sacch_fail, facch_fail, voice, voice_held, fec_bits, ran_rejects;	// the call layer's
 	uint32_t rx_chunks, tx_underruns, tx_syms;	// the session's
+	uint32_t tx_failed;				// ... transmissions the provider's path ended early
 	uint32_t begins, begin_fails;	// engine starts, and the ones the provider refused (no provider, no fit, no memory)
+	// A modem that plays the voice itself (radio_nxdn_modem_voice): frames handed to it, calls it wouldn't play.
+	// Written by the provider's task
+	uint32_t modem_frames, modem_refused, modem_tx_frames;
 } radio_nxdn_stats_t;
 
 #if CONFIG_NXDN
@@ -110,6 +118,8 @@ bool radio_nxdn_poll(radio_nxdn_view_t *v);
 
 void radio_nxdn_stats(radio_nxdn_stats_t *out);
 void radio_nxdn_reset_stats(void);
+// The modem plays NXDN voice itself (CAP_MODEM_VOICE with play hooks): the core opens the speaker path for a call
+bool radio_nxdn_modem_voice(void);
 #endif
 
 #endif

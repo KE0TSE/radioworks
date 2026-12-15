@@ -43,6 +43,9 @@ also from the installer's [manual install kit](02-installing.md#install-from-the
 | "No DMR ID in codeplug" when transmitting | Write a codeplug with your DMR ID ([Programming the radio](04-programming.md)) |
 | "Channel busy" | Someone is talking on the timeslot. Wait for the call to end |
 | "No repeater answered" | The repeater didn't respond. Check the frequency, the color code, the timeslot and your distance to the repeater |
+| A Kenwood plays your NXDN calls but shows no ID | The Kenwood has Optional Signaling on and no Group ID: turn on **Call group 0 (Kenwood with no Group ID)** on the channel. With a Group ID set, make it your TX contact ([NXDN with Kenwood radios](04-programming.md#nxdn-with-kenwood-radios)) |
+| A Kenwood doesn't hear your NXDN calls at all | The RANs differ. Set **TX RAN** to the Kenwood's decode RAN |
+| A Kenwood's NXDN calls show its unit ID but no name | Turn on **Over-the-Air Alias** in the Kenwood's KPG and set its **Unit ID Name (Own)** ([NXDN with Kenwood radios](04-programming.md#nxdn-with-kenwood-radios)) |
 | No audio on FM | The squelch is closed or the channel needs a tone. Hold **Monitor** to open the squelch. Check the tone with **\***, **3** |
 | A key does nothing and the screen says "Keys locked" | Hold **\*** to unlock. Check **Settings > Key lock > Auto lock** |
 | "Not used here" | That key has no function on this screen |

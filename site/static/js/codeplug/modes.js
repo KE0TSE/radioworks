@@ -9,6 +9,7 @@
 
 import { t3Kind, t3System } from "./mode_t3.js";
 import { p25Kind, p25TrunkKind, p25System } from "./mode_p25.js";
+import { aesKind, aesSystem } from "./mode_aes.js";
 import { nxdnKind, nxdnSystem } from "./mode_nxdn.js";
 import { cpKind, cpSystem } from "./mode_cp.js";
 import { dstarKind } from "./mode_dstar.js";
@@ -20,6 +21,7 @@ export const KINDS = [
 	{ id: 3, token: "P25_TRUNK", short: "P25T", feature: "P25_TRUNK", module: p25TrunkKind },
 	{ id: 4, token: "NXDN", short: "NXDN", feature: "NXDN", module: nxdnKind },
 	{ id: 5, token: "DMR_CP", short: "C+", feature: "DMR_TRUNK", module: cpKind },
+	{ id: 6, token: "DMR_AES", short: "AES", feature: "DMR_AES", module: aesKind },
 	{ id: 9, token: "DSTAR", short: "D-STAR", feature: "DSTAR", module: dstarKind },
 ];
 
@@ -28,6 +30,7 @@ export const SYSTEM_TYPES = [
 	{ id: 3, token: "P25_TRUNK", short: "P25T", feature: "P25_TRUNK", module: p25System },
 	{ id: 4, token: "NXDN", short: "NXDN", feature: "NXDN", module: nxdnSystem },
 	{ id: 5, token: "DMR_CP", short: "C+", feature: "DMR_TRUNK", module: cpSystem },
+	{ id: 6, token: "DMR_AES", short: "AES", feature: "DMR_AES", module: aesSystem },
 ];
 
 export const kindRow = (id) => KINDS.find((k) => k.id === id) ?? null;

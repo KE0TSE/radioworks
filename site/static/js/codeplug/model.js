@@ -21,6 +21,7 @@ import { readHeader } from "./iddb.js";
 import { decodeKpg, encodeKpg, syncKpg } from "./kpg.js";
 import { decodeContactModes, encodeContactModes, idOutOfRange, decodeContactSystems, encodeContactSystems, decodeContactColors, encodeContactColors } from "./contactmodes.js";
 import { decodeNxdnAlias, encodeNxdnAlias } from "./nxdnalias.js";
+import { decodeIdent, encodeIdent, validateIdent } from "./ident.js";
 import { decodeFolders, encodeFolders } from "./contactfolders.js";
 import { decodeScans, encodeScans, scanEntries, tidyScanLists, LISTS_MAX as SCAN_LISTS_MAX, CHANNELS_MAX as SCAN_CHANNELS_MAX } from "./scanlists.js";
 import { decodeArea, keyValid, recordValid, KEYS, RECORD_KEYS, getValue, setValue, deleteValue, dedupe, putArea } from "./kv.js";
@@ -87,6 +88,7 @@ export function decode(image) {
 	decodeContactColors(m, b);	// W2WFP: each contact's color (w2wfp.md 38)
 	decodeFolders(m, b);	// W2WFP: talkgroup and contact folders, radios' zones, channels' contact lists
 	decodeNxdnAlias(m, b);	// W2WFP: the NXDN alias
+	decodeIdent(m, b);	// W2WFP: the identity per zone (w2wfp.md 50)
 	// W2WFP (w2wfp.md 47): the broadcast band is the radio's FM radio, not a channel. Channels there are dropped, so the
 	// next write leaves them out; bcastRemoved says how many, for the editor's notice
 	const bcast = m.channels.filter((c) => listenBand(c.rxHz) === "bcast");
@@ -209,6 +211,7 @@ export function encode(m) {
 	encodeContactColors(m, b);	// W2WFP: each contact's color (w2wfp.md 38)
 	encodeFolders(m, b, LIMITS);	// W2WFP: folders, zones, contact lists
 	encodeNxdnAlias(m, b);	// W2WFP: the NXDN alias
+	encodeIdent(m, b, LIMITS.zones);	// W2WFP: the identity per zone (w2wfp.md 50)
 	m.vfo.forEach((c, i) => c && putChannel(b.subarray(VFO[i], VFO[i] + CH_SIZE), c));
 
 	// Zones: packed into slots 0..n-1 in model order. A record is 0xB0 (80 channels) or 0x30 (the 16-channel layout),
@@ -361,6 +364,12 @@ function channelFingerprint(c) {
 
 // --- Receive-only bands ---
 
+// W2WFP P2.1 (radio-features.md 6.2): the experimental receive range for 700/800 MHz public safety, past the rated
+// bands, heard only once RX past bands is on in the radio's Settings > Advanced (after its disclaimer). The US cellular
+// bands are left out. Receive only: the radio never transmits there
+export const EXT_RX_HZ = [[740000000, 823999999], [849000001, 868999999]];
+export const extRxBand = (hz) => EXT_RX_HZ.some(([lo, hi]) => hz >= lo && hz <= hi);
+
 // The bands an FM channel only listens on (docs/spec/airband-and-broadcast.md): the air band, received in AM, and
 // broadcast FM, played on the broadcast receiver. The frequency decides; the codeplug stores an FM channel. A radio
 // without the receiver for one hears nothing there, and none transmits there. "air", "bcast" or null
@@ -399,6 +408,7 @@ export function validate(m, { bands = null, features = null } = {}) {
 	if (!g.dmrId) warn("general", null, "dmrId", "no_dmr_id");
 	else if (g.dmrId > 0xFFFFFF) err("general", null, "dmrId", "id_range");
 	if (g.radioName.length > LIMITS.radioName) err("general", null, "radioName", "too_long", { max: LIMITS.radioName });
+	validateIdent(m, err);	// W2WFP (w2wfp.md 50)
 	// the settings area's keys (codeplug-settings.md 3): null is an absent key
 	const areaKeys = KEYS.filter((row) => g[row.name] != null);
 	for (const row of areaKeys) {
@@ -420,8 +430,10 @@ export function validate(m, { bands = null, features = null } = {}) {
 		if (nameBytes(c.name) > LIMITS.name) err("channels", c, "name", "too_long", { max: LIMITS.name });
 		for (const f of ["rxHz", "txHz"]) {
 			if (!(c[f] > 0 && c[f] < 1e9)) err("channels", c, f, "bad_freq");
-			else if (bands && !bands.some(([lo, hi]) => c[f] >= lo && c[f] <= hi)) warn("channels", c, f, "out_of_band");
+			else if (bands && !bands.some(([lo, hi]) => c[f] >= lo && c[f] <= hi) && !extRxBand(c[f])) warn("channels", c, f, "out_of_band");
 		}
+		// W2WFP P2.1: experimental receive (700/800 MHz): heard only with RX past bands on, never transmitted on
+		if (extRxBand(c.rxHz)) warn("channels", c, "rxHz", "ext_rx");
 		for (const f of ["rxTone", "txTone"]) if (parseTone(c[f]) === null) err("channels", c, f, "bad_tone");
 		if (c.colorCode < 0 || c.colorCode > 15) err("channels", c, "colorCode", "range", { min: 0, max: 15 });
 		if (c.mode === "dmr" && !c.kind && !c.contact && !c.rxOnly) warn("channels", c, "contact", "no_contact");

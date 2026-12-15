@@ -6,7 +6,7 @@
 // pasted makes (or updates) that trunked system: its identity, sites, control channels and talkgroups.
 
 import { register } from "./extensions.js";
-import { parseRr, importRr, previewRr, parseRrSystem, previewRrSystem, importRrSystem, parseSheet, importSheet, pickTrunk, RrError } from "../codeplug/rr.js";
+import { parseRr, importRr, previewRr, parseRrSystem, previewRrSystem, importRrSystem, parseSheet, importSheet, pickTrunk, RrError, PHASE2_RX } from "../codeplug/rr.js";
 import { validate } from "../codeplug/model.js";
 import { TRUNK } from "../codeplug/kpg.js";
 import { T3_CHANS, T3_CTRL } from "../codeplug/mode_t3.js";
@@ -89,7 +89,7 @@ export function openRrImport(api, text = "", zoneName = "RadioReference") {
 			cats.forEach((c) => c.addEventListener("change", () => showSystem(system)));
 		}
 		const heard = (s) => previewRr({ ...sp.talkgroups, sections: [s] },
-			{ skipDeprecated: skipDep.checked, skipEncrypted: skipEnc.checked, skipPhase2: sp.proto === "p25" }).rows;
+			{ skipDeprecated: skipDep.checked, skipEncrypted: skipEnc.checked, skipPhase2: !PHASE2_RX && sp.proto === "p25" }).rows;
 		const all = (on) => () => {
 			cats.forEach((c) => (c.checked = on));
 			showSystem(system);
@@ -196,7 +196,7 @@ export function openRrImport(api, text = "", zoneName = "RadioReference") {
 			if (parsed.kind === "tg" && !trunkPicked) trunkSel.value = String(pickTrunk(m, zoneIn.value));
 			// a P25 system's TDMA talkgroups aren't imported: the preview leaves them out, as the import does
 			const tr = parsed.kind === "tg" ? m.w2systems[Number(trunkSel.value)] : null;
-			const p = previewRr(parsed, { skipDeprecated: skipDep.checked, skipEncrypted: skipEnc.checked, skipPhase2: tr?.proto === "p25t" });
+			const p = previewRr(parsed, { skipDeprecated: skipDep.checked, skipEncrypted: skipEnc.checked, skipPhase2: !PHASE2_RX && tr?.proto === "p25t" });
 			if (parsed.kind === "tg") tgNone.hidden = trunks.length > 0;
 			showTgCh();
 			preview.textContent = t(parsed.kind === "tg" ? "editor.rr.found_tg" : "editor.rr.found",

@@ -6,7 +6,8 @@
 
 import { openRrImport } from "./rrpart.js";
 import { computerZone, DST_US, DST_EU, DST_MASK } from "../codeplug/clock.js";
-import { aliasOk, NXDN_ALIAS_MAX } from "../codeplug/nxdnalias.js";
+import { NXDN_ALIAS_MAX } from "../codeplug/nxdnalias.js";
+import { IDENT_IDS, DMR_ALIAS_MAX, CALLSIGN_MAX, callsignOk, identAliasOk, emptyIdent, parseIdentId, showIdentId } from "../codeplug/ident.js";
 import { h, svg, t, ROOT, HOME, button, notice, download, progressBar, num as fmtNum, date as fmtDate } from "../flasher/dom.js";
 import { equal } from "../flasher/bytes.js";
 import { SerialStream, serialSupported, serialApi, RFOUNDRY_USB, CABLES, browserErrorKey, noDeviceChosen, knownRadioPort } from "../flasher/link.js";
@@ -18,19 +19,19 @@ import { scanTab } from "./scan.js";
 import { pagingTab } from "./paging.js";
 import { talkgroupsTab } from "./talkgroups.js";
 import { isTalkgroup } from "../codeplug/contactfolders.js";
-import { CpsSerial, TransportError, estimate, keepIdentity, IDENTITY, iddbRanges } from "../codeplug/transport.js";
+import { CpsSerial, TransportError, estimate, keepIdentity, IDENTITY, iddbRanges, idDbEnd } from "../codeplug/transport.js";
 import { FastError } from "../codeplug/fastlink.js";
 import { areaForWrite, KEYS, RECORD_KEYS, SIG_HZ_MAX, SIG_HZ_UNIT, SIG_MS_MAX, SIG_STEPS } from "../codeplug/kv.js";
 import { toSerial, CLICK_WAIT_MS } from "../flasher/netmode.js";
 import { convert as convertDb, readHeader as dbHeader } from "../codeplug/iddb.js";
-import { convertIddb, iddbEnd } from "../codeplug/sources/output.js";
+import { convertIddb, fitIddb, eraseIddb, iddbEnd } from "../codeplug/sources/output.js";
 import { FakeCpsRadio } from "../codeplug/fakecps.js";
 import { Grid } from "./grid.js";
 import { History } from "./undo.js";
-import { bulkColumns, columns, channelForm, formDialog, membersDialog, refLabel, parseAreaKey, mdcArea, mdcAreaText, mdcView } from "./views.js";
+import { bulkColumns, columns, channelForm, formDialog, membersDialog, refLabel, parseAreaKey } from "./views.js";
 import { systemsTab, systemsShown, modeSettingsPart } from "./modesview.js";
 import { syncModes, countSecrets, withoutSecrets } from "../codeplug/channelmodes.js";
-import { openFile, saveBytes, tftpBytes, datedName, FileError, imageFrom, saveDraft, loadDraft, clearDraft } from "./files.js";
+import { openFile, saveBytes, tftpBytes, datedName, FileError, imageFrom, saveDraft, loadDraft, clearDraft, saveRadioImage, loadRadioImage } from "./files.js";
 import { extensions } from "./extensions.js";
 import "./parts.js";
 import * as diag from "../diag.js";
@@ -44,7 +45,7 @@ const EQ_STYLES = ["flat", "clear", "bright", "bass", "warm", "lowcut"];
 // W2WFP (w2wfp.md 17.2): the DMR ID Database is part of the Contacts tab, not a tab of its own
 // W2WFP paging (paging.js, docs/spec/paging.md): the Paging tab builds the pagers a channel is given, and the radio's
 // Pager menu sends a page from one. The FM audio route that hears a page is built (paging.md 2.2)
-const TABS = ["radio", "w2pers", "w2zone", "w2scan", "w2pager", "zones", "talkgroups", "w2contacts", "contacts", "rxLists", "dtmfContacts", "aprs", "systems", "problems"];
+const TABS = ["radio", "w2pers", "w2zone", "w2scan", "w2pager", "channels", "zones", "talkgroups", "w2contacts", "contacts", "rxLists", "dtmfContacts", "aprs", "systems", "problems"];
 const TABLE_MAX = { channels: LIMITS.channels, zones: LIMITS.zones, contacts: LIMITS.contacts, rxLists: LIMITS.rxLists, dtmfContacts: LIMITS.dtmfContacts, aprs: LIMITS.aprs };
 
 const S = {
@@ -57,6 +58,7 @@ const S = {
 	radios: [],
 	conn: null,		// {transport, radio, image: the radio's bytes as last read or written, cable}
 	lastRadioImage: null,	// the last connection's image, for a bug report after it closed
+	areaSource: null,	// only a read/write on this connection establishes a settings merge baseline
 	iddbChanged: false,
 	sim: location.hash.startsWith("#sim"),		// #sim-foreign: a radio still holding stock data in its settings area
 	filter: {},
@@ -77,6 +79,7 @@ const messages = h("div", { class: "ed-messages", "aria-live": "polite" });
 
 function load(model, name, { fromRadio = false } = {}) {
 	S.model = model;
+	S.areaSource = fromRadio ? S.conn : null;
 	S.fileName = name;
 	S.history.reset();
 	S.dirty = false;
@@ -174,7 +177,7 @@ function refresh() {
 const NAV = [
 	["editor.nav.configuration", ["radio", "w2pager", "w2scan"]],
 	["editor.nav.programming", ["w2pers", "w2zone", "talkgroups", "w2contacts"]],
-	["editor.nav.advanced", ["zones", "systems", "contacts", "rxLists", "dtmfContacts", "aprs"], true],
+	["editor.nav.advanced", ["channels", "zones", "systems", "contacts", "rxLists", "dtmfContacts", "aprs"], true],
 ];
 // The table a tab's count comes from (W2WFP: the KPG-style screens edit the channels, zones and contacts)
 const TAB_COUNT = { w2pers: "channels", w2zone: "zones", w2scan: null, w2pager: null, talkgroups: "talkgroups", w2contacts: "w2contacts" };
@@ -434,6 +437,9 @@ function tableActions(tab, g) {
 		button(t("editor.move_down"), () => move(tab, g, 1), { disabled: !g.targets().length, quiet: true }),
 	].filter(Boolean);
 	if (numbered) out.push(button(t("editor.renumber"), () => renumber(tab), { quiet: true }));
+	// W2WFP P2.1: the master channel list puts the ticked channels in a zone at once
+	if (tab === "channels") out.splice(1, 0, button(t("editor.allch.add_to_zone", { n: g.targets().length }), () => addToZone(g),
+		{ disabled: !g.targets().length || !S.model.zones.length }));
 	// W2WFP (w2wfp.md 28): talkgroups in bulk, a trunked system's own when one is picked in the dialog
 	if (tab === "contacts") out.push(button(t("editor.w2c.import_tg"), () => openRrImport(api()), { quiet: true }));
 	out.push(...extensions.tableActions(tab, api()));
@@ -562,6 +568,27 @@ function bulkSet(tab, g) {
 			errs.textContent = err;
 			return;
 		}
+		close();
+	});
+}
+
+// W2WFP P2.1: the channels ticked in the master list (or the one focused) added to the end of a zone, each once, as
+// many as the zone has room for; one undo step
+function addToZone(g) {
+	const rows = g.targets();
+	const zones = S.model.zones;
+	if (!rows.length || !zones.length) return;
+	const pick = h("select", {}, ...zones.map((z, i) => h("option", { value: String(i) }, z.name)));
+	const errs = h("p", { class: "notice bad", hidden: true });
+	dialog(t("editor.allch.add_to_zone", { n: rows.length }), [h("label", {}, t("editor.tab.zones"), pick), errs], t("editor.apply"), (close) => {
+		const z = zones[pick.selectedIndex];
+		const add = rows.filter((r) => !z.channels.includes(r));
+		if (z.channels.length + add.length > LIMITS.zoneChannels) {
+			errs.hidden = false;
+			errs.textContent = t("editor.allch.zone_full", { name: z.name, max: LIMITS.zoneChannels });
+			return;
+		}
+		if (add.length) change(t("editor.undo.edit"), () => { z.channels.push(...add); });
 		close();
 	});
 }
@@ -819,7 +846,7 @@ function radioTab() {
 					};
 					return [
 						h("div", { class: "form-row" }, h("label", { for: "g-displayStyle" }, t("editor.w2.style")),
-							pick("displayStyle", [[0, t("editor.w2.style0")], [1, t("editor.w2.style1")], [2, t("editor.w2.style2")]]),
+							pick("displayStyle", [[1, t("editor.w2.style1")], [2, t("editor.w2.style2")]]),	// W2WFP: Tactical and Modern only; Standard (0) reads as Not set, Tactical on the radio
 							h("span", { class: "small muted" }, t("editor.w2.style_help"))),
 						h("div", { class: "form-row" }, h("label", { for: "g-displayMode" }, t("editor.w2.mode")),
 							pick("displayMode", [[0, t("editor.w2.mode0")], [1, t("editor.w2.mode1")]]),
@@ -867,9 +894,7 @@ function radioTab() {
 				h("div", { class: "form-row" }, h("label", { for: "g-nightLevel" }, t("editor.w2.night_level")),
 					enumSel("nightLevel", [[5, "5%"], [10, "10%"], [20, "20%"], [30, "30%"], [50, "50%"]]),
 					h("span", { class: "small muted" }, t("editor.w2.night_level_help"))),
-				// W2WFP NXDN (w2wfp.md 23, 24): the alias Kenwoods show, and the repeater's talk confirmation
-				field("nxdnAlias", t("editor.w2.nxdn_alias"), NXDN_ALIAS_MAX, t("editor.w2.nxdn_alias_help"),
-					(v) => (aliasOk(v) ? { value: v === "" ? null : v } : { error: t("editor.w2.nxdn_alias_err") })),
+				// W2WFP NXDN (w2wfp.md 24): the repeater's talk confirmation (the alias is in the identity sub-tabs)
 				h("div", { class: "form-row" }, h("label", { for: "g-talkConfirm" }, t("editor.w2.talk_confirm")),
 					// (2, once "screen and tone", is on: the radio plays no tone; w2wfp.md 31)
 					enumSel("talkConfirm", [[1, t("editor.general.on")], [0, t("editor.general.off")]]),
@@ -903,8 +928,9 @@ function radioTab() {
 		];
 	};
 	const parts = [
+		...identityPart(),
+		h("h3", {}, t("editor.ident.general_title")),
 		h("div", { class: "form-grid ed-radio-form" },
-			field("dmrId", t("editor.general.dmr_id"), 8, t("editor.general.dmr_id_help"), num(0, 0xFFFFFF)),
 			field("radioName", t("editor.general.radio_name"), LIMITS.radioName, t("editor.general.radio_name_help"), text(LIMITS.radioName)),
 			field("bootLine1", t("editor.general.boot1"), LIMITS.bootText, null, text(LIMITS.bootText)),
 			field("bootLine2", t("editor.general.boot2"), LIMITS.bootText, null, text(LIMITS.bootText)),
@@ -917,11 +943,8 @@ function radioTab() {
 			onOff("batteryTone", t("editor.general.battery_tone")),
 			onOff("txDenyTone", t("editor.general.tx_deny_tone")),
 			field("pttDelay", t("editor.w2.ptt_delay"), 4, t("editor.w2.ptt_delay_help"), areaKey("pttDelay")),
-			// W2WFP (mdc1200.md 2): the four hexadecimal digits a Motorola's or a Kenwood's CPS lists, or the decimal number
-			// (the MDC-1200 page's tick box switches it); shown as typed, not as the decimal a settings key would
-			field("mdcId", t(mdcView.decimal ? "editor.w2.mdc_id_dec" : "editor.w2.mdc_id"), mdcView.decimal ? 5 : 4,
-				t(mdcView.decimal ? "editor.w2.mdc_id_help_dec" : "editor.w2.mdc_id_help"), mdcArea(t), mdcAreaText),
-			...modeSettingsPart(api(), features())),
+			// (the DMR ID, the MDC ID and the NXDN and P25 unit IDs are in the identity sub-tabs above, w2wfp.md 50)
+			...modeSettingsPart(api(), features(), { skip: ["unitId"] })),
 		h("h3", {}, t("editor.sig.title")),
 		h("p", { class: "small muted" }, t("editor.sig.help")),
 		h("div", { class: "sig-grid" }, ...RECORD_KEYS.map(sigBlock)),
@@ -933,7 +956,168 @@ function radioTab() {
 			h("dt", {}, t("editor.radio_model")), h("dd", {}, S.conn.radio.name),
 			h("dt", {}, t("editor.firmware")), h("dd", {}, p?.git || "?")));
 	}
-	return h("div", {}, ...parts);
+	return h("div", {}, ...radioSections(parts));
+}
+
+// The Radio tab's sections, each heading a panel that opens and closes, so the page lists its sections and shows only
+// the ones being worked on. Which are open is kept while the editor runs; Identity is open at first
+const radioOpen = new Set(["0"]);
+function radioSections(parts) {
+	const out = [];
+	let body = null, n = 0;
+	for (const el of parts) {
+		if (el && el.tagName === "H3") {
+			const key = String(n++);
+			const d = h("details", { class: "ed-section" }, h("summary", {}, el.textContent));
+			if (radioOpen.has(key)) d.open = true;
+			d.addEventListener("toggle", () => (d.open ? radioOpen.add(key) : radioOpen.delete(key)));
+			out.push(d);
+			body = d;
+		} else if (body) body.append(el);
+		else out.push(el);
+	}
+	return out;
+}
+
+// --- Identity (W2WFP, docs/spec/w2wfp.md 50) ---
+
+// The sub-tab shown, and how each P25 and MDC ID is typed (the other form is shown beside it)
+const identView = { mode: "dmr", fmt: { p25: "dec", mdc: "hex" } };
+const IDENT_MODES = [
+	{ mode: "dmr", label: "DMR", alias: DMR_ALIAS_MAX, hex: false },
+	{ mode: "nxdn", label: "NXDN", alias: NXDN_ALIAS_MAX, hex: false },
+	{ mode: "p25", label: "P25", alias: 0, hex: true, digits: 6 },
+	{ mode: "mdc", label: "MDC-1200", alias: 0, hex: true, digits: 4 },
+];
+
+function identityPart() {
+	const m = S.model, g = m.general;
+	const scope = g.identZone || {};
+	const cur = IDENT_MODES.find((x) => x.mode === identView.mode) || IDENT_MODES[0];
+	const range = IDENT_IDS.find((d) => d.mode === cur.mode);
+	const fmt = cur.hex ? identView.fmt[cur.mode] : "dec";
+	const KIND = { nxdn: 4, p25: 2 };
+	// the global ID where each mode keeps it
+	const globalId = () => (cur.mode === "dmr" ? g.dmrId || 0 : cur.mode === "mdc" ? g.mdcId || 0 : m.modeSettings?.[KIND[cur.mode]]?.unitId || 0);
+	const setGlobalId = (n) => change(t("editor.undo.edit"), () => {
+		if (cur.mode === "dmr") S.model.general = { ...S.model.general, dmrId: n };
+		else if (cur.mode === "mdc") S.model.general = { ...S.model.general, mdcId: n || null };
+		else S.model.modeSettings = { ...S.model.modeSettings, [KIND[cur.mode]]: { ...(S.model.modeSettings?.[KIND[cur.mode]] ?? {}), unitId: n } };
+	});
+	const aliasKey = cur.mode + "Alias";
+	const errText = (r) => t("editor.ident.id_range", { min: showIdentId(r.min, fmt, cur.digits), max: showIdentId(r.max, fmt, cur.digits) });
+	// an ID input, with the other form shown beside it for P25 and MDC
+	const idInput = (value, label, put) => {
+		const inp = h("input", { type: "text", value: showIdentId(value, fmt, cur.digits), spellcheck: "false", "aria-label": label,
+			inputmode: fmt === "hex" ? "text" : "numeric", maxlength: 10 });
+		const other = h("span", { class: "small muted ident-other" });
+		const err = h("span", { class: "small ed-err" });
+		const show = (n) => {
+			other.textContent = cur.hex && n ? (fmt === "hex" ? t("editor.ident.as_dec", { v: String(n) }) : t("editor.ident.as_hex", { v: showIdentId(n, "hex", cur.digits) })) : "";
+		};
+		show(value);
+		inp.addEventListener("input", () => {
+			const r = parseIdentId(inp.value, fmt, range.min, range.max);
+			show(r.value);
+		});
+		inp.addEventListener("change", () => {
+			const r = parseIdentId(inp.value, fmt, range.min, range.max);
+			err.textContent = "value" in r ? "" : errText(r);
+			if ("value" in r) put(r.value);
+		});
+		return [inp, other, err];
+	};
+	const scopeSel = (key, id) => {
+		const sel = h("select", { id }, h("option", { value: "0" }, t("editor.ident.global")), h("option", { value: "1" }, t("editor.ident.per_zone")));
+		sel.value = scope[key] ? "1" : "0";
+		sel.addEventListener("change", () => change(t("editor.undo.edit"),
+			() => (S.model.general = { ...S.model.general, identZone: { ...(S.model.general.identZone || {}), [key]: sel.value === "1" } })));
+		return sel;
+	};
+	const tabs = h("div", { class: "ident-tabs", role: "tablist", "aria-label": t("editor.ident.title") },
+		...IDENT_MODES.map((x) => {
+			const b = h("button", { type: "button", role: "tab", class: "ident-tab" + (x.mode === cur.mode ? " on" : ""),
+				"aria-selected": x.mode === cur.mode ? "true" : "false" }, x.label);
+			b.addEventListener("click", () => { identView.mode = x.mode; refresh(); });
+			return b;
+		}));
+	const rows = [];
+	const idLabel = t("editor.ident.id_" + cur.mode);
+	rows.push(h("div", { class: "form-row" }, h("label", { for: "ident-scope-id" }, t("editor.ident.id_scope")), scopeSel(cur.mode + "Id", "ident-scope-id"),
+		h("span", { class: "small muted" }, t("editor.ident.id_scope_help"))));
+	if (cur.hex) {
+		const f = h("select", { id: "ident-fmt" }, h("option", { value: "dec" }, t("editor.ident.fmt_dec")), h("option", { value: "hex" }, t("editor.ident.fmt_hex")));
+		f.value = fmt;
+		f.addEventListener("change", () => { identView.fmt[cur.mode] = f.value; refresh(); });
+		rows.push(h("div", { class: "form-row" }, h("label", { for: "ident-fmt" }, t("editor.ident.fmt")), f,
+			h("span", { class: "small muted" }, t("editor.ident.fmt_help"))));
+	}
+	rows.push(h("div", { class: "form-row" }, h("label", {}, scope[cur.mode + "Id"] ? t("editor.ident.global_id_fallback", { id: idLabel }) : idLabel),
+		...idInput(globalId(), idLabel, setGlobalId), h("span", { class: "small muted" }, t("editor.ident.help_" + cur.mode))));
+	if (cur.alias) {
+		rows.push(h("div", { class: "form-row" }, h("label", { for: "ident-scope-alias" }, t("editor.ident.alias_scope")), scopeSel(aliasKey, "ident-scope-alias")));
+		const a = h("input", { type: "text", value: g[aliasKey] ?? "", maxlength: cur.alias, spellcheck: "false", "aria-label": t("editor.ident.alias") });
+		const aerr = h("span", { class: "small ed-err" });
+		a.addEventListener("change", () => {
+			if (!identAliasOk(a.value, cur.alias)) {
+				aerr.textContent = t("editor.ident.alias_err", { max: cur.alias });
+				return;
+			}
+			aerr.textContent = "";
+			change(t("editor.undo.edit"), () => (S.model.general = { ...S.model.general, [aliasKey]: a.value === "" ? null : a.value }));
+		});
+		rows.push(h("div", { class: "form-row" }, h("label", {}, scope[aliasKey] ? t("editor.ident.global_alias_fallback") : t("editor.ident.alias")), a,
+			h("span", { class: "small muted" }, t("editor.ident.alias_help_" + cur.mode, { max: cur.alias })), aerr));
+	} else {
+		rows.push(h("p", { class: "small muted" }, t("editor.ident.no_alias_" + cur.mode)));
+	}
+	// the callsign the radio sends: the CW ID and APRS (never the radio name, w2wfp.md 50)
+	const cs = h("input", { type: "text", id: "ident-callsign", value: g.callsign ?? "", maxlength: CALLSIGN_MAX, spellcheck: "false",
+		autocapitalize: "characters" });
+	const cserr = h("span", { class: "small ed-err" });
+	cs.addEventListener("change", () => {
+		const v = cs.value.trim().toUpperCase();
+		if (!callsignOk(v)) return void (cserr.textContent = t("editor.ident.callsign_err", { max: CALLSIGN_MAX }));
+		cserr.textContent = "";
+		cs.value = v;
+		change(t("editor.undo.edit"), () => (S.model.general = { ...S.model.general, callsign: v }));
+	});
+	const csRow = h("div", { class: "form-grid ed-radio-form" }, h("div", { class: "form-row" }, h("label", { for: "ident-callsign" }, t("editor.ident.callsign")), cs,
+		h("span", { class: "small muted" }, t("editor.ident.callsign_help")), cserr));
+	const out = [h("h3", {}, t("editor.ident.title")), h("p", { class: "small muted" }, t("editor.ident.help")), csRow, tabs,
+		h("div", { class: "form-grid ed-radio-form ident-panel", role: "tabpanel" }, ...rows)];
+	// the zones' own values, when this mode's ID or alias is per zone
+	const zId = !!scope[cur.mode + "Id"], zAlias = !!(cur.alias && scope[aliasKey]);
+	if (zId || zAlias) {
+		const put = (z, key, v) => change(t("editor.undo.edit"), () => { z.ident = { ...(z.ident || emptyIdent()), [key]: v }; });
+		const head = h("tr", {}, h("th", {}, t("editor.ident.zone")), zId ? h("th", {}, idLabel) : null, zId && cur.hex ? h("th", {}) : null,
+			zAlias ? h("th", {}, t("editor.ident.alias")) : null);
+		const body = m.zones.map((z) => {
+			const zi = z.ident || emptyIdent();
+			const cells = [h("td", {}, z.name)];
+			if (zId) {
+				const [inp, other, err] = idInput(zi[cur.mode + "Id"] || 0, `${z.name} ${idLabel}`, (n) => put(z, cur.mode + "Id", n));
+				inp.placeholder = t("editor.ident.uses_global");
+				cells.push(h("td", {}, inp, err), cur.hex ? h("td", {}, other) : null);
+			}
+			if (zAlias) {
+				const a = h("input", { type: "text", value: zi[aliasKey] || "", maxlength: cur.alias, spellcheck: "false",
+					"aria-label": `${z.name} ${t("editor.ident.alias")}`, placeholder: t("editor.ident.uses_global") });
+				const aerr = h("span", { class: "small ed-err" });
+				a.addEventListener("change", () => {
+					if (!identAliasOk(a.value, cur.alias)) return void (aerr.textContent = t("editor.ident.alias_err", { max: cur.alias }));
+					aerr.textContent = "";
+					put(z, aliasKey, a.value);
+				});
+				cells.push(h("td", {}, a, aerr));
+			}
+			return h("tr", {}, ...cells);
+		});
+		out.push(h("h4", {}, t("editor.ident.zones_title", { mode: cur.label })),
+			m.zones.length ? h("table", { class: "ident-zones" }, h("thead", {}, head), h("tbody", {}, ...body))
+				: h("p", { class: "small muted" }, t("editor.ident.no_zones")));
+	}
+	return out;
 }
 
 // --- Signaling tone roll and preview ---
@@ -1205,12 +1389,28 @@ async function fail(stage, e) {
 }
 
 // A radio fresh from its original firmware may still hold that firmware's data where RadioFoundry keeps its settings: it then
-// refuses every write (settings-store.md 5). Offer to prepare it; true when the radio can take the write
+// refuses every write (settings-store.md 5). Offer to prepare it, then claim a foreign ID database range; true when the
+// radio can take the write
 async function ensureStorage(c) {
-	if (c.storage?.region === "ours") return true;
+	if (c.storage?.region === "ours" && (!c.storage.rangeForeign || c.rangeTried)) return true;
 	c.storage = await c.transport.storage();
 	diag.note("storage region", c.storage);
-	if (c.storage?.region !== "foreign") return true;
+	if (c.storage?.region === "foreign" && !await claimRegion(c)) return false;
+	if (c.storage?.region === "ours" && c.storage.rangeForeign && !c.rangeTried) {
+		// the ID database's range holds foreign data: claimed without asking, as the flasher does after an update; until
+		// then the radio offers the database less room. One try a connection, so a range that won't mount isn't erased
+		// again before every write
+		c.rangeTried = true;
+		const done = await c.transport.claimStorage().catch(() => false);
+		diag.note("storage range claim", { done });
+		c.storage = { ...c.storage, rangeForeign: !done };
+	}
+	return true;
+}
+
+// The settings region, after the user agrees; c.storage read again after it, since the range reads as ours only once
+// the region is. False when the user declines
+async function claimRegion(c) {
 	const go = await new Promise((resolve) => {
 		let ok = false;
 		dialog(t("editor.storage.title"), [h("p", {}, t("editor.storage.text", { radio: c.radio.name })), h("p", {}, t("editor.storage.text2"))],
@@ -1223,7 +1423,7 @@ async function ensureStorage(c) {
 	});
 	diag.note("storage claim", { done });
 	if (!done) throw new TransportError("storage_claim_failed");
-	c.storage = { region: "ours" };
+	c.storage = (await c.transport.storage()) ?? { region: "ours" };
 	say(t("editor.storage.done", { radio: c.radio.name }), "ok");
 	c.prepared = true;	// said again with the write's outcome, which replaces this message
 	return true;
@@ -1264,8 +1464,33 @@ async function onLine(c) {
 		diag.note("radio changed: read before write", { was: c.uid, now: uid });
 		c.image = null;
 		c.dbKnown = false;
+		S.areaSource = null;
+	}
+	// this radio's bytes from an earlier session (files.js): only with the fast protocol, which trusts a block of it
+	// only where the radio's CRC matches; the CPS would trust it whole
+	if (uid !== c.cacheUid) {
+		const bytes = uid && c.transport.fast ? await loadRadioImage(uid) : null;
+		c.cache = bytes ? new CodeplugImage(bytes) : null;
+		c.cacheUid = uid;
+		if (c.cache) diag.note("radio image from an earlier session", { bytes: bytes.length });
 	}
 	c.uid = uid;
+}
+
+// The radio's bytes as now known kept for the next session; the ID database's from the cache when this session
+// didn't read it (the fast protocol checks each block anyway)
+function keepRadioImage(c) {
+	if (!c.uid || !c.transport.fast || !c.image) return;
+	let img = c.image;
+	if (!c.dbKnown && c.cache) {
+		img = c.image.clone();
+		for (const [a, b] of iddbRanges(c.cache)) {
+			img.ensure(b);
+			img.bytes.set(c.cache.bytes.subarray(a, b), a);
+		}
+	}
+	c.cache = img.clone();
+	saveRadioImage(c.uid, c.cache.bytes);
 }
 
 // The offer to convert a format N database to C, after a read: at most once in 12 hours for each radio model,
@@ -1340,6 +1565,7 @@ function readSkippedIddb() {
 			}
 			S.model.iddb = dbHeader(S.model.base.bytes);
 			c.dbKnown = true;
+			keepRadioImage(c);
 			S.iddbSkipped = null;
 			diag.note("iddb read", { bytes: img.bytes.length });
 			refresh();
@@ -1358,8 +1584,10 @@ async function readRadio() {
 			await onLine(c);
 			// the ID database can be megabytes: its header first, and a long read of it offered, not made. Then one read
 			// (one progress bar) of the codeplug and, when wanted, the database
-			const cached = !!c.image && c.dbKnown;
+			// a database known from this session, or from an earlier one's image with the same header: only changed blocks move
 			const head = await c.transport.readIddbHeader();
+			const cached = (!!c.image && c.dbKnown) || (!!c.cache && equal(c.cache.bytes.subarray(IDDB_HEADER[0], IDDB_HEADER[1]),
+				head.bytes.subarray(IDDB_HEADER[0], IDDB_HEADER[1])));
 			const db = dbHeader(head.bytes);
 			const dbBytes = c.transport.iddbBytes(head);
 			const rate = c.rate || (c.cable ? 9000 : 30000);
@@ -1368,7 +1596,7 @@ async function readRadio() {
 			const t0 = performance.now(), moved = c.transport.moved;
 			// the header just read serves as the cache for its own block on a first read
 			const img = await withProgress(t("editor.reading", { radio: c.radio.name }), (bar, signal) =>
-				c.transport.read({ iddb: readDb, signal, cache: c.image || head, progress: (n, total) => bar.set(n, total) }));
+				c.transport.read({ iddb: readDb, signal, cache: c.image || c.cache || head, progress: (n, total) => bar.set(n, total) }));
 			// how fast this radio and cable read, for the next estimate (a read from the cache says nothing): by the bytes
 			// that crossed the link, not the progress, which also counts blank blocks the fast protocol skips. A read of a
 			// few blocks is mostly round trips: too few to tell
@@ -1376,12 +1604,13 @@ async function readRadio() {
 			if (!c.image && took >= 65536) c.rate = took / Math.max(0.25, (performance.now() - t0) / 1000);
 			diag.note("read done", { bytes: img.bytes.length, iddb: readDb, dbBytes, seconds });
 			c.image = img.clone();
+			c.dbKnown = !db || readDb;
+			keepRadioImage(c);
 			if (db && !readDb) {
 				// the model without the database (its header erased): a write leaves the radio's as it is
 				img.bytes.fill(0xFF, IDDB_HEADER[0], IDDB_HEADER[1]);
 			}
 			load(decode(img), `${c.radio.id}-codeplug`, { fromRadio: true });
-			c.dbKnown = !db || readDb;
 			S.iddbSkipped = db && !readDb ? { count: db.count, bytes: dbBytes, seconds } : null;
 			if (S.iddbSkipped) refresh();
 			say(t("editor.read_done", { radio: c.radio.name, channels: S.model.channels.length, contacts: S.model.contacts.length }), "ok");
@@ -1474,15 +1703,20 @@ async function planWrite() {
 		// a compact database to a radio that reads only format N goes as format N (iddb-compact.md 6)
 		let older = null;
 		if (iddb && dbHeader(file.bytes)?.format === "C" && !c.transport.compact) older = convertDb(file, "N", { end: c.transport.end });
+		// a database past this radio's room (a file or draft made for a bigger radio, or built with no radio chosen) is
+		// never sent: it is offered cut to fit, or removed
+		if (iddb && !older && idDbEnd(file.bytes) > c.transport.end) return offerFit(c);
 		stage = "plan write";
 		// the same codeplug with this radio's own name, ID and boot text kept, and what each would send
 		// (compared byte for byte: two plans can send the same number of bytes. The second is planned only when there
 		// is something to keep: each plan is a pass over every block's CRC)
-		areaForWrite(file.bytes, c.image.bytes, S.model.base?.bytes);
+		// An opened file (including a restored draft) is a replacement, not an edit of this radio's keys.
+		// Using its bytes as a merge baseline silently drops unchanged channel tags and trunking systems.
+		areaForWrite(file.bytes, c.image.bytes, S.areaSource === c ? S.model.base?.bytes : null);
 		const kept = keepIdentity(file, c.image);
 		const differs = IDENTITY.some(([a, b]) => kept.bytes.subarray(a, b).some((x, i) => x !== file.bytes[a + i]));
-		const plans = { file: await c.transport.plan(file, c.image, { iddb }) };
-		plans.kept = differs ? await c.transport.plan(kept, c.image, { iddb }) : plans.file;
+		const plans = { file: await c.transport.plan(file, c.image, { iddb, cache: c.cache }) };
+		plans.kept = differs ? await c.transport.plan(kept, c.image, { iddb, cache: c.cache }) : plans.file;
 		let keep = keepPref() && differs;
 		const choice = () => (keep ? { want: kept, ...plans.kept } : { want: file, ...plans.file });
 		diag.note("write plan", { bytes: choice().bytes, sectors: choice().plan.length, iddb, keep });
@@ -1494,7 +1728,8 @@ async function planWrite() {
 		const summarize = () => {
 			const { bytes } = choice();
 			const text = [t("editor.write_summary", { radio: c.radio.name, bytes: fmtNum(bytes), seconds: estimate(bytes, c.cable, choice().blocks) })];
-			if (iddb) text.push(t(c.transport.fast ? "editor.write_iddb_fast" : "editor.write_iddb", { n: dbHeader(file.bytes)?.count ?? 0 }));
+			// no database in the file: its header goes erased, and the radio's database with it
+			if (iddb) text.push(dbHeader(file.bytes) ? t(c.transport.fast ? "editor.write_iddb_fast" : "editor.write_iddb", { n: dbHeader(file.bytes).count }) : t("editor.write_iddb_erase"));
 			if (older) text.push(t("editor.write_iddb_older"));
 			if (older?.dropped) text.push(t("editor.write_iddb_cut", { dropped: fmtNum(older.dropped) }));
 			summary.textContent = text.join(" ");
@@ -1534,7 +1769,7 @@ function upgradeIddb() {
 }
 
 // W2WFP: the raw Zones and Systems tabs shown, remembered in this browser (w2wfp.md 21)
-const ADVANCED_TABS = ["zones", "systems", "contacts"];
+const ADVANCED_TABS = ["channels", "zones", "systems", "contacts"];
 function advancedPref(v) {
 	const k = "w2wfp-editor-advanced-tabs";
 	try {
@@ -1544,6 +1779,24 @@ function advancedPref(v) {
 		// private mode: not remembered
 	}
 	return !!v;
+}
+
+// The ID database cut to the names this radio has room for, or removed when the editor can't read its records, as
+// one undoable change; then the write starts again
+function offerFit(c) {
+	const db = S.model.iddb;
+	const cut = db?.format === "N" || db?.format === "C";
+	const label = t(cut ? "editor.iddb.fit" : "editor.rid.remove_db");
+	confirmDialog(t("editor.iddb.too_big", { n: fmtNum(db?.count ?? 0), radio: c.radio.name }), label, () => {
+		let r = null;
+		change(label, () => {
+			if (cut) r = fitIddb(S.model, c.transport.end);
+			else eraseIddb(S.model);
+		});
+		S.iddbChanged = true;
+		if (r) say(t("editor.iddb.fitted", { n: fmtNum(r.count), dropped: fmtNum(r.dropped) }), "warn");
+		writeRadio();
+	});
 }
 
 // Whether the last write kept the radio's own identity: remembered in this browser for the next radio
@@ -1564,7 +1817,7 @@ function writeChosen(c, { want }, iddb, prepared) {
 		try {
 			const res = await withProgress(t("editor.writing", { radio: c.radio.name }), async (bar, signal) => {
 				// the CPS rewrites the whole codeplug with a database; the fast protocol checks every block's CRC itself
-				const r = await c.transport.write(want, iddb && !c.transport.fast ? null : c.image, { iddb, signal, progress: (n, total) => bar.set(n, total, t("editor.progress.write")) });
+				const r = await c.transport.write(want, iddb && !c.transport.fast ? null : c.image, { iddb, signal, cache: c.cache, progress: (n, total) => bar.set(n, total, t("editor.progress.write")) });
 				step = "verify codeplug";
 				await c.transport.verify(want, r.plan, { progress: (n, total) => bar.set(n, total, t("editor.progress.verify")) });
 				step = "finish write";
@@ -1574,8 +1827,10 @@ function writeChosen(c, { want }, iddb, prepared) {
 			diag.note("write done", { bytes: res.bytes, sectors: res.sectors });
 			c.image = want.clone();
 			if (iddb) c.dbKnown = true;
+			keepRadioImage(c);
 			S.iddbChanged = false;
 			S.model.base = want;
+			S.areaSource = c;
 			S.model.iddb = dbHeader(want.bytes);	// format N when it went to a radio that reads only that
 			S.dirty = false;
 			refresh();

@@ -28,6 +28,9 @@ static void bit_put(uint8_t *p, uint16_t i, uint8_t b)
 static void call_start(nxdn_call_rx_t *c, const nxdn_rx_frame_t *f, bool late)
 {
 	memset(&c->call, 0, sizeof c->call);
+	c->alias_segs = 0;
+	c->sf_vcall_seen = false;
+	c->ran_next = 0;
 	c->call.late = late;
 	c->call.ran = f->sacch_errs >= 0 ? NXDN_SR_RAN(f->sacch[0]) : c->rx.ran;
 	c->call.rssi_dbm = f->rssi_dbm;
@@ -62,15 +65,87 @@ static bool playable(const nxdn_call_rx_t *c)
 	       (mode == NXDN_VOICE_4800_EHR || mode == NXDN_VOICE_9600_EHR);
 }
 
-// A layer 3 message from a FACCH1 or a superframe's SACCH. head: from a call's first frame (non-superframe)
-static void on_msg(nxdn_call_rx_t *c, const nxdn_rx_frame_t *f, const uint8_t *msg, bool head)
+// A layer 3 message from a FACCH1 or a superframe's SACCH. head: from a call's first frame (non-superframe); weak:
+// the superframe's SACCH message (sf_vcall)
+// W2WFP diagnostic (w2wfp.md 23.1): written by the receiving task only; a reader on another task may see one entry
+// torn, which a capture read again fixes
+static nxdn_msglog_t msglog[NXDN_MSGLOG_N];
+static uint8_t msglog_n, msglog_next;
+static uint8_t msglog_lich[16];
+static uint32_t msglog_total;
+
+static void msglog_put(const nxdn_rx_frame_t *f, const uint8_t *msg, bool head, bool weak)
+{
+	uint8_t type = nxdn_msg_type(msg);
+	nxdn_msglog_t e;
+
+	if (type == NXDN_MSG_IDLE)
+		return;	// (VCALL kept too: each distinct one, deduplicated below)
+	msglog_total++;
+	memset(&e, 0, sizeof e);
+	e.from = weak ? NXDN_MSGLOG_SACCH_SF : head ? NXDN_MSGLOG_FACCH1 : NXDN_MSGLOG_FACCH1_SF;
+	e.lich = f->lich >= 0 ? (uint8_t)f->lich : 0xFF;
+	e.len = weak ? NXDN_SACCH_MSG_BYTES : NXDN_FACCH1_BYTES;
+	memcpy(e.msg, msg, e.len);
+	for (uint8_t i = 0; i < msglog_n; i++) {
+		if (msglog[i].from == e.from && msglog[i].len == e.len && !memcmp(msglog[i].msg, e.msg, e.len)) {
+			if (msglog[i].hits < 0xFFFF)
+				msglog[i].hits++;
+			return;
+		}
+	}
+	e.hits = 1;
+	msglog[msglog_next] = e;	// the oldest goes when full
+	msglog_next = (uint8_t)((msglog_next + 1u) % NXDN_MSGLOG_N);
+	if (msglog_n < NXDN_MSGLOG_N)
+		msglog_n++;
+}
+
+uint8_t nxdn_msglog_get(uint8_t i, nxdn_msglog_t *out)
+{
+	if (i < msglog_n) {
+		// oldest first
+		uint8_t at = msglog_n < NXDN_MSGLOG_N ? i : (uint8_t)((msglog_next + i) % NXDN_MSGLOG_N);
+		*out = msglog[at];
+	}
+	return msglog_n;
+}
+
+void nxdn_msglog_lichs(uint8_t out[16])
+{
+	memcpy(out, msglog_lich, sizeof msglog_lich);
+}
+
+uint32_t nxdn_msglog_total(void)
+{
+	return msglog_total;
+}
+
+void nxdn_msglog_clear(void)
+{
+	msglog_n = msglog_next = 0;
+	msglog_total = 0;
+	memset(msglog_lich, 0, sizeof msglog_lich);
+}
+
+static void on_msg(nxdn_call_rx_t *c, const nxdn_rx_frame_t *f, const uint8_t *msg, bool head, bool weak)
 {
 	nxdn_vcall_t v;
+
+	msglog_put(f, msg, head, weak);
 
 	switch (nxdn_msg_type(msg)) {
 	case NXDN_MSG_VCALL:
 		if (!nxdn_vcall_parse(msg, &v))
 			return;
+		if (weak && c->active && c->call.have_vcall) {
+			bool confirmed = c->sf_vcall_seen && !memcmp(&v, &c->sf_vcall, sizeof v);
+			bool same = !memcmp(&v, &c->call.vcall, sizeof v);
+			c->sf_vcall = v;
+			c->sf_vcall_seen = !same && !confirmed;
+			if (!same && !confirmed)
+				return;
+		}
 		// A header after voice: a new call whose start the old one's release was lost before
 		if (c->active && head && c->call.have_vcall && memcmp(&v, &c->call.vcall, sizeof v))
 			call_end(c);
@@ -91,6 +166,22 @@ static void on_msg(nxdn_call_rx_t *c, const nxdn_rx_frame_t *f, const uint8_t *m
 				c->sink->update(&c->call, c->ctx);
 		}
 		break;
+	case NXDN_MSG_PROP: {
+		// W2WFP (w2wfp.md 23): a Kenwood alias segment, from the FACCH1 or a superframe's SACCH
+		int seg = c->active && !c->call.have_alias ? nxdn_alias_take(msg, c->alias_blk) : -1;
+		if (seg < 0)
+			break;
+		c->alias_segs |= (uint8_t)(1u << seg);
+		if (c->alias_segs == (1u << NXDN_ALIAS_SEGS) - 1u) {
+			c->alias_segs = 0;
+			if (nxdn_alias_text(c->alias_blk, c->call.alias)) {
+				c->call.have_alias = true;
+				if (c->sink->update)
+					c->sink->update(&c->call, c->ctx);
+			}
+		}
+		break;
+	}
 	case NXDN_MSG_TX_REL:
 		// W2WFP (w2wfp.md 24): who it releases, kept for the talk confirmation
 		if (nxdn_vcall_parse(msg, &v)) {
@@ -123,7 +214,7 @@ static void sf_part(nxdn_call_rx_t *c, const nxdn_rx_frame_t *f)
 	c->sf_next = (int8_t)(part + 1);
 	if (part == 3 && c->sf_parts == 0x0F) {
 		c->sf_next = -1;
-		on_msg(c, f, c->sf, false);
+		on_msg(c, f, c->sf, false, true);
 	}
 }
 
@@ -136,6 +227,8 @@ static void on_frame(const nxdn_rx_frame_t *f, void *ctx)
 	bool sf = usc == NXDN_USC_SACCH_SF || usc == NXDN_USC_SACCH_SF_IDLE;
 
 	c->stats.frames++;
+	if (f->lich >= 0)
+		msglog_lich[(f->lich & 0x7F) >> 3] |= (uint8_t)(1u << (f->lich & 7));	// W2WFP diagnostic
 	if (f->lich < 0)
 		c->stats.lich_fail++;
 	if (f->rssi_dbm)
@@ -146,6 +239,20 @@ static void on_frame(const nxdn_rx_frame_t *f, void *ctx)
 		c->sf_next = -1;
 	} else {
 		c->stats.fec_bits += (uint32_t)f->sacch_errs;
+		uint8_t ran = NXDN_SR_RAN(f->sacch[0]);
+
+		if (!c->active || c->call.ran == ran) {
+			c->ran_next = 0;
+		} else if (c->ran_next != ran + 1u) {
+			// One SACCH that passes its 6-bit CRC can still be wrong: a RAN change waits for the next to confirm it
+			c->ran_next = (uint8_t)(ran + 1u);
+		} else {
+			// A call started on a header whose SACCH was lost has no RAN yet: every SACCH carries it
+			c->ran_next = 0;
+			c->call.ran = ran;
+			if (c->sink->update)
+				c->sink->update(&c->call, c->ctx);
+		}
 		if (sf) {
 			// A late entry: the call is there, its fields come with the superframe's last SACCH
 			if (!c->active)
@@ -171,7 +278,7 @@ static void on_frame(const nxdn_rx_frame_t *f, void *ctx)
 		}
 		c->stats.fec_bits += (uint32_t)errs;
 		// (both halves are read: an encrypted call's header carries its VCALL_IV in the second, TS 1-B 4.1.5)
-		on_msg(c, f, msg, !sf);
+		on_msg(c, f, msg, !sf, false);
 	}
 	// Voice in the halves not taken
 	for (uint8_t n = 0; n < NXDN_VOICE_FRAMES; n++) {
@@ -436,6 +543,36 @@ void nxdn_alias_segment(const uint8_t block[NXDN_ALIAS_BYTES], uint8_t seg, uint
 	out[3] = 0x04;
 	out[4] = (uint8_t)((seg + 1) << 4 | NXDN_ALIAS_SEGS);
 	memcpy(&out[5], &block[4 * seg], 4);
+}
+
+int nxdn_alias_take(const uint8_t *msg, uint8_t block[NXDN_ALIAS_BYTES])
+{
+	if (nxdn_msg_type(msg) != NXDN_MSG_PROP || msg[1] != NXDN_MFID_KENWOOD || msg[2] != 0x82 || msg[3] != 0x04 ||
+	    (msg[4] & 0x0F) != NXDN_ALIAS_SEGS)
+		return -1;
+	uint8_t seg = (uint8_t)(msg[4] >> 4);
+	if (seg < 1 || seg > NXDN_ALIAS_SEGS)
+		return -1;
+	seg--;
+	memcpy(&block[4 * seg], &msg[5], 4);
+	return seg;
+}
+
+bool nxdn_alias_text(const uint8_t block[NXDN_ALIAS_BYTES], char *out)
+{
+	uint16_t sum = 0;
+	uint8_t n = 0;
+
+	for (uint8_t i = 0; i < NXDN_ALIAS_CHARS; i++)
+		sum = (uint16_t)(sum + block[i]);
+	if (sum != (uint16_t)(block[NXDN_ALIAS_CHARS] << 8 | block[NXDN_ALIAS_CHARS + 1]))
+		return false;
+	for (uint8_t i = 0; i < NXDN_ALIAS_CHARS && block[i] != 0; i++)
+		out[n++] = block[i] >= 0x20 && block[i] <= 0x7E ? (char)block[i] : ' ';
+	while (n > 0 && out[n - 1] == ' ')
+		n--;
+	out[n] = '\0';
+	return n > 0;
 }
 
 void nxdn_call_tx_alias(nxdn_call_tx_t *t, const char *text, uint8_t len)

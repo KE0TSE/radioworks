@@ -180,6 +180,7 @@ typedef struct {
 	uint8_t rej_ran;	// W2WFP: the RAN of the last frame dropped for its RAN
 	uint32_t odd_lich;	// W2WFP: frames with a clean LICH that isn't a conventional voice channel's (not taken)
 	int16_t odd_val;	// ... the last one's LICH
+	int16_t raw_lich;	// W2WFP diagnostic (w2wfp.md 23.1): a dropped frame taken whole for the capture, -1 none
 	uint8_t rtch_mask;	// W2WFP: the functional channels (bit n: USC n) heard as RTCH frames (taken as conventional)
 	uint8_t rdch_mask;	// ... and as RDCH frames
 } nxdn_rx_t;
@@ -198,6 +199,9 @@ typedef struct {
 	bool iv;		// a VCALL_IV was seen (DES or AES)
 	nxdn_vcall_t vcall;
 	int16_t rssi_dbm;
+	// W2WFP (w2wfp.md 23): the caller's Kenwood alias, once its four segments are in and their sum agrees
+	bool have_alias;
+	char alias[NXDN_ALIAS_CHARS + 1];
 } nxdn_call_t;
 
 typedef struct {
@@ -224,6 +228,12 @@ typedef struct {
 	uint8_t sf[NXDN_SACCH_MSG_BYTES];
 	uint8_t sf_parts;		// bit k: part k is in
 	int8_t sf_next;			// the part expected next, -1 none
+	// A superframe's VCALL that differs from the call's, kept until a second one confirms it: the four SACCH parts carry
+	// only a 6-bit CRC each, so one in about 64 corrupted parts passes, where a FACCH1's 12-bit CRC replaces the VCALL
+	// at once
+	nxdn_vcall_t sf_vcall;
+	bool sf_vcall_seen;
+	uint8_t ran_next;		// a SACCH's RAN other than the call's, + 1, until the next SACCH confirms it (0: none)
 	uint16_t scramble_key;		// zero disables NXDN scramble decryption
 	// W2WFP (w2wfp.md 22): a late entry plays its voice before its VCALL is in, taken as clear voice of the channel's
 	// rate: the engine sets it when every call of the RAN is played (no group squelch), so nothing waits on the fields
@@ -232,6 +242,9 @@ typedef struct {
 	// repeater's release carries the talker's unit ID, which is how a radio knows the repeater took its call
 	uint16_t rel_src;
 	uint16_t rel_count;
+	// W2WFP (w2wfp.md 23): the alias segments as they come in (bit k of alias_segs: segment k)
+	uint8_t alias_blk[NXDN_ALIAS_BYTES];
+	uint8_t alias_segs;
 	nxdn_call_stats_t stats;
 } nxdn_call_rx_t;
 
@@ -278,5 +291,39 @@ void nxdn_call_tx_alias(nxdn_call_tx_t *t, const char *text, uint8_t len);
 // The alias block (text, NUL padding, sum) and segment seg (0..3) as a message
 void nxdn_alias_block(const char *text, uint8_t len, uint8_t out[NXDN_ALIAS_BYTES]);
 void nxdn_alias_segment(const uint8_t block[NXDN_ALIAS_BYTES], uint8_t seg, uint8_t out[NXDN_FACCH1_BYTES]);
+// The reverse: a received message that is an alias segment puts its four bytes into block and returns the segment
+// (0..3), else -1
+int nxdn_alias_take(const uint8_t *msg, uint8_t block[NXDN_ALIAS_BYTES]);
+// The text of a whole block into out (NUL ended, NXDN_ALIAS_CHARS + 1 bytes): false if its sum doesn't agree or it
+// holds no text
+bool nxdn_alias_text(const uint8_t block[NXDN_ALIAS_BYTES], char *out);
+
+// W2WFP diagnostic (w2wfp.md 23.1): the distinct layer 3 messages heard other than IDLE, raw, each with where
+// it came from and how often, and the LICH values of the frames that reached the call layer. For working a maker's
+// message out from a real radio: read with the debug link's nxdn_msg view section
+#define NXDN_MSGLOG_N		16
+#define NXDN_MSGLOG_FACCH1	1	// a FACCH1 outside a superframe (a call's header or end)
+#define NXDN_MSGLOG_FACCH1_SF	2	// a FACCH1 stolen from a superframe's voice
+#define NXDN_MSGLOG_SACCH_SF	3	// a superframe's four SACCH joined (9 bytes)
+typedef struct {
+	uint8_t from;			// NXDN_MSGLOG_*
+	uint8_t lich;			// the frame's LICH (the SACCH's: its superframe's last)
+	uint8_t len;			// 9 or 10
+	uint8_t msg[NXDN_FACCH1_BYTES];
+	uint16_t hits;			// times heard
+} nxdn_msglog_t;
+// The count kept (at most NXDN_MSGLOG_N), entry i of them into out when i < the count
+uint8_t nxdn_msglog_get(uint8_t i, nxdn_msglog_t *out);
+// The LICH values seen (a bit per value, 7 bits: 16 bytes) and every message taken, kept or not
+void nxdn_msglog_lichs(uint8_t out[16]);
+uint32_t nxdn_msglog_total(void);
+void nxdn_msglog_clear(void);
+// The frames the receiver drops though their LICH is clean (a data channel, another channel type): their LICH values
+// (a bit per value) and the first NXDN_RAWLOG_N distinct ones whole, symbols as dibits, never played (nxdn_rx.c)
+#define NXDN_RAWLOG_N		4
+void nxdn_rawlog_lichs(uint8_t out[16]);
+// The count kept, frame i's LICH and its NXDN_FRAME_BYTES into out when i < the count
+uint8_t nxdn_rawlog_get(uint8_t i, uint8_t *lich, uint8_t out[NXDN_FRAME_BYTES]);
+void nxdn_rawlog_clear(void);
 
 #endif

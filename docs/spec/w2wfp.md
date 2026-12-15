@@ -182,7 +182,8 @@ work (`docs/spec/p25-trunking.md`, `docs/spec/dmr-trunking.md`).
   when some system is trunked; older readers stop before it. Without it a trunked system finds its system through its
   first talkgroup, then by type and name. Changing a system's protocol away from trunked, or deleting it, deletes its
   system on the channel-mode layer once no channel uses it.
-- **Limits** (the firmware's, shown in the box): P25 is Phase 1 only (TDMA voice channels are not followed) and the
+- **Limits** (the firmware's, shown in the box): P25 Phase II (TDMA) voice channels are followed and heard, never
+  transmitted on (upstream's Phase 2 receive, #1711), and the
   DM-32UV tunes VHF and UHF only; DMR is ETSI Tier III only (not Capacity Plus, Connect Plus or XPT).
 
 Tests: `site/tests/w2wfp.test.mjs` (a P25 trunked system, its control channel and talkgroups through a save and a read,
@@ -237,7 +238,7 @@ call goes to group 0 and the RAN alone decides who hears it.
 - **Firmware**: an NXDN channel's block byte 0 bit 3 (`NXDN_CP_NO_GROUP`, [nxdn-codeplug.md](nxdn-codeplug.md)) makes
   PTT call group 0 whatever the contact or RX group list (`nxdn_conv_load`); a selective squelch then reads as the
   RAN's (the engine's rx_gid 0).
-- **Editor**: the channel's NXDN fields have **No group calls**; an NXDN system's General has **Use Group IDs**, which
+- **Editor**: the channel's NXDN fields have **Call group 0 (Kenwood with no Group ID)**; an NXDN system's General has **Use Group IDs**, which
   sets it (and hides the group line in simple mode) on every NXDN channel of the system; a new NXDN channel follows its
   system. An NXDN system has no Group ID Scan list: NXDN receive doesn't read the list, and the firmware's PTT would
   call its first group.
@@ -397,12 +398,12 @@ tried), the last talkgroups are left out, and their new contacts with them, then
 contacts (1024) and zones (68) stop at their limits. Everything left out is counted in the result; the import never fails
 for size. The preview warns before the import when a system won't fit whole.
 
-**Phase 1 and Phase 2.** The radio can't decode Phase II (TDMA) voice, and the page's System Type doesn't decide whether
-a system carries it: a Phase II system carries Phase 1 (FDMA) talkgroups too, and those are heard. Each talkgroup's mode
-decides (D digital/FDMA, T TDMA): the TDMA ones are left out and counted (`phase2_skipped`), the FDMA ones imported
-(`phase2_system` says the type is Phase II). When the type says Phase II but every talkgroup's mode is D, the preview says
-they are Phase 1 (FDMA) and all of them come in. A page whose every talkgroup is TDMA is refused (`phase2_only`, "nothing
-of it could be heard") and nothing is made.
+**Phase 1 and Phase 2.** The firmware receives Phase II (TDMA) voice (`CONFIG_P25_PHASE2`, upstream #1711), so both
+kinds of talkgroup are imported: D (FDMA) and T (TDMA), receive only like every imported talkgroup. The TDMA ones are
+counted for the preview, and `phase2_system` notes a Phase II type. `rr.js` `PHASE2_RX` (or `opts.phase2Rx: false`)
+brings back the old rule for firmware without Phase 2: TDMA talkgroups left out (`phase2_skipped`) and a page whose
+every talkgroup is TDMA refused (`phase2_only`). Tested against a copy shaped like RadioReference's Regional Wireless
+Cooperative page (sid 2508, WACN BEE08: listen only whatever the system says, the firmware's blocked WACN range).
 
 **DMR trunking.** A DMR Tier III page imports as 17.3. The manufacturers' own trunking (Capacity Plus, Connect Plus,
 Linked Capacity Plus, Hytera XPT, a non-standard Tier III) is recognized and refused as a trunked system, as is any other
@@ -476,8 +477,8 @@ before 1.9.10) hold about 500 trunked talkgroup channels besides the system itse
 more (CNYICC: 8 sites, about 800 talkgroups, half of them Phase II; its 420 Phase 1 talkgroups fit whole). On a system page with two or more
 categories the dialog lists them with a checkbox each and how many talkgroups in each the radio can hear (Phase 1,
 and not encrypted unless that box is unticked). Only the ticked categories are previewed and imported; the "too big"
-warning, if any, says to untick until it clears. Phase II (TDMA) talkgroups are counted and left out, as before: the
-radio can't decode TDMA voice.
+warning, if any, says to untick until it clears. Phase II (TDMA) talkgroups are counted and imported (receive
+only), with Phase 2 receive.
 
 ## 18. Scan lists
 
@@ -667,10 +668,42 @@ console. The meaning of `82 04` is not published; it is sent as the radios send 
   frames carry no voice: the call is 160 ms longer for the same speech.
 - **Setting**: Radio tab, **NXDN alias** (key 0x8026, up to 14 printable ASCII characters; blank sends none). Sent with
   clear calls only: an alias in the clear would name an encrypted caller. One alias for the radio, every NXDN channel.
-- **Receive**: the DM-32 ignores aliases it hears for now (to do: show a Kenwood's alias as the caller's name).
+- **Receive** (P2.1): the call layer takes each alias segment from a FACCH1 or a superframe's SACCH (`nxdn_alias_take`),
+  joins the four and keeps the text when the sum agrees (`nxdn_alias_text`; trailing spaces cut). It is the call's
+  `alias` (`nxdn_call_t`, cleared at each call start) and the view's (`radio_nxdn_view_t.alias`). Every display style
+  shows it as the caller's name when no contact names the ID; a contact's name comes first.
+- **Full rate** (P2.1): a 9600 call whose VCALL gives full rate (EFR, voice option 3) isn't played (the vocoder is half
+  rate); the view says so (`full_rate`) and every style shows "Full rate: not played", as it does for an encrypted call.
 
 Tests: `tests/host/nxdnTest.c` testAlias (the block and its sum, the segments, a call's frames and superframes, the
-voice whole, and a call without an alias as before).
+voice whole, the alias received, a bad sum and another maker's message refused, and a call without an alias as before);
+`radioCoreTest` (a far radio's alias in the view).
+
+### 23.1 Capturing a maker's messages (lab)
+
+The format above came from others' descriptions. A Kenwood capture (2026-12-15, 9600, Over-the-Air Alias on in KPG
+under Unit ID (Own)) confirms it byte for byte: "YELLOW DUCK" came as `3f6882041459454c4c`, `3f688204244f572044`,
+`3f6882043455434b00` and `3f6882044400000323` (the sum 0x0323), in the first superframe's FACCH1 and then in every
+second SACCH superframe, as the DM-32 sends it. The earlier captures had no alias because the Kenwood's
+Over-the-Air Alias was off. To take the format from a real radio, the call layer keeps the
+distinct layer 3 messages it hears other than IDLE, raw (`nxdn_msglog_*`, 16 at most, the oldest dropped),
+with where each came from (a FACCH1 outside a superframe, one stolen from a superframe, a superframe's SACCH), its
+frame's LICH and how often it was heard, and the LICH values that reached the call layer. The debug link's `nxdn_msg`
+view section shows them ([debuglink.md](debuglink.md)), and the Support page's report adds them under
+`[nxdn messages]` with the NXDN rate and frame counters. A debug link RESET clears them.
+
+The first captures (4800 and 9600) held only a TX_REL: no alias in any message that reached the call layer. Two places
+are left, and the capture now covers both:
+
+| Where | Captured |
+|---|---|
+| A frame the receiver drops though its LICH is clean (a user data channel frame, another channel type) | Each LICH value seen; the first 4 distinct frames whole, 192 symbols as dibits (`nxdn_rawlog_*`, the `nxdn_raw` view section). Kept frames are not played |
+| The call header (VCALL) | Each distinct VCALL, in `nxdn_msg` with the rest |
+
+To capture: a DM-32 on the Kenwood's channel (its rate, RAN and group), a Kenwood with its alias set keys up for a few
+seconds, then the DM-32 on USB and the Support page's **Download support info**; once at 4800 and once at 9600.
+
+Receive now matches the message type without its two flag bits (F1, F2): a Kenwood that sets either is still read.
 
 ## 24. NXDN talk confirmation, update 20
 
@@ -1387,3 +1420,100 @@ test_bcast_channel, `uiFlowTest` (W FM radio flows), `site/tests/w2wfp.test.mjs`
 
 The same update: the page's sidetone plays once the carrier is down (paging.md 6), and the settings area's continuation
 holds about 500 trunked talkgroups (codeplug-settings.md 2.4; 1.9.11).
+
+## 48. P2.1: the master channel list, experimental 700/800 MHz receive
+
+- **All channels** (CPS, `editor/app.js`, `views.js`): the channels table, back as the first of the advanced tabs
+  (`ADVANCED_TABS`). Every channel, whatever its mode, kind, system or zone; filter, sort, edit in place and bulk edit
+  as in any table. A read-only **Zones** column (`inZones`) names the zones that hold the channel, or "(no zone)".
+  **Add to zone** puts the checked channels (or the focused one) at the end of a zone, each once, refused whole when
+  the zone would pass `LIMITS.zoneChannels`; one undo step. Tests: `site/tests/w2wfp.test.mjs`.
+- **Experimental receive** ([radio-features.md](radio-features.md) 6.2, the radio's hardware page): the board's
+  receive-only ranges reach 700/800 MHz public safety, the US cellular bands left out. Every receive mode works there;
+  the setting is turned on past a disclaimer screen (`rxext`). The CPS warns on such a channel (`ext_rx`) and imports
+  rows there receive only (`EXT_RX_HZ` in `codeplug/model.js`). Tests: `radioCoreTestP25` (`test_rx_ext_digital`),
+  `uiFlowTest` (the disclaimer flows), `site/tests/w2wfp.test.mjs`.
+
+## 49. P2.1: Modern's menu as a grid of tiles
+
+The menu (screen `hub`) carries `SF_GRID`: in the Modern style, on a color display at least `UI_TALL_PX` high, the list
+draws as tiles (`ui_draw_grid`, ui_screens.c) and stays a list otherwise, or where a tile would be under 24 px.
+
+| Item | Rule |
+|---|---|
+| Layout | 3 columns by 3 rows, nine to a page; the page is the focus's; dots under the grid when there is more than one page |
+| Tile | a rounded square in the entry's color, its picture in white (`UI_ICON_*`, drawn from shapes, no bitmaps), the name under it in the small font, or the tiny one where "Contacts" won't fit a third of the screen |
+| Focus | a ring in the theme's focus color, the name in the full text color (the others dimmed) |
+| Marks | a dimmed entry's tile is gray; a warning (unread messages) puts a dot on the tile's corner |
+| Keys | as the list: Up and Down step the focus, OK opens, the digits open by number |
+
+A list screen opts in with `SF_GRID` and sets each row's `icon` (`ui_item_t`). Tests: `uiFlowTest` (the grid's flows:
+it draws, Down and OK, a number).
+
+## 50. E2.2: identity per mode, global or per zone
+
+Each mode's own ID, and the DMR and NXDN talk alias, is global or set per zone (Will, 2026-12-14). The Codeplug Editor's
+Radio tab has an Identity section with a sub-tab per mode (DMR, NXDN, P25, MDC-1200). Keys 0x8050-0x8057
+([codeplug-settings.md](codeplug-settings.md) 3); code `core/codeplug/codeplug_ident.c`, `site/static/js/codeplug/ident.js`.
+
+| Value | Global (as before) | Per zone |
+|---|---|---|
+| DMR ID | the codeplug's DMR ID | 0x8052, u32 a zone |
+| NXDN unit ID | the NXDN radio-wide record | 0x8053, u16 |
+| P25 unit ID | the P25 radio-wide record | 0x8054, u32 |
+| MDC ID | 0x803C | 0x8055, u16 |
+| DMR talk alias | 0x8051 (none when absent; never the radio name) | 0x8056, 16 bytes |
+| NXDN talk alias | 0x8026 | 0x8057, 14 bytes |
+
+- **Order.** A channel's own ID first (the record's ID field, or a trunked system's), then the zone's, then the global
+  one. A zone with 0 or an empty alias uses the global one. The VFO always uses the global ones.
+- **When.** The radio core sets the zone (`codeplug_ident_zone`) when it selects a channel or the VFO (`ident_apply`,
+  radio_sm.c), before the channel takes its IDs; the DMR ID in use (`codeplug_own_dmr_id`) and the MDC ID follow.
+- **Layout.** The per-zone values are in zone order, a fixed width each, cut after the last zone with one, so a
+  codeplug that uses none of them has none of the keys. The editor keeps a zone's values whether or not its scope is
+  per zone, so switching the scope back loses nothing.
+- **Limit.** Adding or deleting a zone on the radio (zone editing, zone sharing) doesn't shift the arrays: the values
+  stay with the zone numbers until the next write from the editor.
+- **No alias for P25 or MDC.** MDC-1200 carries only the unit ID. P25 radios' talker alias uses a manufacturer format
+  that isn't published.
+- **Entry.** P25 and MDC IDs are typed in decimal or hexadecimal (a choice per mode; 0x or a trailing h is hexadecimal
+  either way), and the other form shows beside each.
+- **Callsign.** 0x8058, at the top of Identity (Will, 2026-12-15): letters, digits and /, at most 10, stored upper
+  case. The SFR CW ID and APRS send it (`codeplug_callsign`). None set: no CW ID (counted as cut) and APRS has no
+  callsign.
+- **Radio name.** A label for the codeplug, to tell files apart. It is never transmitted: not the CW ID, not APRS,
+  not a talk alias. The network host name and SNMP still show it, on the wire to a computer only.
+
+Tests: `identTest` (the zone's values, the fallbacks, the VFO), site `ident.test.mjs` (round trip, keys cut, values
+follow a moved zone, the Problems checks, the decimal and hexadecimal entry).
+
+## 51. E2.2: voice prompts
+
+Spoken channel, zone and mode, for a radio used by ear (an accessibility request, 2026-12-15). Settings > Sound >
+Voice prompts (off by default, `rs_flags` bit 0x80). Code `core/radio/voice_prompt.c`; build switch
+`CONFIG_VOICE_PROMPTS` (on for the DM-32, off on a board without a PCM speaker path).
+
+| When | Said |
+|---|---|
+| A channel step (knob, arrows) or a channel picked by number | "channel 5 D M R": its place in the zone, 1 first, then the mode |
+| A zone change | "zone 2 channel 1 F M" |
+| The VFO on or off | "V F O F M", or the channel as above |
+| Speak status (a caller's actions), or the third programmable key held on a radio that has one | the zone, channel and mode, whether Voice prompts is on or not |
+
+- **Sound.** The phrase plays through the beep path as the pattern `BEEP_VOICE`, at the tone volume, mixed into
+  received audio as a beep is. A new phrase replaces one still playing, so a fast turn of the knob says only where it
+  stops. When a phrase is said, the zone start tone isn't played: one sound plays at a time.
+- **Words.** 17 clips (`VP_*` in `voice_prompt.h`): the digits, zone, channel, VFO, FM, DMR, NXDN, P25. Each is 8 kHz
+  4-bit IMA ADPCM, 60 ms apart in a phrase.
+- **The pack.** Synthesized speech, never committed (AGENTS.md rule 2). `tools/voice/make_prompts.py` speaks each
+  word with espeak-ng, trims it, codes it and writes `voice/prompts.c` (ignored); the build links it when it is there.
+  Without it the pack is an empty stand-in: the row is dimmed ("Voice prompts: not in this build") and `BEEP_VOICE`
+  is a short tick. Release builds are made with the pack; about 40 KB of flash.
+- **Flash.** The DM-32's image with the pack is 886,488 bytes of the 901,120 below the codec slot (0x0300C000 to
+  0x030E8000): about 14 KB left.
+- **Later.** A better voice (Piper) when its files can be fetched; channel and zone names spoken (the CPS would make
+  those clips); the pack in the external flash instead of the image.
+
+Tests: `voicePromptTest` (the digits, the phrase, the gap, a word the pack lacks, the decoder against the coder of
+`make_prompts.py`), radioCoreTest (the setting stored and applied).
+

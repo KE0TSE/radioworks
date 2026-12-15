@@ -44,6 +44,10 @@ typedef enum {
 	KEYFN_NIGHT,		// W2WFP night mode on / off (w2wfp.md 15)
 	KEYFN_SCAN_MODE,	// W2WFP: scan the zone's list or its own channels (w2wfp.md 19)
 	KEYFN_BRIGHT_DARK,	// W2WFP: Bright mode / Dark mode (w2wfp.md 30, CONFIG_W2_STYLES)
+	// Upstream RadioFoundry's next three, after W2WFP's: W2WFP codeplugs keep 20-22 (upstream numbers these 20-22)
+	KEYFN_SCAN_SKIP,	// skip the channel that stopped the scan, until the scan stops
+	KEYFN_MONITOR_TOGGLE,	// latch the monitor on / off, as quick tile 5 does (FM: the squelch held open; DMR: digital monitor)
+	KEYFN_SPLIT,		// a duplex channel's repeat, talkaround, reverse in turn, for now (radio-features.md 6.3)
 	KEYFN_APRS_MAP,		// the APRS map (CONFIG_APRS_MAP, aprs-map.md 2)
 	KEYFN_COUNT
 } keyfn_t;

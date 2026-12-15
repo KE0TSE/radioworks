@@ -3,6 +3,7 @@
 // Microphone gain (mic_gain.h; docs/spec/radio-features.md 3.6)
 #include "radio/mic_gain.h"
 #include "radio/voice_audio.h"
+#include "dsp/miclimit.h"
 #if CONFIG_DMR
 #include "dmr/ambe/ambeVoice.h"
 #endif
@@ -47,35 +48,30 @@ static uint8_t index_of(uint8_t radio_mode)
 	return 1;
 }
 
+// The PCM gain before DMR's and P25's encoders, dB: the board's mic_pcm_db, plus the mode's step and the
+// sensitivity (W2WFP) when the board doesn't take them in its audio path
+static int pcm_db(void)
+{
+	int db = mic_gain_offset_db(step_of(live_mode)) + mic_sens_db(mic_sens);
+	return mic_gain_board_pcm_db() + (mic_gain_on_board() ? 0 : db);
+}
+
 static void apply(void)
 {
-	uint8_t step = step_of(live_mode);
-	int db = mic_gain_offset_db(step) + mic_sens_db(mic_sens);
-	bool hw = mic_gain_on_board();
-	if (hw) {
-		board.radio->mic_gain((int8_t)db);
+	if (mic_gain_on_board()) {
+		board.radio->mic_gain((int8_t)(mic_gain_offset_db(step_of(live_mode)) + mic_sens_db(mic_sens)));
 	}
-	// With the board's gain the samples stay as they are: scaling them too would count the step twice
+	// Through the peak limiter (core/dsp/miclimit.h), so a gain that lifts a quiet mic doesn't clip a loud one
 #if CONFIG_DMR
-	if (hw) {
-		ambeVoiceSetMicGain((uint8_t)MIC_GAIN_UNITY);
-	} else if (mic_sens == MIC_SENS_MEDIUM) {
-		ambeVoiceSetMicGain(step);
-	} else {
-		ambeVoiceSetMicGainDb((int8_t)db);
-	}
+	ambeVoiceSetMicGainQ8(radio_mic_pcm_q8());
 #endif
 #if CONFIG_P25 && CONFIG_IMBE
-	if (hw) {
-		p25VoiceSetMicGain((uint8_t)MIC_GAIN_UNITY);
-	} else if (mic_sens == MIC_SENS_MEDIUM) {
-		p25VoiceSetMicGain(step);
-	} else {
-		p25VoiceSetMicGainDb((int8_t)db);
-	}
+	p25VoiceSetMicGainQ8(radio_mic_pcm_q8());
 #endif
 #if CONFIG_DSTAR
-	radio_dstar_set_mic_gain_db((int8_t)(hw ? 0 : db));
+	// D-STAR's encoder has its own preamp and limiter (radio_dstar.c): the mode's step and the sensitivity only
+	radio_dstar_set_mic_gain_db((int8_t)(mic_gain_on_board() ? 0 :
+					     mic_gain_offset_db(step_of(live_mode)) + mic_sens_db(mic_sens)));
 #endif
 }
 
@@ -133,4 +129,15 @@ void radio_mic_gain_use(uint8_t radio_mode)
 uint8_t radio_mic_gain_mode(void)
 {
 	return live_mode;
+}
+
+int radio_mic_pcm_db(void)
+{
+	// With the board's gain the step isn't in the samples: scaling them too would count it twice
+	return pcm_db();
+}
+
+uint16_t radio_mic_pcm_q8(void)
+{
+	return miclimit_db_q8(radio_mic_pcm_db());
 }

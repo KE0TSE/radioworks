@@ -228,7 +228,9 @@ test("import: every table and setting qdmr's file holds", () => {
 		arsServer: null, ipGateway: null, callEndTone: null, totWarnTone: null, batteryTone: null, txDenyTone: null, pttDelay: null, updownHome: null, autoLock: null, homeLayout: null, splash: null, tgShow: null, pttLocked: null, nightColor: null, nightLevel: null, scanResume: null, scanShow: null, talkConfirm: null, displayStyle: null, displayMode: null, utcOffset: null, styleExtras: null, micSens: null, micGain: null, rxSens: null, eqRx: null, eqTx: null, nxdnAlias: null, nxdnFm: null, nxdnFmAmp: null, mdcId: null, mdcSidetone: null, pagerGap: null, pagerDelay: null, pagerSidetone: null, micGainFm: null, micGainDmr: null,
 		micGainNxdn: null, micGainP25: null,
 		keys: Array.from({ length: 9 }, () => ({ press: 0, hold: 0 })),
-		sigBegin: null, sigEnd: null, sigIdle: null });
+		sigBegin: null, sigEnd: null, sigIdle: null,
+		// W2WFP (w2wfp.md 50): the identity, all global
+		identZone: { dmrId: false, nxdnId: false, p25Id: false, mdcId: false, dmrAlias: false, nxdnAlias: false }, dmrAlias: null, callsign: "" });
 	assert.deepEqual(m.contacts.map((c) => [c.number, c.name, c.id, c.type, c.timeslot]),
 		[[1, "TG 9", 9, "group", 0], [2, "Echo Test", 9990, "private", 2], [3, "201", 201, "group", 0], [4, "All Call", 0xFFFFFF, "all", 0]]);
 	assert.deepEqual(m.dtmfContacts.map((d) => [d.name, d.code]), [["Gate", "123*#A"]]);
