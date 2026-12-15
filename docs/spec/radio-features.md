@@ -34,6 +34,7 @@ quick changes therefore never reads back a value from before its own last change
 | `scan_dwell_ms` | the board's dwell (150) | stored and shown only: the scan uses its board's dwell (`RADIO_SCAN_DWELL_MS`, below), so a board's measured value reaches radios whose settings were saved before it |
 | `scan_priority` | off | zone scan: the start channel again after every 2 others |
 | `scan_beep` | off | a short beep when the scan stops on a signal |
+| `zone_top_beep` | off | W2WFP: a tone when a channel step (knob or arrows) lands on the zone's first channel, for a radio used by ear |
 | `dual_delay_ms` | 1000 | dual watch on one receiver: its wait after a signal ends, in place of `scan_delay_ms` (0-10000; section 2.1) |
 | `beep_level` | 50 | 0 (silent) to 100: the loudest a beep gets (section 4) |
 | `key_beep` | on | `radio_req_beep(BEEP_KEY)` sounds |
@@ -527,6 +528,7 @@ free.
 | battery critical | 600 Hz three times | entering critical, then every 30 s; the same setting as battery low |
 | custom | up to 10 steps, 900 ms | a signaling tone on the speaker (4.3); not a fixed pattern: it has no entry in the pattern table or the beep reel |
 | scan hold | 1400 Hz 40 ms | the scan stops on a signal, if `scan_beep` (Settings > Sound > Scan stop tone, off by default) |
+| zone start | 660 Hz 60 ms, gap 30 ms, 1320 Hz 90 ms | W2WFP: the knob or the arrows reach the zone's first channel, if `zone_top_beep` (Settings > Sound > Zone start tone, off by default). Not on scan steps, a zone change or a zone of one channel |
 | emergency | 1500 / 900 Hz warble, 6 x 160 ms | someone's emergency heard (alarm or emergency call), if the emergency setting's tone is on (Settings > Sound > Emergency tone, `dmr-emergency.md`) |
 | message | 1000, 1300, 1700 Hz rising, 60-90 ms each | a text message arrived: the UI asks for it (`radio_req_beep(BEEP_MESSAGE)`) when Settings > Sound > Message tone is on |
 | system back | 1000 Hz, 1400 Hz, 60 ms each | a trunked system found again from its fallback channel ([dmr-trunking.md](dmr-trunking.md) 12.5) |

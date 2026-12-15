@@ -43,6 +43,8 @@ static const beep_seg_t p_system_back[] = { { 1000, 60 }, { 0, 60 }, { 1400, 60 
 static const beep_seg_t p_call_alert[] = { { 1400, 40 }, { 1100, 40 }, { 1400, 40 }, { 1100, 40 }, { 1400, 40 },
 					   { 1100, 40 }, { 0, 200 }, { 1400, 40 }, { 1100, 40 }, { 1400, 40 },
 					   { 1100, 40 }, { 1400, 40 }, { 1100, 40 } };
+// W2WFP: low then an octave up, a shape no other tone has, so it reads as "top of the zone" by ear alone
+static const beep_seg_t p_zone_top[] = { { 660, 60 }, { 0, 30 }, { 1320, 90 } };
 // The speaker test (tests/hil/test_speaker.py): silence with the route up (a pop or a click there is the route's, not
 // the sweep's), the sweep, a short tail
 static const beep_seg_t p_sweep[] = { { 0, 400 }, { BEEP_HZ_SWEEP, 4000 }, { 0, 200 } };
@@ -70,6 +72,7 @@ static const struct {
 	[BEEP_SYSTEM_BACK] = PAT(p_system_back),
 	[BEEP_MDC_SIDETONE] = PAT(p_mdc_side),
 	[BEEP_CALL_ALERT] = PAT(p_call_alert),
+	[BEEP_ZONE_TOP] = PAT(p_zone_top),
 };
 
 // One period of a sine, Q15

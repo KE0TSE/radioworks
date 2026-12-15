@@ -4053,6 +4053,11 @@ msgid "Scan stop tone"
 msgstr "Tono stop scansione"
 
 #: core/ui/ui_menus.c
+msgctxt "SET_LABEL_ZONE_START_TONE"
+msgid "Zone start tone"
+msgstr "Tono inizio zona"
+
+#: core/ui/ui_menus.c
 msgctxt "SET_LABEL_EMERGENCY_TONE"
 msgid "Emergency tone"
 msgstr "Tono emergenza"

@@ -1349,6 +1349,8 @@ static void test_vfo_step_auto(void)
 	CHECK(st.vfo_step_hz == 0);
 }
 
+static void run(uint32_t ms);
+
 static void test_channel_step(void)
 {
 	setup_codeplug();
@@ -1361,10 +1363,29 @@ static void test_channel_step(void)
 	CHECK(sm.view.channel_number == 4 && sm.view.zone_pos == 3);
 	req(RREQ_CH_STEP, 1);
 	CHECK(sm.view.channel_number == 5);
+	beep_stats_t b0, b1;
+	beep_get_stats(&b0);
 	req(RREQ_CH_STEP, 1);			// wraps
 	CHECK(sm.view.channel_number == 1 && sm.view.zone_pos == 0);
+	beep_get_stats(&b1);
+	CHECK(b1.last == b0.last && b1.played + b1.no_stream == b0.played + b0.no_stream);	// the zone start tone is off
 	req(RREQ_CH_STEP, -1);			// wraps backwards
 	CHECK(sm.view.channel_number == 5);
+	// W2WFP: with the zone start tone on, reaching the first channel sounds it, from either side, and nothing else does
+	sm.set.zone_top_beep = true;
+	req(RREQ_CH_STEP, 1);
+	beep_get_stats(&b1);
+	CHECK(sm.view.zone_pos == 0 && b1.last == BEEP_ZONE_TOP);
+	req(RREQ_CH_STEP, 1);
+	beep_get_stats(&b0);
+	CHECK(sm.view.channel_number == 2 && b0.played + b0.no_stream == b1.played + b1.no_stream);
+	req(RREQ_CH_STEP, -1);
+	beep_get_stats(&b1);
+	CHECK(sm.view.zone_pos == 0 && b1.last == BEEP_ZONE_TOP && b1.played + b1.no_stream == b0.played + b0.no_stream + 1);
+	req(RREQ_CH_STEP, -1);
+	CHECK(sm.view.channel_number == 5);
+	sm.set.zone_top_beep = false;
+	run(500);		// the tones play out, as they would before anything else
 	req(RREQ_CH_STEP, -2);
 	CHECK(sm.view.channel_number == 2);
 	req(RREQ_ZONE_POS, 3);
@@ -6155,6 +6176,32 @@ static void test_ui_glue(void)
 	run(100);
 	CHECK(sm.set.reply_s == RADIO_REPLY_CODEPLUG && sm.set.vox == RADIO_VOX_OFF);
 }
+
+// W2WFP: the zone start tone setting, off by default, kept in rs_flags, set from the menu and the debug link
+static void test_zone_top_setting(void)
+{
+	settings_t sv;
+
+	setup_codeplug();
+	start();
+	CHECK(ui_svc_setting_get(UI_SET_ZONE_TOP_TONE) == 0);
+	CHECK(ui_svc_setting_set(UI_SET_ZONE_TOP_TONE, 1));
+	ui_svc_apply(UI_SET_ZONE_TOP_TONE, 1);
+	run(20);
+	CHECK(sm.set.zone_top_beep && ui_svc_setting_get(UI_SET_ZONE_TOP_TONE) == 1);
+	settings_read(&sv);
+	CHECK(sv.rs_flags & SETTINGS_RS_ZONE_TOP);
+	ui_svc_apply(UI_SET_ZONE_TOP_TONE, 0);
+	run(20);
+	CHECK(!sm.set.zone_top_beep);
+	CHECK(debuglink_radio_feature_op(DL_OP_SETTING, (const uint8_t[]){ 40, 1, 0 }, 3) == DL_ST_OK);
+	run(20);
+	CHECK(sm.set.zone_top_beep);
+	CHECK(debuglink_radio_feature_op(DL_OP_SETTING, (const uint8_t[]){ 40, 0, 0 }, 3) == DL_ST_OK);
+	run(20);
+	CHECK(!sm.set.zone_top_beep);
+}
+
 
 // Every setting ui_svc_storage.c answers: where it is read from, the clamps on the way in, the privacy key slot,
 // and the codeplug jobs' refusals (no channel, a job still pending, the channel unreadable)
@@ -14120,6 +14167,7 @@ int main(void)
 	test_dmr_contact_added();
 	test_ui_requests();
 	test_ui_glue();
+	test_zone_top_setting();
 	test_position();
 #if CONFIG_DUAL_WATCH
 	test_ui_dual();

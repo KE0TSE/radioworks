@@ -94,6 +94,7 @@ typedef struct {
 	uint16_t scan_dwell_ms;	// listen time per channel with nothing heard
 	bool scan_priority;	// zone scan: revisit the start channel between the others
 	bool scan_beep;		// a short beep when the scan stops on a signal
+	bool zone_top_beep;	// W2WFP (radio-features.md 4): a tone when a channel step lands on the zone's first channel
 	uint16_t dual_delay_ms;	// dual watch on one receiver: after a signal ends, stay on its channel this long (the
 				// reply), looking at the other one in between
 	// Beeps (CONFIG_BEEP)

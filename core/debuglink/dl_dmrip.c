@@ -301,7 +301,7 @@ static bool radio_op_allowed(const uint8_t *p, uint8_t len)
 			return false;
 		}
 		uint8_t id = p[1];
-		return (id >= 1 && id <= 28) || id == 30 || id == 33 || id == 34;
+		return (id >= 1 && id <= 28) || id == 30 || id == 33 || id == 34 || id == 40;
 	}
 	default:
 		return false;

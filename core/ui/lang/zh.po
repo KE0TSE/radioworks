@@ -4055,6 +4055,11 @@ msgid "Scan stop tone"
 msgstr "扫描停止音"
 
 #: core/ui/ui_menus.c
+msgctxt "SET_LABEL_ZONE_START_TONE"
+msgid "Zone start tone"
+msgstr "区域起始提示音"
+
+#: core/ui/ui_menus.c
 msgctxt "SET_LABEL_EMERGENCY_TONE"
 msgid "Emergency tone"
 msgstr "紧急提示音"

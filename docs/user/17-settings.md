@@ -49,6 +49,7 @@ Some settings are on the menu before the feature behind them exists, or don't ap
 | Voice prompts | On, Off | Off | Spoken prompts. There is no recorded speech yet | Dimmed |
 | Message tone | On, Off | On | A three-note tone when a text message arrives | Works |
 | Vibrate | On, Off | On | The radio vibrates for a text message, a call alert, a private call to you and an emergency it hears. Only on radios with a vibration motor ([Radio reference](23-radios.md)) | Works |
+| Zone start tone | On, Off | Off | A low-high tone when the channel knob or the arrow keys reach the zone's first channel, so you know where you are in the zone without looking. Not on scan steps or zone changes, and not in a zone of one channel | Works |
 
 ### Display (key 2)
 

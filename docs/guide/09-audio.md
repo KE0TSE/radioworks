@@ -74,3 +74,11 @@ noisy stations quiet.
 
 Change them on the radio any time; your change stays. The radio takes a value from the CPS only when you write a
 value **different** from the one you wrote last time. **Not set** in the CPS leaves the radio's own setting alone.
+
+## Zone start tone (finding your place by ear)
+
+**Settings → Sound → Zone start tone** (off by default). When it's on, the radio plays a short low-high tone
+whenever the channel knob or the arrow keys land on the zone's first channel. Turning the knob, you hear where the zone
+starts without looking at the screen. Count clicks from there to reach a channel.
+
+It doesn't play while scanning, when you change zones, or in a zone with only one channel.

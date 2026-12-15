@@ -6922,7 +6922,9 @@ static const set_item_t s_sound[] = {
 #if CONFIG_SPEAKER_SELECT
 	TOGGLE(TRN(SET_LABEL_HANDSET_SPK, "Hand mic speaker"), "speaker mic handset hand microphone external",
 	       UI_SET_HANDSET_SPK),
-#endif
+#endif	// W2WFP: last, so the rows above keep their places
+	TOGGLE(TRN(SET_LABEL_ZONE_START_TONE, "Zone start tone"), "first channel top of zone accessibility blind",
+	       UI_SET_ZONE_TOP_TONE),
 };
 #if CONFIG_SIG_TONES
 // Settings > Signaling tones: where each event sounds, then a row per event that opens its chain's steps (SCR_SIG_CHAIN:
@@ -7683,6 +7685,8 @@ static const char *set_why_not(const set_item_t *s)
 		return CONFIG_DMR && CONFIG_BEEP ? NULL : CONFIG_BEEP ? TR(WHY_DMR_NOT_IN_BUILD, "DMR: not in this build") :
 			TR(WHY_TONES_NOT_IN_BUILD, "Tones: not in this build");
 	case UI_SET_SIG_FM ... UI_SET_SIG_FM_LAST:
+		return CONFIG_BEEP ? NULL : TR(WHY_TONES_NOT_IN_BUILD, "Tones: not in this build");
+	case UI_SET_ZONE_TOP_TONE:
 		return CONFIG_BEEP ? NULL : TR(WHY_TONES_NOT_IN_BUILD, "Tones: not in this build");
 	case UI_SET_SCAN_TONE:
 		return !CONFIG_BEEP ? TR(WHY_TONES_NOT_IN_BUILD, "Tones: not in this build") : feats() & UI_FEAT_SCAN ?

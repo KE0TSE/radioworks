@@ -1960,22 +1960,39 @@ static bool channel_locked(const channel_t *ch)
 #endif
 }
 
+// The position a step from start in dir lands on: the next channel the radio can use, false when there is none
+static bool step_target(radio_sm_t *sm, int start, int dir, uint16_t *pos, channel_t *ch)
+{
+	for (int i = 0; i < sm->zone.count; i++) {
+		if (!find_channel(&sm->zone, start, dir, pos, ch)) {
+			return false;
+		}
+		if (!channel_locked(ch)) {
+			return true;
+		}
+		start = *pos + dir;
+	}
+	return false;
+}
+
 static void channel_step(radio_sm_t *sm, int dir, uint32_t now_ms)
 {
 	uint16_t pos;
 	channel_t ch;
-	int start = sm->view.zone_pos + dir;
-	for (int i = 0;; i++) {
-		if (i >= sm->zone.count || !find_channel(&sm->zone, start, dir, &pos, &ch)) {
-			return;		// nothing else in the zone the radio can use
-		}
-		if (!channel_locked(&ch)) {
-			break;
-		}
-		start = pos + dir;
+	if (!step_target(sm, sm->view.zone_pos + dir, dir, &pos, &ch)) {
+		return;		// nothing else in the zone the radio can use
 	}
 	set_channel(sm, pos, &ch);
 	tune(sm, now_ms);
+}
+
+// W2WFP (radio-features.md 4): the channel is the zone's first, the one a step up from before the start lands on.
+// A zone of one channel has no top to find
+static bool at_zone_top(radio_sm_t *sm)
+{
+	uint16_t first;
+	channel_t ch;
+	return sm->zone.count > 1 && step_target(sm, 0, 1, &first, &ch) && first == sm->view.zone_pos;
 }
 
 // Something on the channel by the noise reading, at the squelch level (the default level when the squelch is open)
@@ -9720,6 +9737,7 @@ static void settings_to_radio(const settings_t *st, radio_settings_t *s)
 	s->tx_inhibit = (st->rs_flags & SETTINGS_RS_TX_INHIBIT) != 0;
 	s->scan_priority = (st->rs_flags & SETTINGS_RS_SCAN_PRIORITY) != 0;
 	s->scan_beep = (st->rs_flags & SETTINGS_RS_SCAN_BEEP) != 0;
+	s->zone_top_beep = (st->rs_flags & SETTINGS_RS_ZONE_TOP) != 0;
 	s->key_beep = (st->rs_flags & SETTINGS_RS_KEY_BEEP) != 0;
 	s->talk_permit = (st->rs_flags & SETTINGS_RS_NO_TALK_PERMIT) == 0;
 	s->scan_resume = st->rs_scan_resume;
@@ -9748,7 +9766,7 @@ static void radio_to_settings(const radio_settings_t *s, uint32_t now_ms)
 	st->rs_flags = (uint8_t)((s->roger_beep ? SETTINGS_RS_ROGER_BEEP : 0) | (s->tx_inhibit ? SETTINGS_RS_TX_INHIBIT : 0) |
 				 (s->scan_priority ? SETTINGS_RS_SCAN_PRIORITY : 0) |
 				 (s->scan_beep ? SETTINGS_RS_SCAN_BEEP : 0) | (s->key_beep ? SETTINGS_RS_KEY_BEEP : 0) |
-				 (s->talk_permit ? 0 : SETTINGS_RS_NO_TALK_PERMIT));
+				 (s->talk_permit ? 0 : SETTINGS_RS_NO_TALK_PERMIT) | (s->zone_top_beep ? SETTINGS_RS_ZONE_TOP : 0));
 	st->rs_scan_resume = s->scan_resume;
 	st->rs_scan_hold_s = s->scan_hold_s;
 	st->rs_scan_delay_ms = s->scan_delay_ms;
@@ -10613,12 +10631,17 @@ static void ch_step_request(radio_sm_t *sm, const radio_req_t *req, bool busy, u
 	if (busy || steps == 0) {
 		return;
 	}
+	uint16_t was = sm->view.zone_pos;
 	for (int i = 0; i < steps; i++) {
 		if (sm->view.vfo) {
 			vfo_step(sm, dir, now_ms);
 		} else {
 			channel_step(sm, dir, now_ms);
 		}
+	}
+	// W2WFP: a step by the knob or the arrows that lands on the zone's first channel says so, for a radio used by ear
+	if (sm->set.zone_top_beep && !sm->view.vfo && sm->view.zone_pos != was && at_zone_top(sm)) {
+		beep(sm, BEEP_ZONE_TOP);
 	}
 }
 

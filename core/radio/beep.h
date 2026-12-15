@@ -36,6 +36,7 @@ typedef enum {
 	BEEP_SYSTEM_BACK,	// a trunked system found again, the radio back on it from its fallback channel
 	BEEP_MDC_SIDETONE,	// W2WFP: an MDC-1200 release burst went out (the setting's own sidetone, mdc1200.md 2)
 	BEEP_CALL_ALERT,	// DMR: a call alert paged this radio (the UI asks for it)
+	BEEP_ZONE_TOP,		// W2WFP: a channel step landed on the zone's first channel (radio_settings_t.zone_top_beep)
 	BEEP_COUNT
 } beep_t;
 
