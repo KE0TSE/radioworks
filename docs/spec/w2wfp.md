@@ -683,11 +683,21 @@ voice whole, the alias received, a bad sum and another maker's message refused, 
 
 The format above came from others' descriptions and was never checked against a radio; on Will's radios (2026-12-14)
 neither a Kenwood nor the DM-32 shows the other's alias. To take the format from a real radio, the call layer keeps the
-distinct layer 3 messages it hears other than VCALL and IDLE, raw (`nxdn_msglog_*`, 16 at most, the oldest dropped),
+distinct layer 3 messages it hears other than IDLE, raw (`nxdn_msglog_*`, 16 at most, the oldest dropped),
 with where each came from (a FACCH1 outside a superframe, one stolen from a superframe, a superframe's SACCH), its
 frame's LICH and how often it was heard, and the LICH values that reached the call layer. The debug link's `nxdn_msg`
 view section shows them ([debuglink.md](debuglink.md)), and the Support page's report adds them under
 `[nxdn messages]` with the NXDN rate and frame counters. A debug link RESET clears them.
+
+The first captures (4800 and 9600) held only a TX_REL: no alias in any message that reached the call layer. Two places
+are left, and the capture now covers both:
+
+| Where | Captured |
+|---|---|
+| A frame the receiver drops though its LICH is clean (a user data channel frame, another channel type) | Each LICH value seen; the first 4 distinct frames whole, 192 symbols as dibits (`nxdn_rawlog_*`, the `nxdn_raw` view section). Kept frames are not played |
+| The call header (VCALL) | Each distinct VCALL, in `nxdn_msg` with the rest |
+
+The report also gives `nxdn.odd` and `nxdn.odd_lich`, the count and last LICH of the dropped frames.
 
 To capture: a DM-32 on the Kenwood's channel (its rate, RAN and group), a Kenwood with its alias set keys up for a few
 seconds, then the DM-32 on USB and the Support page's **Download support info**; once at 4800 and once at 9600.

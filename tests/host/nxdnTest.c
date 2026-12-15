@@ -518,8 +518,25 @@ static void testRtch(void)
 	tx_rf = NXDN_RF_RCCH;
 	make_call(&v, 60, false, 8);
 	tx_rf = NXDN_RF_RDCH;
+	nxdn_rawlog_clear();
 	receive(&nxdn_air_mode, 60, 0, true);
 	CHECK(got.starts == 0 && got.voice == 0 && rx_c.rx.odd_lich > 0, "RCCH: starts %u", got.starts);
+	{
+		// W2WFP (w2wfp.md 23.1): the dropped frames are captured whole for the support report, LICHs and all
+		uint8_t lichs[16], b[NXDN_FRAME_BYTES], lich = 0xFF, any = 0;
+		uint8_t n = nxdn_rawlog_get(0, &lich, b);
+
+		nxdn_rawlog_lichs(lichs);
+		for (uint8_t i = 0; i < 16; i++)
+			any |= lichs[i];
+		CHECK(n > 0 && n <= NXDN_RAWLOG_N && NXDN_LICH_RF(lich) == NXDN_RF_RCCH && any,
+		      "raw capture: %u frames, lich %02x", n, lich);
+		CHECK(lichs[(lich & 0x7F) >> 3] & (1u << (lich & 7)), "raw capture: its LICH marked");
+		// the frame starts with the FSW, -3 +1 -3 +3 -3 -3 +3 +3 (as packed in hal_air.h)
+		CHECK(b[0] == 0xCD && b[1] == 0xF5, "raw capture: frame starts %02x %02x", b[0], b[1]);
+		nxdn_rawlog_clear();
+		CHECK(nxdn_rawlog_get(0, &lich, b) == 0, "raw capture: cleared");
+	}
 }
 
 // W2WFP (w2wfp.md 14): the FM-path call's samples, read at the symbol centres that fall on a sample (every third
@@ -625,7 +642,7 @@ static void testAlias(void)
 	// alias segments from the stolen FACCH1 and the superframe's SACCH, the release from a FACCH1 outside one
 	{
 		nxdn_msglog_t e;
-		uint8_t n = nxdn_msglog_get(0, &e), facch = 0, sacch = 0, rel = 0, lichs[16], any = 0;
+		uint8_t n = nxdn_msglog_get(0, &e), facch = 0, sacch = 0, rel = 0, vcall = 0, lichs[16], any = 0;
 		for (uint8_t i = 0; i < n; i++) {
 			nxdn_msglog_get(i, &e);
 			if (e.msg[0] == NXDN_MSG_PROP && e.msg[1] == NXDN_MFID_KENWOOD) {
@@ -633,12 +650,12 @@ static void testAlias(void)
 				sacch += e.from == NXDN_MSGLOG_SACCH_SF && e.len == NXDN_SACCH_MSG_BYTES && e.msg[4] == 0x14;
 			}
 			rel += e.msg[0] == NXDN_MSG_TX_REL && e.from == NXDN_MSGLOG_FACCH1 && e.hits >= 1;
-			CHECK(e.msg[0] != NXDN_MSG_VCALL, "capture: no VCALL");
+			vcall += e.msg[0] == NXDN_MSG_VCALL;	// kept too, each distinct one once
 		}
 		nxdn_msglog_lichs(lichs);
 		for (uint8_t i = 0; i < 16; i++)
 			any |= lichs[i];
-		CHECK(facch == 4 && sacch == 1 && rel == 1 && any && nxdn_msglog_total() >= 6,
+		CHECK(facch == 4 && sacch == 1 && rel == 1 && vcall >= 1 && any && nxdn_msglog_total() >= 6,
 		      "capture: %u entries, FACCH1 segments %u, SACCH %u, release %u", n, facch, sacch, rel);
 		nxdn_msglog_clear();
 		CHECK(nxdn_msglog_get(0, &e) == 0 && nxdn_msglog_total() == 0, "capture cleared");

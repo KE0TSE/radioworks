@@ -57,10 +57,12 @@ test("report: a fork's image and an old firmware say so", () => {
 });
 
 test("report: the NXDN messages heard (W2WFP diagnostic), and none without them", () => {
-	const lines = ["nxdn.run.rate=4800", "nxdn_msg.built=1", "nxdn_msg.count=1", "nxdn_msg.0=2,23,3,ff6882040157324142"];
+	const lines = ["nxdn.run.rate=4800", "nxdn_msg.built=1", "nxdn_msg.count=1", "nxdn_msg.0=2,23,3,ff6882040157324142",
+		"nxdn_raw.lichs=44 ", "nxdn_raw.count=1", "nxdn_raw.0=44,cdf590"];
 	const r = supportReport(data({ nxdn: lines }), releases);
 	assert.match(r, /^\[nxdn messages\]\nnxdn\.run\.rate=4800\nnxdn_msg\.built=1\n/m);
 	assert.match(r, /^nxdn_msg\.0=2,23,3,ff6882040157324142$/m);
+	assert.match(r, /^nxdn_raw\.0=44,cdf590$/m);	// the dropped frames follow
 	assert.doesNotMatch(supportReport(data(), releases), /\[nxdn messages\]/);
 	assert.doesNotMatch(supportReport(data({ nxdn: null }), releases), /\[nxdn messages\]/);
 });

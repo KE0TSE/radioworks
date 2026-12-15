@@ -93,10 +93,43 @@ void debuglink_view_nxdn_msg(dl_text_t *t)
 #endif
 }
 
+// W2WFP (w2wfp.md 23.1): the frames dropped though their LICH is clean: nxdn_raw.lichs (hex), then each kept one,
+// nxdn_raw.N=lich,hex (48 bytes: the 192 symbols as dibits, four to a byte, first in the high bits)
+void debuglink_view_nxdn_raw(dl_text_t *t)
+{
+#if CONFIG_NXDN
+	uint8_t lichs[16], b[NXDN_FRAME_BYTES], lich = 0;
+	uint8_t n = nxdn_rawlog_get(0, &lich, b);
+
+	nxdn_rawlog_lichs(lichs);
+	dl_text(t, "nxdn_raw.built=1\nnxdn_raw.lichs=");
+	for (uint16_t l = 0; l < 128; l++) {
+		if (lichs[l >> 3] & (1u << (l & 7)))
+			dl_text(t, "%02x ", l);
+	}
+	dl_text(t, "\nnxdn_raw.count=%u\n", n);
+	for (uint8_t i = 0; i < n; i++) {
+		static const char digits[] = "0123456789abcdef";
+		char hex[2 * NXDN_FRAME_BYTES + 1];
+
+		nxdn_rawlog_get(i, &lich, b);
+		for (uint8_t k = 0; k < NXDN_FRAME_BYTES; k++) {
+			hex[2 * k] = digits[b[k] >> 4];
+			hex[2 * k + 1] = digits[b[k] & 15];
+		}
+		hex[2 * NXDN_FRAME_BYTES] = 0;
+		dl_text(t, "nxdn_raw.%u=%02x,%s\n", i, lich, hex);
+	}
+#else
+	dl_text(t, "nxdn_raw.built=0\n");
+#endif
+}
+
 void debuglink_nxdn_reset(void)
 {
 #if CONFIG_NXDN
 	radio_nxdn_reset_stats();
 	nxdn_msglog_clear();
+	nxdn_rawlog_clear();
 #endif
 }

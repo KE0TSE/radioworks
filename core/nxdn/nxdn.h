@@ -180,6 +180,7 @@ typedef struct {
 	uint8_t rej_ran;	// W2WFP: the RAN of the last frame dropped for its RAN
 	uint32_t odd_lich;	// W2WFP: frames with a clean LICH that isn't a conventional voice channel's (not taken)
 	int16_t odd_val;	// ... the last one's LICH
+	int16_t raw_lich;	// W2WFP diagnostic (w2wfp.md 23.1): a dropped frame taken whole for the capture, -1 none
 	uint8_t rtch_mask;	// W2WFP: the functional channels (bit n: USC n) heard as RTCH frames (taken as conventional)
 	uint8_t rdch_mask;	// ... and as RDCH frames
 } nxdn_rx_t;
@@ -297,7 +298,7 @@ int nxdn_alias_take(const uint8_t *msg, uint8_t block[NXDN_ALIAS_BYTES]);
 // holds no text
 bool nxdn_alias_text(const uint8_t block[NXDN_ALIAS_BYTES], char *out);
 
-// W2WFP diagnostic (w2wfp.md 23.1): the distinct layer 3 messages heard other than VCALL and IDLE, raw, each with where
+// W2WFP diagnostic (w2wfp.md 23.1): the distinct layer 3 messages heard other than IDLE, raw, each with where
 // it came from and how often, and the LICH values of the frames that reached the call layer. For working a maker's
 // message out from a real radio: read with the debug link's nxdn_msg view section
 #define NXDN_MSGLOG_N		16
@@ -317,5 +318,12 @@ uint8_t nxdn_msglog_get(uint8_t i, nxdn_msglog_t *out);
 void nxdn_msglog_lichs(uint8_t out[16]);
 uint32_t nxdn_msglog_total(void);
 void nxdn_msglog_clear(void);
+// The frames the receiver drops though their LICH is clean (a data channel, another channel type): their LICH values
+// (a bit per value) and the first NXDN_RAWLOG_N distinct ones whole, symbols as dibits, never played (nxdn_rx.c)
+#define NXDN_RAWLOG_N		4
+void nxdn_rawlog_lichs(uint8_t out[16]);
+// The count kept, frame i's LICH and its NXDN_FRAME_BYTES into out when i < the count
+uint8_t nxdn_rawlog_get(uint8_t i, uint8_t *lich, uint8_t out[NXDN_FRAME_BYTES]);
+void nxdn_rawlog_clear(void);
 
 #endif

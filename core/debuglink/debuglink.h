@@ -66,7 +66,8 @@ void debuglink_start(void);
 	X(POWER, 39, "power")		/* the power levels' drives and the DMR PA key-up (were in DL_VIEW_CORE until view version 6) */ \
 	X(DMRIP, 40, "dmrip")		/* the debug link over the air: its counters and the detour (debuglink_dmrip.c) */ \
 	X(SENSORS, 41, "sensors")	/* the temperature sensors and the fan (core/app/temp.c) */ \
-	X(NXDN_MSG, 42, "nxdn_msg")	/* W2WFP: the NXDN messages heard other than VCALL, raw (debuglink_view_nxdn.c) */
+	X(NXDN_MSG, 42, "nxdn_msg")	/* W2WFP: the NXDN messages heard other than IDLE, raw (debuglink_view_nxdn.c) */ \
+	X(NXDN_RAW, 43, "nxdn_raw")	/* W2WFP: the NXDN frames dropped though their LICH is clean, whole (debuglink_view_nxdn.c) */
 
 typedef enum {
 #define DL_VIEW_ID(id, n, name)	DL_VIEW_##id = (n),
@@ -110,6 +111,7 @@ void debuglink_p25_reset(void);
 void debuglink_view_nxdn(const radio_view_t *v, dl_text_t *t);
 // W2WFP: the NXDN messages heard other than VCALL, raw (w2wfp.md 23.1)
 void debuglink_view_nxdn_msg(dl_text_t *t);
+void debuglink_view_nxdn_raw(dl_text_t *t);
 void debuglink_nxdn_reset(void);
 void debuglink_view_keys(dl_text_t *t);
 // RADIO operations (DL_CMD_RADIO, first payload byte; docs/spec/debuglink.md 3.6): 1-19, 25, 27, 28 in debuglink.c,

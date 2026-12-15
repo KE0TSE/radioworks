@@ -79,8 +79,8 @@ static void msglog_put(const nxdn_rx_frame_t *f, const uint8_t *msg, bool head, 
 	uint8_t type = nxdn_msg_type(msg);
 	nxdn_msglog_t e;
 
-	if (type == NXDN_MSG_VCALL || type == NXDN_MSG_IDLE)
-		return;
+	if (type == NXDN_MSG_IDLE)
+		return;	// (VCALL kept too: each distinct one, deduplicated below)
 	msglog_total++;
 	memset(&e, 0, sizeof e);
 	e.from = weak ? NXDN_MSGLOG_SACCH_SF : head ? NXDN_MSGLOG_FACCH1 : NXDN_MSGLOG_FACCH1_SF;
