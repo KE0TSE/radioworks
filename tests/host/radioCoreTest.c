@@ -725,8 +725,16 @@ static int kv_colors_len = -1;
 #endif
 #endif
 
+static const char *kv_dmr_alias;	// W2WFP: CODEPLUG_KEY_W2_DMR_ALIAS (w2wfp.md 50), NULL absent
 int codeplug_kv_get(uint16_t key, void *buf, uint16_t max)
 {
+	if (key == CODEPLUG_KEY_W2_DMR_ALIAS) {
+		if (kv_dmr_alias == NULL)
+			return -1;
+		uint16_t n = (uint16_t)strlen(kv_dmr_alias);
+		memcpy(buf, kv_dmr_alias, n < max ? n : max);
+		return n;
+	}
 #if CONFIG_W2_STYLES
 	if (key >= CODEPLUG_KEY_W2_STYLE && key <= CODEPLUG_KEY_W2_STYLE_EXTRA) {
 		int16_t v = kv_w2s[key - CODEPLUG_KEY_W2_STYLE];
@@ -4136,8 +4144,13 @@ static void test_dmr_voice_features(void)
 	CHECK(d->reply_active && d->reply_s == 6);
 	dmr_settings.group_hang_ms = dmr_settings.private_hang_ms = 0;
 
-	// Talker alias TX when the channel asks for it on its timeslot: the radio name in alternate superframes
+	// Talker alias TX when the channel asks for it on its timeslot: the DMR alias (w2wfp.md 50) in alternate
+	// superframes. Without one, none, whatever the radio name
 	dmr_start(true);
+	chans[4].alias_tx = CODEPLUG_ALIAS_TS1_TEXT;
+	reload_channel();
+	CHECK(!d->alias_tx);	// no DMR alias: the radio name isn't sent
+	kv_dmr_alias = "Q0TEST";
 	chans[4].alias_tx = CODEPLUG_ALIAS_TS2_TEXT;	// TS1 channel: not on this one
 	reload_channel();
 	CHECK(!d->alias_tx);
@@ -4153,6 +4166,7 @@ static void test_dmr_voice_features(void)
 	dmr_call_get_stats(&cs1);
 	CHECK(cs1.tx_alias_lcs - cs0.tx_alias_lcs >= 1);	// "Q0TEST" in every other superframe (details: dmrCallTest)
 	chans[4].alias_tx = 0;
+	kv_dmr_alias = NULL;
 
 	// Channel TX time-out from the codeplug
 	dmr_start(true);

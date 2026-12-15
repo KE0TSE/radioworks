@@ -1026,8 +1026,7 @@ function identityPart() {
 		...idInput(globalId(), idLabel, setGlobalId), h("span", { class: "small muted" }, t("editor.ident.help_" + cur.mode))));
 	if (cur.alias) {
 		rows.push(h("div", { class: "form-row" }, h("label", { for: "ident-scope-alias" }, t("editor.ident.alias_scope")), scopeSel(aliasKey, "ident-scope-alias")));
-		const a = h("input", { type: "text", value: g[aliasKey] ?? "", maxlength: cur.alias, spellcheck: "false", "aria-label": t("editor.ident.alias"),
-			placeholder: cur.mode === "dmr" ? g.radioName || "" : "" });
+		const a = h("input", { type: "text", value: g[aliasKey] ?? "", maxlength: cur.alias, spellcheck: "false", "aria-label": t("editor.ident.alias") });
 		const aerr = h("span", { class: "small ed-err" });
 		a.addEventListener("change", () => {
 			if (!identAliasOk(a.value, cur.alias)) {

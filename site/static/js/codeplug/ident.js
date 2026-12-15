@@ -2,7 +2,7 @@
 // Copyright (c) 2026 The RadioFoundry Authors
 // W2WFP (docs/spec/w2wfp.md 50): the radio's identity per mode, global or per zone. Kept in the settings area:
 //   0x8050 uint, what is per zone: bits 0-3 the DMR, NXDN, P25, MDC ID; bit 4 the DMR alias, bit 5 the NXDN alias
-//   0x8051 the DMR talker alias, printable ASCII, at most 16, no terminator; absent: the radio name
+//   0x8051 the DMR talker alias, printable ASCII, at most 16, no terminator; absent: none sent
 //   0x8052 / 0x8053 / 0x8054 / 0x8055 each zone's DMR (u32) / NXDN (u16) / P25 (u32) / MDC (u16) ID, little endian,
 //          in zone order, cut after the last zone with one; 0 = the global ID
 //   0x8056 / 0x8057 each zone's DMR (16 bytes) / NXDN (14 bytes) alias, padded with NULs, the same order and cut

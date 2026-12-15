@@ -91,7 +91,7 @@
 // W2WFP: the identity per mode, global or per zone (w2wfp.md 50, codeplug_ident.h). The per-zone values are in zone
 // order, a fixed width each, cut after the last zone with one; 0 or an empty alias = the global one
 #define CODEPLUG_KEY_W2_IDENT_ZONE	0x8050u	// string, one byte (read as a uint): what is per zone: bits 0-3 the DMR, NXDN, P25, MDC ID; 4 the DMR alias, 5 the NXDN alias
-#define CODEPLUG_KEY_W2_DMR_ALIAS	0x8051u	// string: the DMR talker alias, up to 16 characters; absent = the radio name
+#define CODEPLUG_KEY_W2_DMR_ALIAS	0x8051u	// string: the DMR talker alias, up to 16 characters; absent = none
 #define CODEPLUG_KEY_W2_ZONE_DMR_ID	0x8052u	// bytes: each zone's DMR ID, u32 LE
 #define CODEPLUG_KEY_W2_ZONE_NXDN_ID	0x8053u	// bytes: each zone's NXDN unit ID, u16 LE
 #define CODEPLUG_KEY_W2_ZONE_P25_ID	0x8054u	// bytes: each zone's P25 unit ID, u32 LE

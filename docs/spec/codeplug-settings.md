@@ -169,7 +169,7 @@ as absent, and the radio keeps its own values (4). A channel tag absent that way
 | 0x804C | FM radio presets | string | W2WFP build: the FM radio's presets, u16 LE each in 10 kHz units (9810 = 98.1 MHz), at most 20 ([w2wfp.md](w2wfp.md) 47). Written by the radio, never by the CPS | none (the radio) | `CONFIG_BCAST_FM` |
 | 0x804D | FM radio station | string | W2WFP build: the FM radio's last station, u16 LE in 10 kHz units. Written by the radio, never by the CPS | none (the radio) | `CONFIG_BCAST_FM` |
 | 0x8050 | Identity scope | string | W2WFP build: one byte, which identity values are per zone: bits 0-3 the DMR, NXDN, P25 and MDC ID, bit 4 the DMR alias, bit 5 the NXDN alias; absent = all global ([w2wfp.md](w2wfp.md) 50) | CPS Radio tab, Identity | none |
-| 0x8051 | DMR talker alias | string | W2WFP build: the DMR talker alias, printable ASCII, at most 16; absent = the radio name ([w2wfp.md](w2wfp.md) 50) | CPS Radio tab, Identity | `CONFIG_DMR_TALKER_ALIAS` |
+| 0x8051 | DMR talker alias | string | W2WFP build: the DMR talker alias, printable ASCII, at most 16; absent = none sent (the radio name is not used) ([w2wfp.md](w2wfp.md) 50) | CPS Radio tab, Identity | `CONFIG_DMR_TALKER_ALIAS` |
 | 0x8052 | Zone DMR IDs | string | W2WFP build: each zone's DMR ID, u32 LE, in zone order, cut after the last zone with one; 0 = the global ID ([w2wfp.md](w2wfp.md) 50) | CPS Radio tab, Identity | `CONFIG_DMR` |
 | 0x8053 | Zone NXDN IDs | string | each zone's NXDN unit ID, u16 LE (as 0x8052) | CPS Radio tab, Identity | `CONFIG_NXDN` |
 | 0x8054 | Zone P25 IDs | string | each zone's P25 unit ID, u32 LE (as 0x8052) | CPS Radio tab, Identity | `CONFIG_P25` |

@@ -164,7 +164,7 @@ shown next to each one. P25 and MDC-1200 have no talk alias.
 | Field | Meaning |
 |---|---|
 | DMR ID | Your DMR ID from RadioID.net |
-| DMR talk alias | The name other DMR radios show, up to 16 characters. Each channel's Talker Alias setting turns sending on. Blank: the radio name |
+| DMR talk alias | The name other DMR radios show, up to 16 characters. Each channel's Talker Alias setting turns sending on. Blank: none. The radio name is no longer sent as the alias |
 | NXDN unit ID | Your NXDN ID, 1-65519. Blank: the DMR ID if it is 65519 or less, else 1 |
 | NXDN talk alias | The name Kenwood NXDN radios show, up to 14 characters, sent with clear calls |
 | P25 unit ID | Your P25 ID. Blank: the DMR ID |
@@ -326,7 +326,7 @@ TFTP (USB network mode) and other CPS programs use the older format.
 
 | Item | Fields RadioFoundry uses |
 |---|---|
-| General settings | Your DMR ID. The callsign (radio name, 8 characters, sent as talker alias). The group and private call hang times (the reply window). The ARS server and IP gateway, when set |
+| General settings | Your DMR ID. The callsign (radio name, 8 characters, the CW ID of a single frequency repeater channel). The talk aliases and per-zone IDs (Radio tab, Identity). The group and private call hang times (the reply window). The ARS server and IP gateway, when set |
 | Channels (up to 1024) | Name, receive and transmit frequency, mode (FM or DMR), bandwidth, receive and transmit tones, power, receive only, color code, timeslot, talk target contact, RX group list (listen list), a per-channel DMR ID, force direct mode, transmit timeout (Radio Default: the radio's own, [TX timeout](08-fm.md#transmit-timeout)), talker alias, zone scan skip, VOX allowed, 1750 Hz tone burst, no beep, no battery saving |
 | Zones | Name and channel list. Without zones, the radio shows one zone with all channels |
 | Contacts (up to 1024) | Name, DMR ID or talkgroup, private or group, timeslot override |

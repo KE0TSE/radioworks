@@ -2413,15 +2413,14 @@ static void dmr_configure(radio_sm_t *sm)
 #endif
 	bool alias = false;
 #if CONFIG_DMR_TALKER_ALIAS
-	// W2WFP (w2wfp.md 50): the zone's or the global DMR alias, else the radio name
+	// W2WFP (w2wfp.md 50): the zone's or the global DMR alias, set on the Radio tab's Identity, and nothing else (the
+	// radio name is the CW ID's callsign only)
 	char ta[CODEPLUG_IDENT_DMR_ALIAS_MAX + 1];
-	const char *ta_text = codeplug_ident_alias(CODEPLUG_IDENT_DMR, ta, sizeof ta) > 0 ? ta : sm->radio_name;
-	alias = ta_text[0] != '\0' && !sm->view.vfo &&
+	alias = codeplug_ident_alias(CODEPLUG_IDENT_DMR, ta, sizeof ta) > 0 && !sm->view.vfo &&
 		(ch->alias_tx & (cfg.ts == 2 ? CODEPLUG_ALIAS_TS2_TEXT : CODEPLUG_ALIAS_TS1_TEXT)) != 0;
 	if (alias) {
 		_Static_assert(CODEPLUG_IDENT_DMR_ALIAS_MAX + 1 <= sizeof cfg.tx_alias, "the alias fits the call's");
-		_Static_assert(sizeof sm->radio_name <= sizeof ta, "the radio name fits the alias buffer");
-		memcpy(cfg.tx_alias, ta_text, ta_text == ta ? sizeof ta : sizeof sm->radio_name);
+		memcpy(cfg.tx_alias, ta, sizeof ta);
 		cfg.tx_alias_format = DMR_TA_ISO8;
 	}
 #endif

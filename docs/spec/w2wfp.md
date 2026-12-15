@@ -1451,7 +1451,7 @@ Radio tab has an Identity section with a sub-tab per mode (DMR, NXDN, P25, MDC-1
 | NXDN unit ID | the NXDN radio-wide record | 0x8053, u16 |
 | P25 unit ID | the P25 radio-wide record | 0x8054, u32 |
 | MDC ID | 0x803C | 0x8055, u16 |
-| DMR talk alias | 0x8051, else the radio name | 0x8056, 16 bytes |
+| DMR talk alias | 0x8051 (none when absent; the radio name is the CW ID's callsign only) | 0x8056, 16 bytes |
 | NXDN talk alias | 0x8026 | 0x8057, 14 bytes |
 
 - **Order.** A channel's own ID first (the record's ID field, or a trunked system's), then the zone's, then the global

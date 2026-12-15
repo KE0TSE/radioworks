@@ -178,8 +178,9 @@ announced length counts characters, but some senders count UTF-8 bytes or overst
 complete at the first zero character (padding) or once all four parts are in. A different header (format or length)
 starts a new alias; a new talker resets it.
 
-Transmit (`CONFIG_DMR_TALKER_ALIAS`): the radio name (the codeplug callsign, 8 characters) in ISO 8-bit, when the
-channel's talker alias setting asks for text on its timeslot. From the second superframe, every other superframe
+Transmit (`CONFIG_DMR_TALKER_ALIAS`): the DMR talk alias (W2WFP: the zone's or the global one, up to 16 characters,
+[w2wfp.md](w2wfp.md) 50; none when unset) in ISO 8-bit, when the channel's talker alias setting asks for text on its
+timeslot. From the second superframe, every other superframe
 carries one alias LC instead of the voice LC (LC, header, LC, block 1, LC, header, ...), so late entry still finds the
 voice LC within two superframes. The modem takes the new embedded LC at the next burst A it sets up; the stack hands
 it over before queueing that burst A.

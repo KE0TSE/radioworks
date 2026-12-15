@@ -33,5 +33,4 @@ uint32_t codeplug_ident_id(codeplug_ident_mode_t mode);
 uint32_t codeplug_own_dmr_id(void);
 // The talk alias for mode (DMR or NXDN): the zone's when the codeplug sets the alias per zone and the zone has one,
 // else the global one. At most cap bytes go to out, NUL-terminated when there is room; returns the length, 0 = none
-// (DMR's caller falls back to the radio name)
 int codeplug_ident_alias(codeplug_ident_mode_t mode, char *out, uint16_t cap);
