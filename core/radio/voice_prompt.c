@@ -7,9 +7,17 @@
 #include "radio/voice_prompt.h"
 
 #if CONFIG_VOICE_PROMPTS
-// The empty pack: a build whose voice/ has no prompts.c says nothing. The pack, when linked, replaces both
-__attribute__((weak)) const vp_clip_t vp_clips[VP_COUNT] = { { NULL, 0 } };
-__attribute__((weak)) const uint8_t vp_have = 0;
+// The pack (voice/prompts.c) as weak references: without it their addresses are 0 and nothing is said. Not weak
+// definitions with an empty value here: the compiler folded such a definition's 0 into every read, so a linked pack
+// was never used (2026-12-15, E2.2 and P2.2: vp_available compiled to return 0)
+extern const vp_clip_t vp_clips[VP_COUNT] __attribute__((weak));
+extern const uint8_t vp_have __attribute__((weak));
+
+static bool pack(void)
+{
+	const volatile uint8_t *have = &vp_have;	// read through: never a value the compiler assumes
+	return have != NULL && *have != 0;
+}
 
 // Two phrases: the radio task writes the one the audio side isn't reading, then flips (beep_play's sequence orders it)
 static uint8_t phrase[2][VP_PHRASE_MAX];
@@ -18,7 +26,7 @@ static volatile uint8_t phrase_next;	// the one vp_gen_start takes
 
 bool vp_available(void)
 {
-	return vp_have != 0;
+	return pack();
 }
 
 uint8_t vp_number(uint8_t *w, uint8_t cap, uint32_t n)
@@ -35,7 +43,7 @@ uint8_t vp_number(uint8_t *w, uint8_t cap, uint32_t n)
 
 bool vp_set(const uint8_t *w, uint8_t n)
 {
-	if (!vp_have || n == 0)
+	if (!pack() || n == 0)
 		return false;
 	uint8_t slot = (uint8_t)(phrase_next ^ 1u);
 	if (n > VP_PHRASE_MAX)
@@ -77,7 +85,7 @@ void vp_gen_start(int32_t amp_q15)
 	memcpy(g.w, phrase[slot], phrase_n[slot]);
 	g.n = phrase_n[slot];
 	g.amp = amp_q15;
-	g.on = vp_have && g.n != 0;
+	g.on = pack() && g.n != 0;
 	word_start();
 }
 
