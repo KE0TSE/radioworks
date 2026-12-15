@@ -681,8 +681,11 @@ voice whole, the alias received, a bad sum and another maker's message refused, 
 
 ### 23.1 Capturing a maker's messages (lab)
 
-The format above came from others' descriptions and was never checked against a radio; on Will's radios (2026-12-14)
-neither a Kenwood nor the DM-32 shows the other's alias. To take the format from a real radio, the call layer keeps the
+The format above came from others' descriptions. A Kenwood capture (2026-12-15, 9600, Over-the-Air Alias on in KPG
+under Unit ID (Own)) confirms it byte for byte: "YELLOW DUCK" came as `3f6882041459454c4c`, `3f688204244f572044`,
+`3f6882043455434b00` and `3f6882044400000323` (the sum 0x0323), in the first superframe's FACCH1 and then in every
+second SACCH superframe, as the DM-32 sends it. The earlier captures had no alias because the Kenwood's
+Over-the-Air Alias was off. To take the format from a real radio, the call layer keeps the
 distinct layer 3 messages it hears other than IDLE, raw (`nxdn_msglog_*`, 16 at most, the oldest dropped),
 with where each came from (a FACCH1 outside a superframe, one stolen from a superframe, a superframe's SACCH), its
 frame's LICH and how often it was heard, and the LICH values that reached the call layer. The debug link's `nxdn_msg`
