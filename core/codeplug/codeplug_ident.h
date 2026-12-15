@@ -34,3 +34,7 @@ uint32_t codeplug_own_dmr_id(void);
 // The talk alias for mode (DMR or NXDN): the zone's when the codeplug sets the alias per zone and the zone has one,
 // else the global one. At most cap bytes go to out, NUL-terminated when there is room; returns the length, 0 = none
 int codeplug_ident_alias(codeplug_ident_mode_t mode, char *out, uint16_t cap);
+// The callsign the radio sends (the CW ID, APRS), NUL terminated: its length, 0 none set. Never the radio name, which
+// is a label for the codeplug only (w2wfp.md 50)
+#define CODEPLUG_CALLSIGN_MAX	10u
+int codeplug_callsign(char *out, uint16_t cap);

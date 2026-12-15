@@ -3773,16 +3773,6 @@ msgid "Light"
 msgstr "Claro"
 
 #: core/ui/ui_menus.c
-msgctxt "SET_VALUE_THEME_HIGH_CONTRAST"
-msgid "High contrast"
-msgstr "Alto contraste"
-
-#: core/ui/ui_menus.c
-msgctxt "SET_VALUE_THEME_NIGHT"
-msgid "Night (red)"
-msgstr "Noche (rojo)"
-
-#: core/ui/ui_menus.c
 msgctxt "SET_VALUE_STYLE_STANDARD"
 msgid "Standard"
 msgstr "Estándar"
@@ -3796,46 +3786,6 @@ msgstr "Táctico"
 msgctxt "SET_VALUE_STYLE_MODERN"
 msgid "Modern"
 msgstr "Moderno"
-
-#: core/ui/ui_menus.c
-msgctxt "VALUE_DEFAULT"
-msgid "Default"
-msgstr "Predet."
-
-#: core/ui/ui_menus.c
-msgctxt "SET_VALUE_ACCENT_RED"
-msgid "Red"
-msgstr "Rojo"
-
-#: core/ui/ui_menus.c
-msgctxt "SET_VALUE_ACCENT_ORANGE"
-msgid "Orange"
-msgstr "Naranja"
-
-#: core/ui/ui_menus.c
-msgctxt "SET_VALUE_ACCENT_YELLOW"
-msgid "Yellow"
-msgstr "Amarillo"
-
-#: core/ui/ui_menus.c
-msgctxt "SET_VALUE_ACCENT_TEAL"
-msgid "Teal"
-msgstr "Turquesa"
-
-#: core/ui/ui_menus.c
-msgctxt "SET_VALUE_ACCENT_LIGHT_BLUE"
-msgid "Light blue"
-msgstr "Celeste"
-
-#: core/ui/ui_menus.c
-msgctxt "SET_VALUE_ACCENT_PURPLE"
-msgid "Purple"
-msgstr "Morado"
-
-#: core/ui/ui_menus.c
-msgctxt "SET_VALUE_ACCENT_PINK"
-msgid "Pink"
-msgstr "Rosa"
 
 #: core/ui/ui_menus.c
 msgctxt "VALUE_3_MIN"
@@ -3856,6 +3806,11 @@ msgstr "Gra min seg"
 msgctxt "VALUE_15_MIN"
 msgid "15 min"
 msgstr "15 min"
+
+#: core/ui/ui_menus.c
+msgctxt "VALUE_DEFAULT"
+msgid "Default"
+msgstr "Predet."
 
 #: core/ui/ui_menus.c
 msgctxt "KEYFN_VALUE_NOTHING"
@@ -3981,16 +3936,6 @@ msgstr "Primera copia"
 msgctxt "SET_VALUE_SFR_RX_DUAL_PATH"
 msgid "Dual-path RX"
 msgstr "RX doble vía"
-
-#: core/ui/ui_menus.c
-msgctxt "SET_VALUE_KEY_TYPE_8_BIT"
-msgid "{8-bit (1-255)|8-bit}"
-msgstr "{8-bit (1-255)|8-bit}"
-
-#: core/ui/ui_menus.c
-msgctxt "SET_VALUE_KEY_TYPE_16_BIT"
-msgid "{16-bit (0-65535)|16-bit}"
-msgstr "{16-bit (0-65535)|16-bit}"
 
 #: core/ui/ui_menus.c
 msgctxt "SIG_VALUE_SPEAKER"
@@ -4141,11 +4086,6 @@ msgstr "Luz tenue/apagada"
 msgctxt "SET_LABEL_THEME"
 msgid "Theme"
 msgstr "Tema"
-
-#: core/ui/ui_menus.c
-msgctxt "SET_LABEL_HIGHLIGHT_COLOR"
-msgid "Highlight color"
-msgstr "Color resaltado"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_FILLED_STATUS_BAR"
@@ -4343,16 +4283,6 @@ msgid "Receive sensitivity"
 msgstr "Sensibilidad RX"
 
 #: core/ui/ui_menus.c
-msgctxt "SET_LABEL_PRIVACY_KEY_TYPE"
-msgid "Key type"
-msgstr "Tipo clave"
-
-#: core/ui/ui_menus.c
-msgctxt "SET_LABEL_PRIVACY_KEY"
-msgid "Key"
-msgstr "Clave"
-
-#: core/ui/ui_menus.c
 msgctxt "SET_LABEL_AUTO_LOCK"
 msgid "Auto lock"
 msgstr "Bloqueo auto"
@@ -4401,11 +4331,6 @@ msgstr "Enviar en llam. DMR"
 msgctxt "SAVE_GPS_POSITION"
 msgid "Save GPS position"
 msgstr "Guardar posición GPS"
-
-#: core/ui/ui_menus.c
-msgctxt "SET_LABEL_HOTSPOT_ALLOWED"
-msgid "Hotspot allowed"
-msgstr "Hotspot permitido"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_ANSWER_RADIO_CHECKS"
@@ -4533,9 +4458,9 @@ msgid "Talk & Listen"
 msgstr "Hablar y escuchar"
 
 #: core/ui/ui_menus.c
-msgctxt "SET_ROW_PRIVACY"
-msgid "Privacy"
-msgstr "Privacidad"
+msgctxt "SET_ROW_ENCRYPTION"
+msgid "Encryption"
+msgstr "Cifrado"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_ROW_LOCATION"
@@ -4586,6 +4511,11 @@ msgstr "Audio"
 msgctxt "SET_ROW_ADVANCED"
 msgid "Advanced"
 msgstr "Avanzado"
+
+#: core/ui/ui_menus.c
+msgctxt "WHY_ENCRYPTION_NOT_IN_BUILD"
+msgid "Encryption: not in this build"
+msgstr "Cifrado: no incluido en esta versión"
 
 #: core/ui/ui_menus.c
 msgctxt "WHY_NOT_ON_THIS_RADIO"

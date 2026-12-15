@@ -726,8 +726,16 @@ static int kv_colors_len = -1;
 #endif
 
 static const char *kv_dmr_alias;	// W2WFP: CODEPLUG_KEY_W2_DMR_ALIAS (w2wfp.md 50), NULL absent
+static const char *kv_callsign;		// W2WFP: CODEPLUG_KEY_W2_CALLSIGN, NULL absent
 int codeplug_kv_get(uint16_t key, void *buf, uint16_t max)
 {
+	if (key == CODEPLUG_KEY_W2_CALLSIGN) {
+		if (kv_callsign == NULL)
+			return -1;
+		uint16_t n = (uint16_t)strlen(kv_callsign);
+		memcpy(buf, kv_callsign, n < max ? n : max);
+		return n;
+	}
 	if (key == CODEPLUG_KEY_W2_DMR_ALIAS) {
 		if (kv_dmr_alias == NULL)
 			return -1;
@@ -7900,14 +7908,15 @@ static void test_sfr_cwid(void)
 	CHECK(radio_cwid_callsign("Q4ABC", cs, 5) == 0);					// no room
 	CHECK(radio_cwid_callsign("", cs, sizeof(cs)) == 0 && cs[0] == '\0');
 
-	// The radio core: a repeater role with the ID every 5 min and the name "q0bis"
+	// The radio core: a repeater role with the ID every 5 min and Identity's callsign "q0bis" (W2WFP: never the
+	// radio name, w2wfp.md 50)
 	dmr_start(true);
 	chans[4].sfr_flag1 = SFR_CHANNEL_FLAG1_ENABLED;
 	chans[4].sfr_a = SFR_ROLE_RPT_STANDARD;
 	reload_channel();
 	char name0[sizeof(sm.radio_name)];
 	memcpy(name0, sm.radio_name, sizeof(name0));
-	strcpy(sm.radio_name, "q0bis");
+	kv_callsign = "q0bis";
 	radio_settings_t set = sm.set;
 	set.sfr_cwid = 1;
 	radio_sm_set_settings(&sm, &set, now);
@@ -7959,8 +7968,10 @@ static void test_sfr_cwid(void)
 	CHECK(sm.cw_phase == 0 && !sm.view.dmr.sfr_cw && tone.hz == 0 && sm.view.dmr.sfr_cwid_cut == 1);
 	CHECK(!sm.sfr_rpt && sm.view.dmr.active && hw_mode == RADIO_MODE_DMR);
 
-	// No callsign in the radio name (a personal name): nothing keyed, counted as skipped, the role goes on
-	strcpy(sm.radio_name, "Base 1");
+	// No callsign set, only a radio name that looks like one: the name is never sent, so nothing keyed, counted as
+	// skipped, the role goes on
+	kv_callsign = NULL;
+	strcpy(sm.radio_name, "q0bis");
 	chans[4].sfr_flag1 = SFR_CHANNEL_FLAG1_ENABLED;
 	reload_channel();
 	CHECK(sm.sfr_rpt);
@@ -7972,7 +7983,7 @@ static void test_sfr_cwid(void)
 	// when the role ends. Left on, every later DMR transmission would go to the second transmitter
 	chans[4].sfr_flag1 = 0;
 	reload_channel();
-	strcpy(sm.radio_name, "q0bis");
+	kv_callsign = "q0bis";
 	sim.split_offer = true;
 	chans[4].sfr_flag1 = SFR_CHANNEL_FLAG1_ENABLED;
 	reload_channel();
@@ -7990,6 +8001,7 @@ static void test_sfr_cwid(void)
 	sim.split_offer = false;
 
 	memcpy(sm.radio_name, name0, sizeof(name0));
+	kv_callsign = NULL;
 	set = sm.set;
 	set.sfr_cwid = 0;
 	radio_sm_set_settings(&sm, &set, now);

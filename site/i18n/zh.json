@@ -2105,7 +2105,7 @@
  "editor.general.dmr_id": "DMR ID",
  "editor.general.dmr_id_help": "您自己在 RadioID.net 上的 DMR ID。",
  "editor.general.radio_name": "电台名称",
- "editor.general.radio_name_help": "您的呼号。电台在单频中继信道上将其作为 CW 识别码以摩尔斯电码发送。通话别名请在“身份”中设置。",
+ "editor.general.radio_name_help": "此写频文件的名称，用于区分您的文件。它只保存在写频数据中，从不发射。您的呼号请在“身份”中设置。",
  "editor.general.boot1": "启动文字第一行",
  "editor.general.boot2": "启动文字第二行",
  "editor.general.group_hang": "组呼挂起时间",
@@ -2689,5 +2689,8 @@
  "editor.field.nxdnAlias": "NXDN 通话别名",
  "editor.nxdn.no_group": "呼叫组 0（无 Group ID 的 Kenwood）",
  "editor.nxdn.no_group_help": "PTT 呼叫组 0，而不是发射联系人。当本信道上的 Kenwood 电台开启了 Optional Signaling 且未设置 Group ID 时请打开：它们只在呼叫组 0 时显示您的 ID。接收不变：由 RAN 和静噪设置决定您能听到什么。",
- "editor.w2k.use_gid": "使用 Group ID（关闭：PTT 呼叫组 0，如同无 Group ID 的 Kenwood）"
+ "editor.w2k.use_gid": "使用 Group ID（关闭：PTT 呼叫组 0，如同无 Group ID 的 Kenwood）",
+ "editor.ident.callsign": "呼号",
+ "editor.ident.callsign_help": "作为单频中继信道的 CW ID 和您的 APRS 呼号发送。字母、数字和 /。",
+ "editor.ident.callsign_err": "仅限字母、数字和 /，最多 {max} 个。"
 }

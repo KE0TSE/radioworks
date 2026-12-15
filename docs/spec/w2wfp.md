@@ -1462,7 +1462,7 @@ Radio tab has an Identity section with a sub-tab per mode (DMR, NXDN, P25, MDC-1
 | NXDN unit ID | the NXDN radio-wide record | 0x8053, u16 |
 | P25 unit ID | the P25 radio-wide record | 0x8054, u32 |
 | MDC ID | 0x803C | 0x8055, u16 |
-| DMR talk alias | 0x8051 (none when absent; the radio name is the CW ID's callsign only) | 0x8056, 16 bytes |
+| DMR talk alias | 0x8051 (none when absent; never the radio name) | 0x8056, 16 bytes |
 | NXDN talk alias | 0x8026 | 0x8057, 14 bytes |
 
 - **Order.** A channel's own ID first (the record's ID field, or a trunked system's), then the zone's, then the global
@@ -1478,6 +1478,11 @@ Radio tab has an Identity section with a sub-tab per mode (DMR, NXDN, P25, MDC-1
   that isn't published.
 - **Entry.** P25 and MDC IDs are typed in decimal or hexadecimal (a choice per mode; 0x or a trailing h is hexadecimal
   either way), and the other form shows beside each.
+- **Callsign.** 0x8058, at the top of Identity (Will, 2026-12-15): letters, digits and /, at most 10, stored upper
+  case. The SFR CW ID and APRS send it (`codeplug_callsign`). None set: no CW ID (counted as cut) and APRS has no
+  callsign.
+- **Radio name.** A label for the codeplug, to tell files apart. It is never transmitted: not the CW ID, not APRS,
+  not a talk alias. The network host name and SNMP still show it, on the wire to a computer only.
 
 Tests: `identTest` (the zone's values, the fallbacks, the VFO), site `ident.test.mjs` (round trip, keys cut, values
 follow a moved zone, the Problems checks, the decimal and hexadecimal entry).

@@ -9071,11 +9071,13 @@ static void cw_start(radio_sm_t *sm, uint32_t now_ms)
 // refused, the poll leaves the state alone) and the callsign is keyed on the channel's frequency
 static void cw_start_sfr(radio_sm_t *sm, uint32_t now_ms)
 {
-	char text[MORSE_TEXT_MAX];
-	uint8_t n = radio_cwid_callsign(sm->radio_name, text, sizeof(text));
+	char text[MORSE_TEXT_MAX], call[CODEPLUG_CALLSIGN_MAX + 1];
+	// W2WFP (w2wfp.md 50): Identity's callsign, never the radio name
+	codeplug_callsign(call, sizeof call);
+	uint8_t n = radio_cwid_callsign(call, text, sizeof(text));
 	radio_cwid_sent(&sm->cwid, now_ms);
 	if (n == 0 || board.radio->tx_tone == NULL) {
-		sm->view.dmr.sfr_cwid_cut++;	// nothing to send: no radio name
+		sm->view.dmr.sfr_cwid_cut++;	// nothing to send: no callsign
 		return;
 	}
 	radio_sfr_stop();

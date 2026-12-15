@@ -76,3 +76,19 @@ test("identity: IDs typed in decimal or hexadecimal, shown in either", () => {
 	assert.equal(showIdentId(66, "dec", 4), "66");
 	assert.equal(showIdentId(0, "hex", 4), "");
 });
+
+test("ident: the callsign round trips upper case, and a bad one is not written", async () => {
+	const { decodeIdent, encodeIdent, KEY_CALLSIGN, callsignOk } = await import("../static/js/codeplug/ident.js");
+	const { decodeArea, getValue } = await import("../static/js/codeplug/kv.js");
+	const b = new Uint8Array(0x10000).fill(0xFF);
+	const m = { general: { callsign: "w2wfp/r" }, zones: [] };
+	encodeIdent(m, b, 0);
+	assert.deepEqual(Array.from(getValue(decodeArea(b).entries, KEY_CALLSIGN)), Array.from("W2WFP/R", (c) => c.charCodeAt(0)));
+	const back = { general: {}, zones: [] };
+	decodeIdent(back, b);
+	assert.equal(back.general.callsign, "W2WFP/R");
+	assert.ok(!callsignOk("W2 WFP") && !callsignOk("ABCDEFGHIJK") && callsignOk("W2WFP"));
+	const m2 = { general: { callsign: "bad call!" }, zones: [] };
+	encodeIdent(m2, b, 0);
+	assert.equal(getValue(decodeArea(b).entries, KEY_CALLSIGN), null);
+});

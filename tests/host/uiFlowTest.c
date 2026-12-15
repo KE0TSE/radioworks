@@ -1011,11 +1011,6 @@ static const flow_t flows[] = {
 	{ "S a private call lights the screen", "", "privcall:91", "wake=1", 0, false },
 	{ "S an emergency lights the screen", "", "emergency:91", "wake=1", 0, false },
 	{ "S nothing new, no wake", "", "wait:1000", "wake=0", 0, false },
-#if CONFIG_DMR && CONFIG_DMR_PRIVACY
-	{ "S privacy key typed", "", "ok 7 4 ok down ok 1 2 3 ok", "set31=1 set32=123", 10, false },
-	{ "S privacy key out of range", "ok 7 4 ok down", "ok 3 0 0 ok", "toast=Not_changed set32=0", 5, false },
-	{ "S privacy key needs a type", "ok 7 4 down", "ok", "toast=Pick_a_key", 1, false },
-#endif
 	{ "S number typed", "", "ok 7 3 down down ok 3 ok", "sq=5 set12=3", 8, false },
 	{ "S voice prompts not built", "ok 7 1 down down down down down down down down down", "ok", "toast=Voice_prompts", 1, false },
 	{ "S mode tile in the VFO", "ok 4 up ok", "quick 4", "toast=VFO:_DMR mode=dmr temporary=0 vfo=1", 2, false },
@@ -1041,14 +1036,15 @@ static const flow_t flows[] = {
 	// Page titles are in Title Case; the row that opens the page keeps its sentence case (ui.md 1)
 	{ "S a group's title in Title Case", "", "ok 7 3", "screen=group shows=Talk_&_Listen hides=Talk_&_listen", 3, false },
 	{ "S the group's row as it was", "", "ok 7", "screen=settings shows=Talk_&_listen", 2, false },
-#if CONFIG_DMR && CONFIG_DMR_PRIVACY
-	{ "S Privacy opens", "ok 7", "4", "screen=group shows=Key_type", 1, false },
+	// W2WFP: key 4 is Encryption, where basic privacy was
+#if CONFIG_ENCRYPTION
+	{ "S Encryption opens on key 4", "ok 7", "4", "screen=group shows=Ignore_encrypted", 1, false },
 #else
-	// Privacy compiled out (uiFlowTestNoColor): Settings > Privacy is dimmed and OK says why instead of opening it
-	{ "S Privacy compiled out: its key", "ok 7", "4", "screen=settings toast=Privacy:_not_in_this_build", 1, false },
-	{ "S Privacy compiled out: OK on the row", "ok 7 4", "ok", "screen=settings toast=Privacy:_not_in_this_build", 1,
+	// Not built: Settings > Encryption is dimmed and OK says why instead of opening it
+	{ "S Encryption not built: its key", "ok 7", "4", "screen=settings toast=Encryption:_not_in_this_build", 1, false },
+	{ "S Encryption not built: OK on the row", "ok 7 4", "ok", "screen=settings toast=Encryption:_not_in_this_build", 1,
 	  false },
-	{ "S Privacy compiled out: Location keeps key 5", "ok 7", "5", "screen=group", 1, false },
+	{ "S Encryption not built: Location keeps key 5", "ok 7", "5", "screen=group", 1, false },
 #endif
 	// Quick settings in the FM VFO: tile 8 is Width, as on a channel
 	{ "Q FM VFO: Width on 8", "vfokey", "quick 8", "toast=Bandwidth", 2, false },
@@ -1443,9 +1439,7 @@ static const flow_t flows_mono[] = {
 	  "shows=TG_201_Main toast=Talkgroup_number_first", 1, false },
 #if CONFIG_UI_COLOR
 	{ "S theme on a monochrome screen: dimmed", "", "ok 7 2 down down ok", "toast=Colors_are_for set7=0", 6, false },
-	{ "S highlight color on a monochrome screen: dimmed", "", "ok 7 2 down down down ok",
-	  "toast=Colors_are_for set61=0", 7, false },
-	{ "S filled status bar on a monochrome screen: dimmed", "", "ok 7 2 down down down down ok",
+	{ "S filled status bar on a monochrome screen: dimmed", "", "ok 7 2 down down down ok",
 	  "toast=Colors_are_for set62=1", 8, false },	// unchanged: on by default
 #else
 	{ "S no color rows on a monochrome screen", "", "ok 7 2", "hides=Theme hides=Highlight hides=Filled", 3, false },
@@ -1467,12 +1461,8 @@ static const flow_t flows_k[] = {
 	  "dual=1 azone=0 apos=4", 1, false },
 #if CONFIG_UI_COLOR
 	{ "S theme light (color screens)", "", "ok 7 2 down down ok", "set7=1", 6, false },
-	{ "S highlight color red (the first after Default)", "", "ok 7 2 down down down ok", "set61=1", 7, false },
-	{ "S filled status bar off (on by default)", "", "ok 7 2 down down down down ok", "set62=0", 8, false },
-	{ "S theme night, the last", "", "ok 7 2 down down ok ok ok", "set7=3", 8, false },
-	// Night shows red only: its highlight is its own red, so the row is dimmed and says why
-	{ "S night: the highlight color is red only", "theme:night ok 7 2 down down down", "ok",
-	  "toast=Night_theme set61=0", 1, false },
+	// W2WFP: Theme is Dark or Light only, and there is no Highlight color row
+	{ "S filled status bar off (on by default)", "", "ok 7 2 down down down ok", "set62=0", 7, false },
 #else
 	// Built without CONFIG_UI_COLOR: Display has no color rows; the third row is Large text
 	{ "S no color rows in this build", "", "ok 7 2", "hides=Theme hides=Highlight hides=Filled", 3, false },

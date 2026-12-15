@@ -2105,7 +2105,7 @@
  "editor.general.dmr_id": "ID DMR",
  "editor.general.dmr_id_help": "Il tuo ID DMR personale da RadioID.net.",
  "editor.general.radio_name": "Nome radio",
- "editor.general.radio_name_help": "Il tuo nominativo. La radio lo invia in Morse come identificativo CW di un canale ripetitore a frequenza singola. Imposta l'alias in Identità.",
+ "editor.general.radio_name_help": "Un nome per questo codeplug, per distinguere i tuoi file. Resta nel codeplug e non viene mai trasmesso. Il tuo nominativo va in Identità.",
  "editor.general.boot1": "Testo di avvio riga 1",
  "editor.general.boot2": "Testo di avvio riga 2",
  "editor.general.group_hang": "Tempo di coda chiamata di gruppo",
@@ -2689,5 +2689,8 @@
  "editor.field.nxdnAlias": "alias NXDN",
  "editor.nxdn.no_group": "Chiama il gruppo 0 (Kenwood senza Group ID)",
  "editor.nxdn.no_group_help": "Il PTT chiama il gruppo 0 invece del contatto TX. Attivalo quando le radio Kenwood sul canale hanno Optional Signaling attivo e nessun Group ID: mostrano il tuo ID solo nelle chiamate al gruppo 0. La ricezione non cambia: il RAN e lo squelch decidono cosa ascolti.",
- "editor.w2k.use_gid": "Usa i Group ID (disattivato: il PTT chiama il gruppo 0, come un Kenwood senza Group ID)"
+ "editor.w2k.use_gid": "Usa i Group ID (disattivato: il PTT chiama il gruppo 0, come un Kenwood senza Group ID)",
+ "editor.ident.callsign": "Nominativo",
+ "editor.ident.callsign_help": "Inviato come ID CW di un canale ripetitore a frequenza singola e come tuo nominativo APRS. Lettere, cifre e /.",
+ "editor.ident.callsign_err": "Solo lettere, cifre e /, al massimo {max}."
 }

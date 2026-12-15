@@ -6665,9 +6665,9 @@ static const tr_id_t n_backlight[] = { TRX(SET_VALUE_BACKLIGHT_5S_20S, "5s/20s")
 	TRN(SET_VALUE_BACKLIGHT_1M_DIM, "1m/dim"), TRN(SET_VALUE_BACKLIGHT_2M_DIM, "2m/dim"), TRN(VALUE_NEVER, "Never")
 };
 #if CONFIG_UI_COLOR
-static const int16_t v_theme[] = { UI_THEME_DARK, UI_THEME_LIGHT, UI_THEME_HIGH_CONTRAST, UI_THEME_NIGHT };
-static const tr_id_t n_theme[] = { TRN(SET_VALUE_THEME_DARK, "Dark"), TRN(SET_VALUE_THEME_LIGHT, "Light"),
-	TRN(SET_VALUE_THEME_HIGH_CONTRAST, "High contrast"), TRN(SET_VALUE_THEME_NIGHT, "Night (red)") };
+// W2WFP: Dark or Light mode only, as the CPS's Mode (key 0x802A). Night mode stays on its key (w2wfp.md 15)
+static const int16_t v_theme[] = { UI_THEME_DARK, UI_THEME_LIGHT };
+static const tr_id_t n_theme[] = { TRN(SET_VALUE_THEME_DARK, "Dark"), TRN(SET_VALUE_THEME_LIGHT, "Light") };
 #if CONFIG_W2_STYLES
 // W2WFP (w2wfp.md 30, 33): the display style, also set from the CPS (key 0x8029); a change here is written back to it
 #if CONFIG_W2_STYLE_STANDARD
@@ -6682,12 +6682,6 @@ static const tr_id_t n_w2_style[] = { TRN(SET_VALUE_STYLE_TACTICAL, "Tactical"),
 #define W2_STYLE_WORDS	"look Tactical Modern"
 #endif
 #endif
-static const int16_t v_accent[] = { UI_ACCENT_DEFAULT, UI_ACCENT_RED, UI_ACCENT_ORANGE, UI_ACCENT_YELLOW, UI_ACCENT_TEAL,
-				     UI_ACCENT_BLUE, UI_ACCENT_PURPLE, UI_ACCENT_PINK };
-static const tr_id_t n_accent[] = { TRN(VALUE_DEFAULT, "Default"), TRN(SET_VALUE_ACCENT_RED, "Red"),
-	TRN(SET_VALUE_ACCENT_ORANGE, "Orange"), TRN(SET_VALUE_ACCENT_YELLOW, "Yellow"),
-	TRN(SET_VALUE_ACCENT_TEAL, "Teal"), TRN(SET_VALUE_ACCENT_LIGHT_BLUE, "Light blue"),
-	TRN(SET_VALUE_ACCENT_PURPLE, "Purple"), TRN(SET_VALUE_ACCENT_PINK, "Pink") };
 #endif
 static const int16_t v_tot[] = { 0, 30, 60, 120, 180, 300, 600 };
 static const tr_id_t n_tot[] = { TRN(VALUE_OFF, "Off"), TRX(VALUE_30_S, "30 s"), TRN(VALUE_1_MIN, "1 min"),
@@ -6880,14 +6874,6 @@ static const int16_t v_sfrcwid[] = { 0, 1, 2, 3, 4 };	// radio_cwid_interval_ms 
 static const tr_id_t n_sfrcwid[] = { TRN(VALUE_OFF, "Off"), TRN(VALUE_5_MIN, "5 min"), TRN(VALUE_10_MIN, "10 min"),
 	TRN(VALUE_15_MIN, "15 min"), TRN(VALUE_30_MIN, "30 min") };
 #endif
-#if CONFIG_DMR && CONFIG_DMR_PRIVACY
-static const int16_t v_ptype[] = { 0, 1, 2 };	// dmrPrivacyType_t
-// Basic privacy key types, named by key size with the key's range (set_range follows the type)
-// A type's key range drops out where it and the row's label don't both fit: a row keeps its label whole (ui.md)
-static const tr_id_t n_ptype[] = { TRN(VALUE_OFF, "Off"), TRN(SET_VALUE_KEY_TYPE_8_BIT,
-	TEXT_ALT_OPEN "8-bit (1-255)" TEXT_ALT_NEXT "8-bit" TEXT_ALT_CLOSE),
-	TRN(SET_VALUE_KEY_TYPE_16_BIT, TEXT_ALT_OPEN "16-bit (0-65535)" TEXT_ALT_NEXT "16-bit" TEXT_ALT_CLOSE) };
-#endif
 
 #if CONFIG_SIG_TONES
 // Signaling tones (core/radio/sigtone.h): where each sounds (sig_out_t). The reception's end and FM's start have no on
@@ -6957,7 +6943,6 @@ static const set_item_t s_display[] = {
 		n_backlight),
 #if CONFIG_UI_COLOR	// a radio whose only screen is monochrome has no colors to set: no rows for them
 	LIST(TRN(SET_LABEL_THEME, "Theme"), "contrast", UI_SET_THEME, v_theme, n_theme),
-	LIST(TRN(SET_LABEL_HIGHLIGHT_COLOR, "Highlight color"), "accent", UI_SET_ACCENT, v_accent, n_accent),
 	TOGGLE(TRN(SET_LABEL_FILLED_STATUS_BAR, "Filled status bar"), "top line", UI_SET_STRIP),
 #endif
 	TOGGLE(TRN(SET_LABEL_LARGE_TEXT, "Large text"), "accessibility", UI_SET_LARGE_TEXT),
@@ -7045,13 +7030,6 @@ static const set_item_t s_audio[] = {
 #endif
 };
 
-#if CONFIG_DMR && CONFIG_DMR_PRIVACY
-static const set_item_t s_privacy[] = {
-	LIST(TRN(SET_LABEL_PRIVACY_KEY_TYPE, "Key type"), "privacy encryption", UI_SET_PRIVACY_TYPE, v_ptype, n_ptype),
-	// the range follows the type (set_range)
-	NUMBER(TRN(SET_LABEL_PRIVACY_KEY, "Key"), "privacy BP", UI_SET_PRIVACY_KEY, 1, 255, 1, NULL),
-};
-#endif
 // The key lock's rules: when it locks by itself and what still works while locked
 static const set_item_t s_lock[] = {
 	LIST(TRN(SET_LABEL_AUTO_LOCK, "Auto lock"), "keylock", UI_SET_AUTO_LOCK_S, v_lock, n_lock),
@@ -7077,7 +7055,6 @@ static const set_item_t s_location[] = {
 #endif
 };
 static const set_item_t s_connections[] = {
-	TOGGLE(TRN(SET_LABEL_HOTSPOT_ALLOWED, "Hotspot allowed"), "MMDVM", UI_SET_HOTSPOT_AUTO),
 	TOGGLE(TRN(SET_LABEL_ANSWER_RADIO_CHECKS, "Answer radio checks"), NULL, UI_SET_CHECK_REPLY),
 	TOGGLE(TRN(SET_LABEL_ANSWER_CALL_ALERTS, "Answer call alerts"), NULL, UI_SET_ALERT_ANSWER),
 #if CONFIG_TFTP
@@ -7196,12 +7173,9 @@ static const set_item_t s_advanced[] = {
 static const set_group_t groups[] = {
 	GROUP(TRN(SET_ROW_SOUND, "Sound"), s_sound), GROUP(TRN(SET_ROW_DISPLAY, "Display"), s_display),
 	GROUP_T(TRN(SET_ROW_TALK_LISTEN, "Talk & listen"), TRN(SET_TITLE_TALK_LISTEN, "Talk & Listen"), s_talk),
-#if CONFIG_DMR && CONFIG_DMR_PRIVACY
-		GROUP(TRN(SET_ROW_PRIVACY, "Privacy"), s_privacy),
-#else
-		// Privacy compiled out: a row with no settings keeps the groups after it on their keys (settings_select)
-		{ TRN(SET_ROW_PRIVACY, "Privacy"), TRN(SET_ROW_PRIVACY, "Privacy"), NULL, 0 },
-#endif
+	// W2WFP: key 4 is Encryption, where basic privacy was. Not in this line's builds: the row is dimmed, so the groups
+	// after it stay on their keys
+	{ TRN(SET_ROW_ENCRYPTION, "Encryption"), TRN(SET_ROW_ENCRYPTION, "Encryption"), NULL, 0 },
 	GROUP(TRN(SET_ROW_LOCATION, "Location"), s_location), GROUP(TRN(SET_ROW_CONNECTIONS, "Connections"),
 		s_connections),
 	GROUP_T(TRN(SET_ROW_POWER_SAVING, "Power saving"), TRN(SET_TITLE_POWER_SAVING, "Power Saving"), s_power),
@@ -7330,10 +7304,8 @@ static void settings_item(uint16_t i, ui_item_t *it)
 {
 	str_copy(it->label, sizeof it->label, tr(groups[i].name));
 	item_num(it, (uint16_t)(i + 1u));
-#if !(CONFIG_DMR && CONFIG_DMR_PRIVACY)
 	if (groups[i].items == NULL)
-		it->flags |= UI_ITEM_DIM;	// the Privacy placeholder
-#endif
+		it->flags |= UI_ITEM_DIM;	// the Encryption placeholder
 	if (group_absent((uint8_t)i))
 		it->flags |= UI_ITEM_DIM;
 }
@@ -7341,12 +7313,10 @@ static void settings_item(uint16_t i, ui_item_t *it)
 static void settings_select(uint16_t i, bool hold)
 {
 	(void)hold;
-#if !(CONFIG_DMR && CONFIG_DMR_PRIVACY)
-	if (groups[i].items == NULL) {	// the Privacy placeholder: dimmed, and OK says why instead of opening it
-		ui_toast(TR(WHY_PRIVACY_NOT_IN_BUILD, "Privacy: not in this build"));
+	if (groups[i].items == NULL) {	// the Encryption placeholder: dimmed, and OK says why instead of opening it
+		ui_toast(TR(WHY_ENCRYPTION_NOT_IN_BUILD, "Encryption: not in this build"));
 		return;
 	}
-#endif
 	if (group_absent((uint8_t)i)) {
 		ui_toast(TR(WHY_NOT_ON_THIS_RADIO, "Not on this radio"));
 		return;

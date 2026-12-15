@@ -7,7 +7,7 @@
 import { openRrImport } from "./rrpart.js";
 import { computerZone, DST_US, DST_EU, DST_MASK } from "../codeplug/clock.js";
 import { NXDN_ALIAS_MAX } from "../codeplug/nxdnalias.js";
-import { IDENT_IDS, DMR_ALIAS_MAX, identAliasOk, emptyIdent, parseIdentId, showIdentId } from "../codeplug/ident.js";
+import { IDENT_IDS, DMR_ALIAS_MAX, CALLSIGN_MAX, callsignOk, identAliasOk, emptyIdent, parseIdentId, showIdentId } from "../codeplug/ident.js";
 import { h, svg, t, ROOT, HOME, button, notice, download, progressBar, num as fmtNum, date as fmtDate } from "../flasher/dom.js";
 import { equal } from "../flasher/bytes.js";
 import { SerialStream, serialSupported, serialApi, RFOUNDRY_USB, CABLES, browserErrorKey, noDeviceChosen, knownRadioPort } from "../flasher/link.js";
@@ -836,7 +836,7 @@ function radioTab() {
 					};
 					return [
 						h("div", { class: "form-row" }, h("label", { for: "g-displayStyle" }, t("editor.w2.style")),
-							pick("displayStyle", [[0, t("editor.w2.style0")], [1, t("editor.w2.style1")], [2, t("editor.w2.style2")]]),
+							pick("displayStyle", [[1, t("editor.w2.style1")], [2, t("editor.w2.style2")]]),	// W2WFP: Tactical and Modern only; Standard (0) reads as Not set, Tactical on the radio
 							h("span", { class: "small muted" }, t("editor.w2.style_help"))),
 						h("div", { class: "form-row" }, h("label", { for: "g-displayMode" }, t("editor.w2.mode")),
 							pick("displayMode", [[0, t("editor.w2.mode0")], [1, t("editor.w2.mode1")]]),
@@ -946,7 +946,27 @@ function radioTab() {
 			h("dt", {}, t("editor.radio_model")), h("dd", {}, S.conn.radio.name),
 			h("dt", {}, t("editor.firmware")), h("dd", {}, p?.git || "?")));
 	}
-	return h("div", {}, ...parts);
+	return h("div", {}, ...radioSections(parts));
+}
+
+// The Radio tab's sections, each heading a panel that opens and closes, so the page lists its sections and shows only
+// the ones being worked on. Which are open is kept while the editor runs; Identity is open at first
+const radioOpen = new Set(["0"]);
+function radioSections(parts) {
+	const out = [];
+	let body = null, n = 0;
+	for (const el of parts) {
+		if (el && el.tagName === "H3") {
+			const key = String(n++);
+			const d = h("details", { class: "ed-section" }, h("summary", {}, el.textContent));
+			if (radioOpen.has(key)) d.open = true;
+			d.addEventListener("toggle", () => (d.open ? radioOpen.add(key) : radioOpen.delete(key)));
+			out.push(d);
+			body = d;
+		} else if (body) body.append(el);
+		else out.push(el);
+	}
+	return out;
 }
 
 // --- Identity (W2WFP, docs/spec/w2wfp.md 50) ---
@@ -1041,7 +1061,20 @@ function identityPart() {
 	} else {
 		rows.push(h("p", { class: "small muted" }, t("editor.ident.no_alias_" + cur.mode)));
 	}
-	const out = [h("h3", {}, t("editor.ident.title")), h("p", { class: "small muted" }, t("editor.ident.help")), tabs,
+	// the callsign the radio sends: the CW ID and APRS (never the radio name, w2wfp.md 50)
+	const cs = h("input", { type: "text", id: "ident-callsign", value: g.callsign ?? "", maxlength: CALLSIGN_MAX, spellcheck: "false",
+		autocapitalize: "characters" });
+	const cserr = h("span", { class: "small ed-err" });
+	cs.addEventListener("change", () => {
+		const v = cs.value.trim().toUpperCase();
+		if (!callsignOk(v)) return void (cserr.textContent = t("editor.ident.callsign_err", { max: CALLSIGN_MAX }));
+		cserr.textContent = "";
+		cs.value = v;
+		change(t("editor.undo.edit"), () => (S.model.general = { ...S.model.general, callsign: v }));
+	});
+	const csRow = h("div", { class: "form-grid ed-radio-form" }, h("div", { class: "form-row" }, h("label", { for: "ident-callsign" }, t("editor.ident.callsign")), cs,
+		h("span", { class: "small muted" }, t("editor.ident.callsign_help")), cserr));
+	const out = [h("h3", {}, t("editor.ident.title")), h("p", { class: "small muted" }, t("editor.ident.help")), csRow, tabs,
 		h("div", { class: "form-grid ed-radio-form ident-panel", role: "tabpanel" }, ...rows)];
 	// the zones' own values, when this mode's ID or alias is per zone
 	const zId = !!scope[cur.mode + "Id"], zAlias = !!(cur.alias && scope[aliasKey]);

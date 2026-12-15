@@ -10,6 +10,7 @@
 #include "aprs/aprs_int.h"
 #include "aprs/hdlc.h"
 #include "aprs/kiss.h"
+#include "codeplug/codeplug_ident.h"
 #include "board.h"
 #if CONFIG_APRS_RX
 #include "usbaudio/audio_mux.h"
@@ -259,7 +260,7 @@ bool aprs_to_codeplug(void)
 	return ok;
 }
 
-// Who we are: the debug link's test call, the settings' radio name, the codeplug's callsign; its first word, upper
+// Who we are: the debug link's test call, else Identity's callsign; its first word, upper
 // case, without an SSID (ours comes from the configuration). Reads storage: outside the lock
 void aprs_ax25_identity_from(const settings_t *st)
 {
@@ -269,13 +270,11 @@ void aprs_ax25_identity_from(const settings_t *st)
 	LOCK();
 	memcpy(name, aprs_s.test_call, sizeof(aprs_s.test_call));
 	UNLOCK();
+	// W2WFP (w2wfp.md 50): Identity's callsign, never the radio name, which is a label for the codeplug only
 	if (name[0] == '\0') {
-		memcpy(name, st->radio_name, SETTINGS_NAME_LEN);
-		name[SETTINGS_NAME_LEN] = '\0';
+		codeplug_callsign(name, sizeof name);
 	}
-	if (name[0] == '\0') {
-		codeplug_radio_name(name);
-	}
+	(void)st;
 	char call[AX25_CALL_LEN + 1];
 	size_t n = 0;
 	const char *p = name;

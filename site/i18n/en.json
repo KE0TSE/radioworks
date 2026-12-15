@@ -2374,7 +2374,7 @@
  "editor.general.dmr_id": "DMR ID",
  "editor.general.dmr_id_help": "Your own DMR ID from RadioID.net.",
  "editor.general.radio_name": "Radio Name",
- "editor.general.radio_name_help": "Your callsign. The radio sends it in Morse as the CW ID of a single frequency repeater channel. Set the talk alias under Identity.",
+ "editor.general.radio_name_help": "A name for this codeplug, to tell your files apart. It stays in the codeplug and is never transmitted. Your callsign goes under Identity.",
  "editor.general.boot1": "Boot Text Line 1",
  "editor.general.boot2": "Boot Text Line 2",
  "editor.general.group_hang": "Group Call Hang Time",
@@ -3393,5 +3393,8 @@
  "editor.rr.cats.none": "None",
  "editor.rr.sys.too_big_cats": "What's ticked is more than the radio holds: the first sites and talkgroups come in and the rest are left out. Untick the categories (counties, agencies) you don't need until this warning goes away.",
  "editor.err.bcast": "{mhz} MHz is FM broadcast: listen on the radio's FM radio (Menu > FM radio), not a channel.",
- "editor.bcast_removed": "{n} FM broadcast channels were removed: broadcast stations now play from the radio's FM radio (Menu > FM radio). Write the codeplug to remove them from the radio."
+ "editor.bcast_removed": "{n} FM broadcast channels were removed: broadcast stations now play from the radio's FM radio (Menu > FM radio). Write the codeplug to remove them from the radio.",
+ "editor.ident.callsign": "Callsign",
+ "editor.ident.callsign_help": "Sent as the CW ID of a single frequency repeater channel and as your APRS callsign. Letters, digits and /.",
+ "editor.ident.callsign_err": "Letters, digits and / only, at most {max}."
 }

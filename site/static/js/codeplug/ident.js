@@ -6,6 +6,7 @@
 //   0x8052 / 0x8053 / 0x8054 / 0x8055 each zone's DMR (u32) / NXDN (u16) / P25 (u32) / MDC (u16) ID, little endian,
 //          in zone order, cut after the last zone with one; 0 = the global ID
 //   0x8056 / 0x8057 each zone's DMR (16 bytes) / NXDN (14 bytes) alias, padded with NULs, the same order and cut
+//   0x8058 the callsign the CW ID and APRS send, A-Z 0-9 and /, at most 10; absent: no CW ID, APRS has no callsign
 // The global IDs stay where they were: the DMR ID (general.dmrId), the NXDN and P25 unit IDs (the modes' radio-wide
 // records, modeSettings), the MDC ID (general.mdcId) and the NXDN alias (general.nxdnAlias, nxdnalias.js).
 // In the model: general.identZone {dmrId, nxdnId, p25Id, mdcId, dmrAlias, nxdnAlias} (true: per zone),
@@ -18,6 +19,10 @@ import { NXDN_ALIAS_MAX } from "./nxdnalias.js";
 export const KEY_IDENT_ZONE = 0x8050;
 export const KEY_DMR_ALIAS = 0x8051;
 export const DMR_ALIAS_MAX = 16;
+export const KEY_CALLSIGN = 0x8058;
+export const CALLSIGN_MAX = 10;
+// A callsign as typed: letters upper case, digits and /, nothing else (the CW ID and APRS send it)
+export const callsignOk = (s) => s.length <= CALLSIGN_MAX && /^[A-Z0-9/]*$/.test(s);
 
 // The modes, in the scope key's bit order, with each one's per-zone key, width and ID range
 export const IDENT_IDS = [
@@ -65,7 +70,9 @@ export function decodeIdent(m, b) {
 	if (sv) for (let i = sv.length - 1; i >= 0; i--) scope = scope * 256 + sv[i];
 	const identZone = Object.fromEntries(SCOPE_KEYS.map((k, i) => [k, !!(scope & (1 << i))]));
 	const da = getValue(entries, KEY_DMR_ALIAS);
-	m.general = { ...m.general, identZone, dmrAlias: da && da.length ? text(da.subarray(0, DMR_ALIAS_MAX)) : null };
+	const cs = getValue(entries, KEY_CALLSIGN);
+	m.general = { ...m.general, identZone, dmrAlias: da && da.length ? text(da.subarray(0, DMR_ALIAS_MAX)) : null,
+		callsign: cs && cs.length ? text(cs.subarray(0, CALLSIGN_MAX)).trim().toUpperCase() : "" };
 	const zones = m.zones || [];
 	for (const z of zones) z.ident = emptyIdent();
 	for (const d of IDENT_IDS) {
@@ -107,6 +114,8 @@ export function encodeIdent(m, b, zoneMax) {
 	put(KEY_IDENT_ZONE, scope ? Uint8Array.of(scope) : null);
 	const da = (g.dmrAlias ?? "").slice(0, DMR_ALIAS_MAX);
 	put(KEY_DMR_ALIAS, da && identAliasOk(da, DMR_ALIAS_MAX) ? Uint8Array.from(da, (ch) => ch.charCodeAt(0)) : null);
+	const cs = (g.callsign ?? "").trim().toUpperCase();
+	put(KEY_CALLSIGN, cs && callsignOk(cs) ? Uint8Array.from(cs, (ch) => ch.charCodeAt(0)) : null);
 	// a zone's values are kept whether or not the scope is on, so turning it off and on again loses nothing
 	for (const d of IDENT_IDS) {
 		const ids = zones.map((z) => {

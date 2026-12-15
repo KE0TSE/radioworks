@@ -80,3 +80,16 @@ int codeplug_ident_alias(codeplug_ident_mode_t mode, char *out, uint16_t cap)
 		out[n] = '\0';
 	return n;
 }
+
+int codeplug_callsign(char *out, uint16_t cap)
+{
+	uint16_t max = cap - 1u < CODEPLUG_CALLSIGN_MAX ? (uint16_t)(cap - 1u) : CODEPLUG_CALLSIGN_MAX;
+	int n;
+
+	if (cap == 0)
+		return 0;
+	n = codeplug_kv_get(CODEPLUG_KEY_W2_CALLSIGN, out, max);
+	n = n <= 0 ? 0 : (int)strnlen(out, (size_t)(n < max ? n : max));
+	out[n] = '\0';
+	return n;
+}

@@ -299,7 +299,17 @@ int codeplug_kv_get_at(uint16_t key, uint16_t offset, void *buf, uint16_t max)
 	return -1;
 }
 
-int codeplug_kv_get(uint16_t key, void *buf, uint16_t max) { (void)key; (void)buf; (void)max; return -1; }
+// W2WFP: the callsign is Identity's (key 0x8058), never the radio name (w2wfp.md 50): cp_name stands in for it
+int codeplug_kv_get(uint16_t key, void *buf, uint16_t max)
+{
+	size_t n = strlen(cp_name);
+	if (key != CODEPLUG_KEY_W2_CALLSIGN || n == 0)
+		return -1;
+	if (n > max)
+		n = max;
+	memcpy(buf, cp_name, n);
+	return (int)n;
+}
 bool codeplug_kv_write(const codeplug_kv_op_t *ops, uint8_t n) { (void)ops; (void)n; return false; }
 void storage_lock(void) {}
 void storage_unlock(void) {}
@@ -328,7 +338,8 @@ bool codeplug_zone(uint16_t i, zone_t *out)
 	*out = zone;
 	return true;
 }
-void codeplug_radio_name(char out[CODEPLUG_NAME_LEN + 1]) { memcpy(out, cp_name, sizeof(cp_name)); }
+// The radio name is a label: a test that found its callsign here would mean the name went on the air
+void codeplug_radio_name(char out[CODEPLUG_NAME_LEN + 1]) { strcpy(out, "NAMEONLY"); }
 bool codeplug_aprs(uint8_t n, codeplug_aprs_t *out)
 {
 	memset(out, 0, sizeof(*out));
