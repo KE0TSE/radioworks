@@ -355,18 +355,15 @@ static void burst_switch(void)
 		raw_gmsk_fm = true;
 		fd6818_set_freq(&fd, synth_hz(tx_hz));
 		fd6818_set_rx_tone(&fd, FD6818_TONE_NONE, 0);
+		// As an FM transmission keys (radio's tx path below): the variant's 0x40 word plus the band's calibration
+		// byte, then the TX state and the TX audio word (0x50) unmuted
 		fd6818_fm_tx_prepare(&fd);
-		if (rf_b && bf_cal_valid()) {
-			fd6818_write(&fd, FD6818_REG_BAND_B, (uint16_t)(FD_REG40_BASE + bf_cal_tx_byte(tx_hz, BF_ROW_REG40)));
+		if (bf_cal_valid()) {
+			fd6818_fm_tx_cal(&fd, bf_cal_tx_byte(tx_hz, BF_ROW_REG40));
 		}
 		fd6818_set_bandwidth(&fd, fm_bw_reg(RADIO_BW_12K5));
-		if (rf_b) {
-			fd6818_write(&fd, FD_REG_TX_AUX, FD_TX_AUX_FM_PRE);
-		}
 		fd6818_set_state(&fd, FD6818_STATE_TX);
-		if (rf_b) {
-			fd6818_write(&fd, FD_REG_TX_AUX, FD_TX_AUX_FM);
-		}
+		fd6818_tx_audio(&fd, true);
 		return;
 	}
 #endif
@@ -445,6 +442,7 @@ static void burst_off(hrc_rfburst_wait_fn wait)
 		raw_gmsk_fm = false;
 		// Retuned even on simplex: the receive band word back
 		fd6818_set_freq(&fd, synth_hz(rx_hz));
+		fd6818_tx_audio(&fd, false);	// muted, as an FM transmission ends
 		fd6818_set_bandwidth(&fd, fd.variant->bw_dmr);
 		fd6818_set_state(&fd, FD6818_STATE_RX);
 		lna(rx_hz, true);
