@@ -4,6 +4,7 @@
 #include <string.h>
 #include "config.h"
 #include "p25/p25_codeplug.h"
+#include "codeplug/codeplug_ident.h"
 #include "codeplug/codeplug_tag.h"
 #include "codeplug/codeplug_records.h"
 
@@ -61,6 +62,10 @@ uint32_t p25_unit_id_decode(const uint8_t *b, int len, uint32_t dmr_id)
 uint32_t p25_radio_unit_id(uint32_t dmr_id)
 {
 	uint8_t b[8];
+	uint32_t zone = codeplug_ident_id(CODEPLUG_IDENT_P25);	// W2WFP: the zone's own first (w2wfp.md 50)
+
+	if (zone >= 1u && zone <= P25_CP_UNIT_MAX)
+		return zone;
 	return p25_unit_id_decode(b, codeplug_mode_settings(CODEPLUG_KIND_P25, b, sizeof b), dmr_id);
 }
 
@@ -74,7 +79,7 @@ static uint32_t unit_id(const channel_t *ch, uint32_t own)
 	if (own >= 1u && own <= P25_CP_UNIT_MAX) {
 		return own;
 	}
-	return p25_radio_unit_id(codeplug_dmr_id());
+	return p25_radio_unit_id(codeplug_own_dmr_id());
 }
 
 // The talk target from the record's contact (2): a group, a unit, all call; none = talk group 1

@@ -22,6 +22,8 @@ static const uint8_t fn_action[KEYFN_COUNT] = {
 	[KEYFN_NIGHT] = ACT_NIGHT,
 	[KEYFN_SCAN_MODE] = ACT_SCAN_MODE,
 	[KEYFN_BRIGHT_DARK] = ACT_BRIGHT_DARK,
+	[KEYFN_SCAN_SKIP] = ACT_SCAN_SKIP,
+	[KEYFN_MONITOR_TOGGLE] = ACT_MONITOR_TOGGLE, [KEYFN_SPLIT] = ACT_SPLIT,
 };
 
 bool keyassign_allowed(uint8_t fn, bool hold)

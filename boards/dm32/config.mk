@@ -30,6 +30,9 @@ DM32_FB_BYTES := $(shell echo $$(( (240 - $(CONFIG_DISPLAY_INSET_LEFT) - $(CONFI
 MCU_DEFS += -DGFX_FB_BYTES=$(DM32_FB_BYTES)u
 # W2WFP (docs/spec/w2wfp.md 16): the RadioWorks start screen's mark, 1.6 KB of flash
 MCU_DEFS += -DW2WFP_LOGO=1
+# USRP voice over UDP: received audio alone is 352 B every 20 ms (about 17.6 KB/s before PPP, IP and UDP headers),
+# more than the programming cable's 115200 baud PPP link carries (about 11.5 KB/s each way)
+CONFIG_NET_USRP ?= n
 # VOX reads the microphone level through hal_power_t.mic_level, which this board doesn't have yet
 CONFIG_VOX ?= n
 # The platform's three TCP connections; a fourth costs about 1.4 KB of main RAM. ci's maximal configuration has
@@ -42,8 +45,25 @@ BOARD_NOT_WRITTEN += VOX	# no hal_power_t.mic_level hook yet
 BOARD_NOT_WRITTEN += AUDIO_PROBE	# no board.audio_tap yet
 # W2WFP display styles (docs/spec/w2wfp.md 30): Home as Tactical or Future, in Bright or Dark mode
 CONFIG_W2_STYLES ?= y
+# W2WFP: Tactical and Modern only (w2wfp.md 30); spoken channel, zone and mode (w2wfp.md 51)
+CONFIG_W2_STYLE_STANDARD ?= n
+CONFIG_VOICE_PROMPTS ?= y
 # W2WFP (Will, 2026-11-29): no MMDVM hotspot mode or split duplex repeater: unused here, and they cost about 34 KB of
 # flash and 12 KB of RAM that new features need
 CONFIG_HOTSPOT ?= n
 # W2WFP audio (docs/spec/w2wfp.md 36): EQ styles and receive sensitivity
 CONFIG_W2_AUDIO ?= y
+BOARD_NOT_WRITTEN += NET_USRP	# USRP's 8 kHz PCM both ways needs more than the host link's 115200 baud
+BOARD_UNSUPPORTED += SPEAKER_SELECT	# no speaker besides the one in the radio
+# Bench knobs, both on the classic RF section: DM32_DMR_AF_RX_GAIN (radio_dm32.c: the modem's AF receive gain, RF_MODE
+# bits 23:16, 0-255) and DM32_DMR_AF_LEVEL (the FD6818's AF level into the modem in DMR, 0x48 bits 3:0, 0-15; the
+# driver's FD6818_DMR_AF_LEVEL). A value out of range stops the build
+ifneq ($(DM32_DMR_AF_RX_GAIN),)
+MCU_DEFS += -DDM32_DMR_AF_RX_GAIN=$(DM32_DMR_AF_RX_GAIN)
+endif
+ifneq ($(DM32_DMR_AF_LEVEL),)
+MCU_DEFS += -DFD6818_DMR_AF_LEVEL=$(DM32_DMR_AF_LEVEL)
+endif
+# W2WFP: upstream's DMR AES-256 voice stays out of RadioWorks' public builds; encryption ships only in the private E
+# line. Turn it on there with CONFIG_DMR_AES=y
+CONFIG_DMR_AES ?= n

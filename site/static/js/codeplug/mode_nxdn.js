@@ -97,6 +97,8 @@ export const nxdnKind = {
 		{ key: "rtch", label: "editor.nxdn.frame_type", type: "select", options: () => [[false, "editor.nxdn.frame_rdch"], [true, "editor.nxdn.frame_rtch"]],
 			help: "editor.nxdn.frame_help" },
 	],
+	// a transmit key picked: the channel transmits scrambled (Clear: not)
+	encryptsTx: (c, p) => p?.txKeyId != null,
 	validate(c, p, problem) {
 		targetRange(c, problem);
 		if (p?.txKeyId != null && !this.txKeyOptions(c).includes(p.txKeyId))
@@ -136,7 +138,7 @@ export const nxdnSystem = {
 		max: 64,
 		columns: [
 			{ key: "id", label: "editor.nxdn.key_id", type: "int", min: 0, max: RAN_MAX },
-			{ key: "seed", label: "editor.nxdn.seed", type: "int", min: 1, max: SEED_MAX },
+			{ key: "seed", label: "editor.nxdn.seed", type: "int", min: 1, max: SEED_MAX, secret: true },
 		],
 		decode(v) {
 			if (v.length !== 7 || v[1] !== SCRAMBLER) return null;

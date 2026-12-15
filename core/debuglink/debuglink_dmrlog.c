@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
-// The DMR receive log on the debug link (DL_CMD_DMRLOG, docs/spec/debuglink.md 3.31): every non-voice burst the modem
+// The DMR receive log on the debug link (DL_CMD_DMRLOG, docs/spec/debuglink.md 3.32): every non-voice burst the modem
 // hands the call stack (CSBKs, headers, data blocks, LC headers and terminators), any color code, either slot, raw as
 // received, for a host to record a control channel it has no decoder for. Only listens. The stack's task writes the
 // ring, the debug link task reads it: one producer, one consumer. Its memory comes from the RTOS heap only while on.

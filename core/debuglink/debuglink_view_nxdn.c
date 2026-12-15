@@ -7,6 +7,7 @@
 #include "debuglink/debuglink.h"
 #if CONFIG_NXDN
 #include "radio/radio_nxdn.h"
+#include "nxdn/nxdn.h"
 #endif
 
 void debuglink_view_nxdn(const radio_view_t *v, dl_text_t *t)
@@ -46,10 +47,81 @@ void debuglink_view_nxdn(const radio_view_t *v, dl_text_t *t)
 		(unsigned)c.voice);
 	dl_text(t, "nxdn.voice_held=%u\nnxdn.fec_bits=%u\nnxdn.ran_rejects=%u\nnxdn.rx_chunks=%u\n",
 		(unsigned)c.voice_held, (unsigned)c.fec_bits, (unsigned)c.ran_rejects, (unsigned)c.rx_chunks);
-	dl_text(t, "nxdn.tx_underruns=%u\nnxdn.tx_syms=%u\n", (unsigned)c.tx_underruns, (unsigned)c.tx_syms);
+	dl_text(t, "nxdn.tx_underruns=%u\nnxdn.tx_syms=%u\nnxdn.tx_failed=%u\n", (unsigned)c.tx_underruns,
+		(unsigned)c.tx_syms, (unsigned)c.tx_failed);
+	// A radio whose modem plays the voice (dmr.modem_voice=1): its frames bypass the voice path's voice.rx_* counters
+	dl_text(t, "nxdn.modem_frames=%u\nnxdn.modem_refused=%u\nnxdn.modem_tx_frames=%u\n", (unsigned)c.modem_frames,
+		(unsigned)c.modem_refused, (unsigned)c.modem_tx_frames);
 #else
 	(void)v;
 	dl_text(t, "nxdn.built=0\n");
+#endif
+}
+
+// W2WFP (w2wfp.md 23.1): the messages heard other than VCALL and IDLE, oldest first, one line each:
+// nxdn_msg.N=from,lich,hits,hex (from 1 a FACCH1 outside a superframe, 2 a FACCH1 in one, 3 a superframe's SACCH;
+// lich ff: placed without one). nxdn_msg.lichs: the LICH values that reached the call layer, in hex
+void debuglink_view_nxdn_msg(dl_text_t *t)
+{
+#if CONFIG_NXDN
+	nxdn_msglog_t e;
+	uint8_t lichs[16];
+	uint8_t n = nxdn_msglog_get(0, &e);
+
+	dl_text(t, "nxdn_msg.built=1\nnxdn_msg.total=%u\nnxdn_msg.count=%u\n", (unsigned)nxdn_msglog_total(), n);
+	for (uint8_t i = 0; i < n; i++) {
+		char hex[2 * NXDN_FACCH1_BYTES + 1];
+
+		nxdn_msglog_get(i, &e);
+		for (uint8_t k = 0; k < e.len; k++) {
+			static const char digits[] = "0123456789abcdef";
+			hex[2 * k] = digits[e.msg[k] >> 4];
+			hex[2 * k + 1] = digits[e.msg[k] & 15];
+		}
+		hex[2 * e.len] = 0;
+		dl_text(t, "nxdn_msg.%u=%u,%02x,%u,%s\n", i, e.from, e.lich, e.hits, hex);
+	}
+	nxdn_msglog_lichs(lichs);
+	dl_text(t, "nxdn_msg.lichs=");
+	for (uint16_t l = 0; l < 128; l++) {
+		if (lichs[l >> 3] & (1u << (l & 7)))
+			dl_text(t, "%02x ", l);
+	}
+	dl_text(t, "\n");
+#else
+	dl_text(t, "nxdn_msg.built=0\n");
+#endif
+}
+
+// W2WFP (w2wfp.md 23.1): the frames dropped though their LICH is clean: nxdn_raw.lichs (hex), then each kept one,
+// nxdn_raw.N=lich,hex (48 bytes: the 192 symbols as dibits, four to a byte, first in the high bits)
+void debuglink_view_nxdn_raw(dl_text_t *t)
+{
+#if CONFIG_NXDN
+	uint8_t lichs[16], b[NXDN_FRAME_BYTES], lich = 0;
+	uint8_t n = nxdn_rawlog_get(0, &lich, b);
+
+	nxdn_rawlog_lichs(lichs);
+	dl_text(t, "nxdn_raw.built=1\nnxdn_raw.lichs=");
+	for (uint16_t l = 0; l < 128; l++) {
+		if (lichs[l >> 3] & (1u << (l & 7)))
+			dl_text(t, "%02x ", l);
+	}
+	dl_text(t, "\nnxdn_raw.count=%u\n", n);
+	for (uint8_t i = 0; i < n; i++) {
+		static const char digits[] = "0123456789abcdef";
+		char hex[2 * NXDN_FRAME_BYTES + 1];
+
+		nxdn_rawlog_get(i, &lich, b);
+		for (uint8_t k = 0; k < NXDN_FRAME_BYTES; k++) {
+			hex[2 * k] = digits[b[k] >> 4];
+			hex[2 * k + 1] = digits[b[k] & 15];
+		}
+		hex[2 * NXDN_FRAME_BYTES] = 0;
+		dl_text(t, "nxdn_raw.%u=%02x,%s\n", i, lich, hex);
+	}
+#else
+	dl_text(t, "nxdn_raw.built=0\n");
 #endif
 }
 
@@ -57,5 +129,7 @@ void debuglink_nxdn_reset(void)
 {
 #if CONFIG_NXDN
 	radio_nxdn_reset_stats();
+	nxdn_msglog_clear();
+	nxdn_rawlog_clear();
 #endif
 }

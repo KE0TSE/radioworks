@@ -22,6 +22,7 @@
 #include "settings/settings.h"
 #include "radio/ref_trim.h"
 #include "storage/storage.h"
+#include "crash/crash.h"
 #include "codeplug/codeplug.h"
 #include "codeplug/codeplug_kv.h"
 #include "codeplug/codeplug_keys.h"
@@ -40,6 +41,10 @@
 #endif
 #if CONFIG_ZONE_SHARE
 #include "dmr/zone_share_api.h"
+#endif
+#if CONFIG_DMR_AES
+#include "codeplug/codeplug_records.h"
+#include "dmr/dmrAes.h"
 #endif
 #if CONFIG_DMR_PRIVACY
 #include "dmr/dmrPrivacy.h"
@@ -199,6 +204,12 @@ static __attribute__((noinline)) int32_t setting_get_radio(uint8_t id)
 	case UI_SET_SCAN_TONE:
 		radio_get_settings(&rs);
 		return id == UI_SET_TALK_PERMIT ? rs.talk_permit : rs.scan_beep;
+	case UI_SET_ZONE_TOP_TONE:
+		radio_get_settings(&rs);
+		return rs.zone_top_beep;
+	case UI_SET_VOICE_PROMPTS:
+		radio_get_settings(&rs);
+		return rs.voice_prompts;
 #if CONFIG_SIG_TONES
 	case UI_SET_SIG_DMR ... UI_SET_SIG_DMR_LAST:
 		radio_get_settings(&rs);
@@ -246,6 +257,8 @@ static __attribute__((noinline)) int32_t setting_get_flash(uint8_t id)
 		return radio_volume_step(SETTINGS_FIELD(volume));
 	case UI_SET_KNOB_WHEN_LOCKED:
 		return (SETTINGS_FIELD(sound_flags) & SETTINGS_KNOB_LOCK) == 0;	// stored as the lock, shown as the knob working
+	case UI_SET_HANDSET_SPK:
+		return (SETTINGS_FIELD(sound_flags) & SETTINGS_SOUND_HANDSET_SPK) != 0;
 	case UI_SET_BRIGHTNESS: {
 		uint8_t brightness = SETTINGS_FIELD(brightness);
 		return brightness >= 10 && brightness <= 100 ? brightness : 100;
@@ -253,6 +266,10 @@ static __attribute__((noinline)) int32_t setting_get_flash(uint8_t id)
 	case UI_SET_SQUELCH: {
 		uint8_t squelch = SETTINGS_FIELD(squelch);
 		return squelch <= 9 ? squelch : ui_svc_ram_get(id);
+	}
+	case UI_SET_MASTER_POWER: {
+		uint8_t power = SETTINGS_FIELD(master_power);
+		return power < board.power_count ? power : board.power_default;
 	}
 #if CONFIG_RX_EXT
 	case UI_SET_RX_EXT:
@@ -307,6 +324,8 @@ static __attribute__((noinline)) int32_t setting_get_flash(uint8_t id)
 	}
 	case UI_SET_GPS:
 		return SETTINGS_FIELD(gps) != 0;
+	case UI_SET_BLUETOOTH:
+		return SETTINGS_FIELD(bt_off) == 0;
 	case UI_SET_POS_FORMAT: {
 		uint8_t format = SETTINGS_FIELD(pos_format);
 		return format <= 2 ? format : 0;
@@ -512,6 +531,8 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 	case UI_SET_REPLY_S:
 	case UI_SET_TALK_PERMIT:
 	case UI_SET_SCAN_TONE:
+	case UI_SET_ZONE_TOP_TONE:
+	case UI_SET_VOICE_PROMPTS:
 #if !CONFIG_SIG_TONES
 	case UI_SET_SIG_DMR ... UI_SET_SIG_STEP:	// nothing to set in this build (the menu has no row)
 #endif
@@ -557,6 +578,11 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 		st = settings_begin();
 		st->ui_flags = (uint8_t)(value != 0 ? st->ui_flags & ~SETTINGS_UI_NO_VIBRATE :
 					 st->ui_flags | SETTINGS_UI_NO_VIBRATE);
+		settings_end(hal_millis());
+		return true;
+	case UI_SET_BLUETOOTH:
+		st = settings_begin();
+		st->bt_off = value == 0;
 		settings_end(hal_millis());
 		return true;
 	case UI_SET_THEME:
@@ -665,6 +691,12 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 							st->sound_flags & ~SETTINGS_KNOB_LOCK);
 		settings_end(hal_millis());
 		return true;
+	case UI_SET_HANDSET_SPK:	// ui_svc_apply hands it to radio/speaker_out.h
+		st = settings_begin();
+		st->sound_flags = (uint8_t)(value != 0 ? st->sound_flags | SETTINGS_SOUND_HANDSET_SPK :
+							st->sound_flags & ~SETTINGS_SOUND_HANDSET_SPK);
+		settings_end(hal_millis());
+		return true;
 	case UI_SET_VOLUME:
 		st = settings_begin();
 		st->volume = radio_volume_stored((uint8_t)clamp16(value, 0, RADIO_VOLUME_MAX));
@@ -681,6 +713,14 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 		st->squelch = (uint8_t)(value < 0 ? 0 : value > 9 ? 9 : value);
 		settings_end(hal_millis());
 		radio_req_reload();	// the default squelch is a preference the radio core reads on reload
+		return true;
+	case UI_SET_MASTER_POWER:
+		if (board.power_count == 0)
+			return false;
+		st = settings_begin();
+		st->master_power = (uint8_t)clamp16(value, 0, board.power_count - 1);
+		settings_end(hal_millis());
+		radio_req_reload();	// so is the power of channels set to the radio's
 		return true;
 #if CONFIG_RX_EXT
 	case UI_SET_RX_EXT:
@@ -902,6 +942,35 @@ static struct {
 // ui_svc_codeplug_answer). While one is held no other write starts (job_busy), so the job struct keeps what the held
 // write needs. An index into this table, not a pointer: no RAM of its own (some radios have none to spare)
 static void save_channel_job(void *ctx);
+#if CONFIG_DMR_AES && CONFIG_CHANNEL_EDIT
+void ui_svc_next_aes_key(channel_t *c)
+{
+	// Step through system/PI key ID in numeric order. Read only the public record headers.
+	uint32_t current = c->kind == CODEPLUG_KIND_DMR_AES ? (uint32_t)c->system * 256 + c->aes_ref : 0;
+	uint32_t best = 0x10000u;
+	codeplug_kv_cursor_t cursor;
+	uint8_t hdr[CODEPLUG_TRAFFIC_HDR];
+	uint16_t record;
+	int len;
+	codeplug_kv_begin(&cursor, CODEPLUG_KEY_TRAFFIC, CODEPLUG_KEY_TRAFFIC + 1023);
+	while ((len = codeplug_kv_next(&cursor, &record, hdr, sizeof hdr)) >= 0) {
+		if (len != CODEPLUG_TRAFFIC_HDR + DMR_AES_KEY_BYTES || hdr[0] == CODEPLUG_SYSTEM_NONE ||
+		    hdr[1] != DMR_AES_ALG_AES256 || hdr[3] != 0)
+			continue;
+		uint32_t rank = (uint32_t)hdr[0] * 256 + hdr[2] + 1;
+		if (rank > current && rank < best) {
+			codeplug_system_t sys;
+			uint8_t block[CODEPLUG_SYS_HDR];
+			if (codeplug_system(hdr[0], &sys, block, 0) >= 0 && sys.type == CODEPLUG_SYSTYPE_DMR_AES)
+				best = rank;
+		}
+	}
+	c->kind = best == 0x10000u ? CODEPLUG_KIND_NONE : CODEPLUG_KIND_DMR_AES;
+	c->system = best == 0x10000u ? CODEPLUG_SYSTEM_NONE : (uint8_t)((best - 1) >> 8);
+	c->aes_ref = best == 0x10000u ? 0 : (uint16_t)(1u + ((best - 1) & 255));
+}
+#endif
+
 static void write_channel_job(void *ctx);
 static void name_job(void *ctx);
 #if CONFIG_DMR
@@ -1368,7 +1437,11 @@ static void write_channel_job(void *ctx)
 #endif
 	if (!done && !air_save_now(job.channel, &job.now, &ok))
 		ok = codeplug_set_channel(job.channel, &job.now) &&
-		     (job.now.kind == CODEPLUG_KIND_NONE || from == 0 || from == job.channel ||
+		     (job.now.kind == CODEPLUG_KIND_NONE ||
+#if CONFIG_DMR_AES
+		      (job.now.kind == CODEPLUG_KIND_DMR_AES && job.now.aes_ref) ||
+#endif
+		      from == 0 || from == job.channel ||
 		      codeplug_tag_copy(from, job.channel, &job.now));
 	if (!ok) {
 		save_failed(TRN(STORE_ERR_CODEPLUG_WRITE, "Couldn't write the codeplug: not saved"));
@@ -1568,7 +1641,8 @@ static void factory_reset_job(void *ctx)
 	settings_end(hal_millis());
 	codeplug_accept(false);
 	bool saved = settings_flush();
-	storage_native_t n = storage_native_erase();
+	// A detour's hold saves nothing (settings_flush false): no erase then, never half a reset
+	storage_native_t n = settings_held() ? STORAGE_NATIVE_FAILED : storage_native_erase();
 	if (!saved && storage_ready()) {
 		save_failed(TRN(STORE_ERR_RESET_SETTINGS, "Reset: the settings couldn't be saved"));
 		return;
@@ -1578,7 +1652,7 @@ static void factory_reset_job(void *ctx)
 		return;
 	}
 	if (board.system != NULL && board.system->reboot != NULL) {
-		board.system->reboot(HAL_REBOOT_NORMAL);	// does not return when it works
+		(void)crash_reboot(board.system, HAL_REBOOT_NORMAL, CRASH_WHY_SETTINGS_RESET);	// returns only when it failed
 	}
 	radio_req_reload();	// no restart: the radio core takes the defaults now
 }
@@ -1643,6 +1717,7 @@ static uint16_t key_slots[KEYASSIGN_SLOTS];
 static uint16_t key_job_slots[KEYASSIGN_SLOTS];	// what the job writes (filled only while no job is pending)
 static uint32_t key_serial;
 static bool key_loaded, key_dirty;
+static bool key_ab;	// the map key_apply handed the input task has an A/B key
 
 static void key_apply(void)
 {
@@ -1651,6 +1726,19 @@ static void key_apply(void)
 	keyassign_build(board.keymap, n, board.side_keys, board.side_key_count, key_slots, map);
 	keyassign_build_home(map, n, board.home_keys, board.home_key_count, board.side_key_count, key_slots);
 	input_set_keymap(map);
+	key_ab = false;
+	for (uint8_t i = 0; i < n; i++)
+		key_ab = key_ab || map[i].short_action == ACT_AB || map[i].long_action == ACT_AB;
+}
+
+bool ui_svc_ab_key(void)
+{
+	if (key_loaded)
+		return key_ab;
+	for (uint8_t i = 0; i < board.keymap_len; i++)	// not loaded yet: the board's
+		if (board.keymap[i].short_action == ACT_AB || board.keymap[i].long_action == ACT_AB)
+			return true;
+	return false;
 }
 
 // W2WFP (docs/spec/w2wfp.md 3): Up / Down on Home and the auto lock from the codeplug's settings area, taken when a

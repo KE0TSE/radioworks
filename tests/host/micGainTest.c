@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // The mic gain setting (core/radio/mic_gain.c, docs/spec/radio-features.md 3.6): a step 0..10 goes to the board's
-// hal_radio_t.mic_gain as a dB offset with DMR's sample scaling left at unity, or, without the hook, to the sample
-// scaling alone
+// hal_radio_t.mic_gain as a dB offset with the PCM gain before the encoders left at unity, or, without the hook, to the
+// PCM gain alone; a board's hal_radio_t.mic_pcm_db adds to the PCM gain at every step. DMR and P25 get the same
+// PCM gain
 #include <stdio.h>
 #include "radio/mic_gain.h"
 #include "dmr/ambe/ambeVoice.h"
 #include "radio/voice_audio.h"
+#include "p25/p25Voice.h"
+#include "dsp/miclimit.h"
 
 static int failures;
 
@@ -15,10 +18,9 @@ static int failures;
 static hal_radio_t radio;
 const board_t board = { .radio = &radio };
 
-static int hook_calls, ambe_calls;
+static int hook_calls, ambe_calls, p25_calls;
 static int8_t hook_db;
-static uint8_t ambe_step = 0xFF;
-static int8_t ambe_db = 99;
+static uint16_t ambe_q8, p25_q8;
 
 static void hook(int8_t db)
 {
@@ -26,16 +28,16 @@ static void hook(int8_t db)
 	hook_db = db;
 }
 
-void ambeVoiceSetMicGain(uint8_t step)
+void ambeVoiceSetMicGainQ8(uint16_t q8)
 {
 	ambe_calls++;
-	ambe_step = step;
+	ambe_q8 = q8;
 }
 
-void ambeVoiceSetMicGainDb(int8_t db)
+void p25VoiceSetMicGainQ8(uint16_t q8)
 {
-	ambe_calls++;
-	ambe_db = db;
+	p25_calls++;
+	p25_q8 = q8;
 }
 
 int main(void)
@@ -44,36 +46,60 @@ int main(void)
 	CHECK(mic_gain_offset_db(0) == -10 && mic_gain_offset_db(5) == 0 && mic_gain_offset_db(10) == 10);
 	CHECK(mic_gain_offset_db(7) == 4 && mic_gain_offset_db(200) == 10);
 
-	// No board hook: DMR scales the samples by the step
+	// No board hook: the step scales the PCM before the encoders (DMR's, pushed)
 	CHECK(!mic_gain_on_board() && mic_gain_available());
+	CHECK(radio_mic_pcm_db() == 0 && radio_mic_pcm_q8() == MICLIMIT_UNITY);
 	radio_set_mic_gain(8);
-	CHECK(ambe_step == 8 && hook_calls == 0 && radio_mic_gain() == 8);
+	CHECK(ambe_q8 == miclimit_db_q8(6) && hook_calls == 0 && radio_mic_gain() == 8);
+	CHECK(radio_mic_pcm_db() == 6 && radio_mic_pcm_q8() == ambe_q8);
+	radio_set_mic_gain(0);
+	CHECK(ambe_q8 == miclimit_db_q8(-10) && radio_mic_pcm_db() == -10);
 	// W2WFP: Mic sensitivity adds 6 dB either way to the step's offset; Medium sends the step as before
+	radio_set_mic_gain(8);
 	CHECK(radio_mic_sens() == MIC_SENS_MEDIUM && mic_sens_db(MIC_SENS_LOW) == -6 && mic_sens_db(MIC_SENS_HIGH) == 6);
 	radio_set_mic_sens(MIC_SENS_HIGH);
-	CHECK(ambe_db == 12 && radio_mic_sens() == MIC_SENS_HIGH);
+	CHECK(radio_mic_pcm_db() == 12 && ambe_q8 == miclimit_db_q8(12) && radio_mic_sens() == MIC_SENS_HIGH);
 	radio_set_mic_gain(0);
-	CHECK(ambe_db == -4);
+	CHECK(radio_mic_pcm_db() == -4);
 	radio_set_mic_sens(MIC_SENS_LOW);
-	CHECK(ambe_db == -16);
+	CHECK(radio_mic_pcm_db() == -16 && ambe_q8 == miclimit_db_q8(-16));
 	radio_set_mic_sens(9);		// unknown: Medium
-	CHECK(radio_mic_sens() == MIC_SENS_MEDIUM && ambe_step == 0);
+	CHECK(radio_mic_sens() == MIC_SENS_MEDIUM && radio_mic_pcm_db() == -10);
 	CHECK(voice_gain_q8(0) == 256 && voice_gain_q8(6) == 511 && voice_gain_q8(-6) == 128 && voice_gain_q8(40) == 1617);
-	radio_set_mic_gain(8);
-	ambe_calls = 1;
+
+	// A quiet board (12 dB, as one radio has): its gain at the middle step, the step around it
+	radio.mic_pcm_db = 12;
+	radio_set_mic_gain(MIC_GAIN_UNITY);
+	CHECK(radio_mic_pcm_db() == 12 && ambe_q8 == miclimit_db_q8(12) && ambe_q8 > 1000);
+	radio_set_mic_gain(MIC_GAIN_STEPS);
+	CHECK(radio_mic_pcm_db() == 22 && ambe_q8 == miclimit_db_q8(22));
+	radio_set_mic_gain(0);
+	CHECK(radio_mic_pcm_db() == 2 && ambe_q8 == miclimit_db_q8(2));
+	radio.mic_pcm_db = 0;
 
 	// The board's gain: the offset to the board, the samples at unity (not the step twice)
 	radio.mic_gain = hook;
 	CHECK(mic_gain_on_board());
 	radio_set_mic_gain(8);
-	CHECK(hook_calls == 1 && hook_db == 6 && ambe_step == MIC_GAIN_UNITY);
+	CHECK(hook_calls == 1 && hook_db == 6 && ambe_q8 == MICLIMIT_UNITY && radio_mic_pcm_db() == 0);
 	radio_set_mic_gain(0);
-	CHECK(hook_calls == 2 && hook_db == -10 && ambe_step == MIC_GAIN_UNITY && radio_mic_gain() == 0);
+	CHECK(hook_calls == 2 && hook_db == -10 && ambe_q8 == MICLIMIT_UNITY && radio_mic_gain() == 0);
 	radio_set_mic_gain(42);		// clamped
 	CHECK(hook_calls == 3 && hook_db == 10 && radio_mic_gain() == MIC_GAIN_STEPS);
-	CHECK(ambe_calls == 4);
+	// The board's hook and a PCM gain together: the step in the board's path, only the board's dB on the PCM
+	radio.mic_pcm_db = 4;
+	radio_set_mic_gain(8);
+	CHECK(hook_db == 6 && radio_mic_pcm_db() == 4 && ambe_q8 == miclimit_db_q8(4));
+	CHECK(ambe_calls == 14);	// 11 steps and 3 sensitivity changes (W2WFP)
 	radio_set_mic_sens(MIC_SENS_LOW);	// the board gets the sum
-	CHECK(hook_calls == 4 && hook_db == 4 && ambe_step == MIC_GAIN_UNITY);
+	CHECK(hook_db == 0 && radio_mic_pcm_db() == 4);
+	radio_set_mic_sens(MIC_SENS_MEDIUM);
+	// P25 was given what DMR was at every call: a quiet board's mic_pcm_db reaches its encoder too
+	CHECK(p25_calls == ambe_calls && p25_q8 == ambe_q8);
+	radio.mic_gain = NULL;
+	radio.mic_pcm_db = 12;
+	radio_set_mic_gain(MIC_GAIN_UNITY);
+	CHECK(p25_q8 == miclimit_db_q8(12) && p25_q8 == ambe_q8);
 
 	if (failures) {
 		printf("micGainTest: %d failures\n", failures);

@@ -5,6 +5,7 @@
 // channel's (parity, RF channel type, all outer symbols) and drops frames of another RAN (a SACCH whose CRC holds).
 // Section numbers are NXDN TS 1-A's.
 
+#include <string.h>
 #include "nxdn.h"
 
 #include "../air/air_syms.h"
@@ -47,6 +48,49 @@ static bool lich_clean(const air_frame_t *f)
 	return inner <= LICH_INNER_MAX;
 }
 
+// W2WFP diagnostic (w2wfp.md 23.1): the dropped frames, as nxdn_call.c's message capture. Written by the receiving
+// task only
+static uint8_t rawlog[NXDN_RAWLOG_N][NXDN_FRAME_BYTES];
+static uint8_t rawlog_lich[NXDN_RAWLOG_N];
+static uint8_t rawlog_n;
+static uint8_t rawlog_seen[16];
+
+void nxdn_rawlog_lichs(uint8_t out[16])
+{
+	memcpy(out, rawlog_seen, sizeof rawlog_seen);
+}
+
+uint8_t nxdn_rawlog_get(uint8_t i, uint8_t *lich, uint8_t out[NXDN_FRAME_BYTES])
+{
+	if (i < rawlog_n) {
+		*lich = rawlog_lich[i];
+		memcpy(out, rawlog[i], NXDN_FRAME_BYTES);
+	}
+	return rawlog_n;
+}
+
+void nxdn_rawlog_clear(void)
+{
+	rawlog_n = 0;
+	memset(rawlog_seen, 0, sizeof rawlog_seen);
+}
+
+static void rawlog_put(uint8_t lich, const air_frame_t *f)
+{
+	uint8_t b[NXDN_FRAME_BYTES] = { 0 };
+
+	if (rawlog_n >= NXDN_RAWLOG_N || f->nsyms < NXDN_FRAME_SYMS)
+		return;
+	for (uint16_t i = 0; i < NXDN_FRAME_SYMS; i++)
+		b[i >> 2] |= (uint8_t)((air_sym_get(f->hard, i) & 3u) << (6 - 2 * (i & 3)));
+	for (uint8_t i = 0; i < rawlog_n; i++) {
+		if (rawlog_lich[i] == lich && !memcmp(rawlog[i], b, sizeof b))
+			return;
+	}
+	rawlog_lich[rawlog_n] = lich;
+	memcpy(rawlog[rawlog_n++], b, sizeof b);
+}
+
 static uint16_t rx_head(const air_frame_t *f, void *ctx)
 {
 	nxdn_rx_t *rx = ctx;
@@ -57,6 +101,12 @@ static uint16_t rx_head(const air_frame_t *f, void *ctx)
 	if (!ok && lich >= 0 && lich_clean(f)) {
 		rx->odd_lich++;
 		rx->odd_val = (int16_t)lich;
+		// W2WFP diagnostic: its LICH, and while the capture has room the whole frame (rx_frame keeps it, plays nothing)
+		rawlog_seen[(lich & 0x7F) >> 3] |= (uint8_t)(1u << (lich & 7));
+		if (rawlog_n < NXDN_RAWLOG_N) {
+			rx->raw_lich = (int16_t)lich;
+			return NXDN_FRAME_SYMS;
+		}
 	}
 	if (ok) {
 		// which frame types this channel's traffic uses: the transmit side matches them on a repeater channel
@@ -93,6 +143,11 @@ static void rx_frame(const air_frame_t *f, void *ctx)
 	nxdn_rx_t *rx = ctx;
 	nxdn_rx_frame_t fr;
 
+	if (rx->raw_lich >= 0) {
+		rawlog_put((uint8_t)rx->raw_lich, f);	// W2WFP diagnostic: a dropped frame, kept, not passed on
+		rx->raw_lich = -1;
+		return;
+	}
 	fr.lich = rx->cur_lich;
 	fr.sacch_errs = rx->cur_errs;
 	for (uint8_t i = 0; i < NXDN_SACCH_BYTES; i++)
@@ -114,6 +169,7 @@ static void rx_lost(void *ctx)
 
 	rx->last_lich = -1;
 	rx->coasted = 0;
+	rx->raw_lich = -1;
 	if (rx->lost)
 		rx->lost(rx->ctx);
 }
@@ -135,8 +191,9 @@ const air_mode_t nxdn_air_mode = {
 	.profile = {
 		.sym_rate = 2400,
 		.levels = 4,
-		.shape = AIR_SHAPE_RRC,		// 3.4: root raised cosine 0.2 (and a sinc shaper, see nxdn.md 2)
+		.shape = AIR_SHAPE_RRC,		// 3.4: root raised cosine 0.2 and the sinc shaper
 		.shape_param = 20,
+		.shaper = 1,
 		.dev_outer_hz = 1050,		// table 3.3-1, 4800 bit/s
 		.timing = AIR_TIMING_CONTINUOUS,
 		.bw = RADIO_BW_12K5,		// the narrowest the radios have; the channel is 6.25 kHz
@@ -159,6 +216,7 @@ const air_mode_t nxdn_air_mode_9600 = {
 		.levels = 4,
 		.shape = AIR_SHAPE_RRC,
 		.shape_param = 20,
+		.shaper = 1,
 		.dev_outer_hz = 2400,		// table 3.3-1, 9600 bit/s
 		.timing = AIR_TIMING_CONTINUOUS,
 		.bw = RADIO_BW_12K5,
@@ -189,5 +247,6 @@ void nxdn_rx_init(nxdn_rx_t *rx, uint8_t ran, void (*frame)(const nxdn_rx_frame_
 	rx->rej_ran = 0;
 	rx->odd_lich = 0;
 	rx->odd_val = -1;
+	rx->raw_lich = -1;
 	rx->rtch_mask = rx->rdch_mask = 0;
 }

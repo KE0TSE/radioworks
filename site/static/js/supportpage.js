@@ -4,7 +4,7 @@
 // report (support.js, docs/spec/support-info.md). Only reads: VERSION, INFO_CHIP, SUPPORT, HWOPT LIST, then the image hash a step per
 // request, so the radio keeps receiving while it runs. Nothing is sent anywhere: the file stays on the computer.
 
-import { Link, SerialStream, serialSupported, serialApi, RFOUNDRY_USB, CABLES, knownRadioPort, noDeviceChosen } from "./flasher/link.js";
+import { Link, CMD, SerialStream, serialSupported, serialApi, RFOUNDRY_USB, CABLES, knownRadioPort, noDeviceChosen } from "./flasher/link.js";
 import { toSerial, CLICK_WAIT_MS } from "./flasher/netmode.js";
 import { h, t, ROOT, download } from "./flasher/dom.js";
 import { supportReport } from "./support.js";
@@ -33,7 +33,25 @@ async function collect(link) {
 	if (support) {
 		sha256 = await link.imageHash((done, size) => say(t("support.dl.hashing", { pct: size ? Math.floor(done * 100 / size) : 0 })));
 	}
-	return { version, chip, support, hwopts, sha256 };
+	return { version, chip, support, hwopts, sha256, nxdn: await nxdnCapture(link) };
+}
+
+// W2WFP (w2wfp.md 23.1): the NXDN messages the radio heard other than VCALL, raw, and the NXDN counters they go with.
+// Firmware without the nxdn_msg view section answers BAD_ARG: none
+async function nxdnCapture(link) {
+	const view = async (section, keep) => {
+		try {
+			const text = new TextDecoder().decode((await link.request(CMD.GET_VIEW, new Uint8Array([section]))).subarray(5));
+			return text.split("\n").filter((l) => keep.test(l));
+		} catch (e) {
+			return [];
+		}
+	};
+	const msgs = await view(42, /^nxdn_msg\./);
+	if (!msgs.length || msgs.includes("nxdn_msg.built=0")) return null;
+	const raw = await view(43, /^nxdn_raw\./);	// the dropped frames (a firmware without the section: none)
+	return [...await view(38, /^nxdn\.(run\.)?rate=|^nxdn\.(frames|lich_fail|sacch_fail|facch_fail|rx_calls|src|dst|ran)=/),
+		...msgs, ...(raw.includes("nxdn_raw.built=0") ? [] : raw)];
 }
 
 go?.addEventListener("click", async () => {

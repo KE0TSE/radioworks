@@ -16,8 +16,9 @@
 // Tier III page's sites, with its control channels, or a Capacity Plus page's repeaters make a trunked system, and its
 // talkgroup tables that system's receive-only talkgroup channels, a zone per category. A Connect Plus or XPT page is a
 // protocol the radio can't track: its sites' frequencies can come in as plain DMR channels. Other trunking (Motorola
-// Type II, EDACS, LTR) is refused. Only Phase 1 (FDMA) P25 voice can be decoded: the page's System Type doesn't decide,
-// the talkgroups' own mode does (D FDMA, T TDMA), and TDMA ones are left out.
+// Type II, EDACS, LTR) is refused. P25 Phase 1 (FDMA) voice and, since the firmware's Phase 2 receive (upstream #1711),
+// Phase II (TDMA) voice are both heard: a TDMA talkgroup (mode T) comes in like any other, receive only. PHASE2_RX false
+// goes back to leaving TDMA talkgroups out, for firmware without Phase 2.
 import { parse as parseCsv, stringify as toCsv, detect as detectTable, importTable } from "./csv.js";
 import { parseTone } from "./fields.js";
 import { LIMITS, ZONE_EXT_CH, zoneLayout } from "./records.js";
@@ -28,6 +29,9 @@ import { NAC_ANY } from "./mode_p25.js";
 import { T3_CHANS, T3_CTRL } from "./mode_t3.js";
 import { fits, protoFor, SYSTEMS_MAX, TRUNK } from "./kpg.js";
 import { CP_REPS, newCpSystem } from "./mode_cp.js";
+
+// The firmware receives P25 Phase 2 (TDMA) voice on trunked systems (CONFIG_P25_PHASE2): TDMA talkgroups are imported
+export const PHASE2_RX = true;	// the default; opts.phase2Rx overrides it (false: TDMA left out, as before)
 
 export class RrError extends Error {
 	constructor(code, params = {}) {
@@ -278,7 +282,7 @@ export function importRr(m, p, opts = {}) {
 	if (p.kind === "tg") {
 		// a P25 system's TDMA talkgroups can't be heard: skipped, as on a system page
 		const tr = m.w2systems[o.trunk];
-		return result(importTalkgroups(m, p, { ...o, skipPhase2: !!tr && tr.proto === "p25t" }, note));
+		return result(importTalkgroups(m, p, { ...o, skipPhase2: !(o.phase2Rx ?? PHASE2_RX) && !!tr && tr.proto === "p25t" }, note));
 	}
 
 	const made = [];	// [{section, c}]
@@ -829,7 +833,7 @@ export function systemName(s, fallback = "RR P25") {
 // talkgroups are counted as skipped; a DMR page's are all two-slot by nature and not filtered
 export function previewRrSystem(sp, opts = {}) {
 	const live = sp.sites.filter((s) => s.control.length);
-	const tg = sp.talkgroups ? previewRr(sp.talkgroups, { skipEncrypted: true, ...opts, skipPhase2: sp.proto === "p25" }) :
+	const tg = sp.talkgroups ? previewRr(sp.talkgroups, { skipEncrypted: true, ...opts, skipPhase2: !(opts.phase2Rx ?? PHASE2_RX) && sp.proto === "p25" }) :
 		{ rows: 0, sections: 0, encrypted: 0, partial: 0, phase2: 0, skipped: 0 };
 	const controls = live.reduce((n, s) => n + s.control.length, 0);
 	return {
@@ -882,10 +886,11 @@ function importP25System(m, sp, opts) {
 	// What the radio can hear, decided by the talkgroups' mode column (D FDMA, T TDMA) and not by the page's System
 	// Type: a Phase II system's Phase 1 talkgroups are heard, its TDMA ones not at all
 	const tgAll = sp.talkgroups ? previewRr(sp.talkgroups, { skipDeprecated: o.skipDeprecated }) : null;
-	if (sp.phase2 && tgAll?.rows && !previewRr(sp.talkgroups, { skipDeprecated: o.skipDeprecated, skipPhase2: true }).rows) {
+	const p2rx = o.phase2Rx ?? PHASE2_RX;
+	if (!p2rx && sp.phase2 && tgAll?.rows && !previewRr(sp.talkgroups, { skipDeprecated: o.skipDeprecated, skipPhase2: true }).rows) {
 		throw new RrError("phase2_only", { n: tgAll.phase2 });
 	}
-	o.skipPhase2 = true;
+	o.skipPhase2 = !p2rx;
 	const same = (s) => s.proto === "p25t" && s.trunk && m.systems.includes(s.trunk) &&
 		(sp.wacn != null && sp.sysid != null ? s.trunk.fields?.wacn === sp.wacn && s.trunk.fields?.sysid === sp.sysid : s.name === name);
 	let k = m.w2systems.findIndex(same);

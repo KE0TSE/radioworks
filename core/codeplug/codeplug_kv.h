@@ -88,6 +88,17 @@
 // W2WFP FM radio (w2wfp.md 47): written by the radio's FM radio screen, never by the CPS
 #define CODEPLUG_KEY_W2_FMR_PRESETS	0x804Cu	// bytes: the presets, u16 LE each in 10 kHz units (9810 = 98.1 MHz), at most 20
 #define CODEPLUG_KEY_W2_FMR_LAST	0x804Du	// uint: the last station, 10 kHz units
+// W2WFP: the identity per mode, global or per zone (w2wfp.md 50, codeplug_ident.h). The per-zone values are in zone
+// order, a fixed width each, cut after the last zone with one; 0 or an empty alias = the global one
+#define CODEPLUG_KEY_W2_IDENT_ZONE	0x8050u	// string, one byte (read as a uint): what is per zone: bits 0-3 the DMR, NXDN, P25, MDC ID; 4 the DMR alias, 5 the NXDN alias
+#define CODEPLUG_KEY_W2_DMR_ALIAS	0x8051u	// string: the DMR talker alias, up to 16 characters; absent = none
+#define CODEPLUG_KEY_W2_CALLSIGN	0x8058u	// string: the callsign the CW ID and APRS send, up to 10; absent = none
+#define CODEPLUG_KEY_W2_ZONE_DMR_ID	0x8052u	// bytes: each zone's DMR ID, u32 LE
+#define CODEPLUG_KEY_W2_ZONE_NXDN_ID	0x8053u	// bytes: each zone's NXDN unit ID, u16 LE
+#define CODEPLUG_KEY_W2_ZONE_P25_ID	0x8054u	// bytes: each zone's P25 unit ID, u32 LE
+#define CODEPLUG_KEY_W2_ZONE_MDC_ID	0x8055u	// bytes: each zone's MDC unit ID, u16 LE
+#define CODEPLUG_KEY_W2_ZONE_DMR_ALIAS	0x8056u	// bytes: each zone's DMR alias, 16 bytes, padded with NULs
+#define CODEPLUG_KEY_W2_ZONE_NXDN_ALIAS	0x8057u	// bytes: each zone's NXDN alias, 14 bytes, padded with NULs
 // W2WFP (w2wfp.md 36.4): Mic gain for a mode of its own, 0..10, 2 dB a step as CODEPLUG_KEY_W2_MIC_GAIN; absent = the
 // radio's Mic gain. A P25 system that hears the radio quietly is fixed here without touching FM, DMR or NXDN
 #define CODEPLUG_KEY_W2_MIC_GAIN_FM	0x803Fu	// uint: FM's microphone gain

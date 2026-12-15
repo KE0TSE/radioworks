@@ -61,5 +61,9 @@ export function supportReport(data, releases) {
 	for (const o of data.hwopts || []) {
 		line(`option ${o.name}`, o.value >= 0 && o.value < o.choices.length ? o.choices[o.value] : "not set");
 	}
+	if (data.nxdn?.length) {
+		// W2WFP (w2wfp.md 23.1): the NXDN messages heard, raw, as the radio gives them
+		out.push("", "[nxdn messages]", ...data.nxdn);
+	}
 	return out.join("\n") + "\n";
 }

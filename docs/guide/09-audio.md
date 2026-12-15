@@ -74,3 +74,25 @@ noisy stations quiet.
 
 Change them on the radio any time; your change stays. The radio takes a value from the CPS only when you write a
 value **different** from the one you wrote last time. **Not set** in the CPS leaves the radio's own setting alone.
+
+## Zone start tone (finding your place by ear)
+
+**Settings → Sound → Zone start tone** (off by default). When it's on, the radio plays a short low-high tone
+whenever the channel knob or the arrow keys land on the zone's first channel. Turning the knob, you hear where the zone
+starts without looking at the screen. Count clicks from there to reach a channel.
+
+It doesn't play while scanning, when you change zones, or in a zone with only one channel.
+
+## Voice prompts (the radio says where you are)
+
+**Settings → Sound → Voice prompts** (off by default). When it's on, the radio speaks when you change channel or zone:
+
+- Turning the channel knob or pressing the arrows: "channel 5, DMR" (the channel's place in the zone, then its mode).
+- Changing zone: "zone 2, channel 1, FM".
+- In VFO: "VFO, FM".
+
+Prompts play at the **Tone volume** (Settings → Sound). Turn the knob quickly and the radio says only the channel you
+stop on.
+
+With voice prompts on, the zone start tone isn't played; "channel 1" tells you the same thing.
+
