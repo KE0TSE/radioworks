@@ -741,7 +741,13 @@ TESTS   += identTest
 identTest: identTest.c $(CORE)/codeplug/codeplug_ident.c $(CORE)/codeplug/codeplug_ident.h
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -DCONFIG_DMR=1 -o $@ identTest.c $(CORE)/codeplug/codeplug_ident.c
 
-run-flash: identTest codeplugTest codeplugNoCompactTest calCurveTest sqlRssiTest codeplugPower2Test codeplugPower3Test codeplugPower7Test codeplugPower8Test codeplugPower9Test
+TESTS   += voicePromptTest
+# -U__attribute__: the weak stand-in pack must stay weak, or this test's own pack collides with it
+voicePromptTest: voicePromptTest.c $(CORE)/radio/voice_prompt.c $(CORE)/radio/voice_prompt.h
+	$(CC) $(CFLAGS) -U__attribute__ -DCONFIG_VOICE_PROMPTS=1 -o $@ voicePromptTest.c $(CORE)/radio/voice_prompt.c -lm
+
+run-flash: voicePromptTest identTest codeplugTest codeplugNoCompactTest calCurveTest sqlRssiTest codeplugPower2Test codeplugPower3Test codeplugPower7Test codeplugPower8Test codeplugPower9Test
+	./voicePromptTest
 	./identTest
 	./codeplugPower2Test
 	./codeplugPower3Test

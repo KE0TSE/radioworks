@@ -285,6 +285,10 @@
 #ifndef CONFIG_W2_AUDIO
 #define CONFIG_W2_AUDIO		0
 #endif
+// W2WFP voice prompts (docs/spec/w2wfp.md 51): off unless a board turns it on
+#ifndef CONFIG_VOICE_PROMPTS
+#define CONFIG_VOICE_PROMPTS	0
+#endif
 #ifndef CONFIG_ZONE_EDIT
 #define CONFIG_ZONE_EDIT		CONFIG_CHANNEL_EDIT
 #endif

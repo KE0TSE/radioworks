@@ -6426,9 +6426,14 @@ static void test_ui_settings(void)
 	CHECK(ui_svc_setting_get(UI_SET_LONG_PRESS_MS) == 777 && ui_svc_setting_get(UI_SET_REPEAT_MS) == 111);
 	CHECK(ui_svc_setting_get(UI_SET_POS_FORMAT) == 0 && ui_svc_setting_get(UI_SET_UPDOWN_HOME) == 0);
 	CHECK(ui_svc_setting_get(UI_SET_PRIVACY_TYPE) == DMR_PRIVACY_OFF);
-	// Settings nobody stores: the RAM table
-	CHECK(ui_svc_setting_set(UI_SET_VOICE_PROMPTS, 1) && ram[UI_SET_VOICE_PROMPTS] == 1 &&
-	      ui_svc_setting_get(UI_SET_VOICE_PROMPTS) == 1);
+	// W2WFP: Voice prompts is the radio core's (rs_flags, w2wfp.md 51), no longer a RAM-only setting
+	CHECK(ui_svc_setting_set(UI_SET_VOICE_PROMPTS, 1) && ram[UI_SET_VOICE_PROMPTS] == 0);
+	ui_svc_apply(UI_SET_VOICE_PROMPTS, 1);
+	run(20);
+	CHECK(sm.set.voice_prompts && ui_svc_setting_get(UI_SET_VOICE_PROMPTS) == 1);
+	ui_svc_apply(UI_SET_VOICE_PROMPTS, 0);
+	run(20);
+	CHECK(!sm.set.voice_prompts);
 
 	// The data service's answers and message format
 	CHECK(ui_svc_setting_set(UI_SET_CHECK_REPLY, 0) && ui_svc_setting_get(UI_SET_CHECK_REPLY) == 0);

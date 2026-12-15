@@ -2560,7 +2560,10 @@ void ui_app_key(const input_event_t *ev)
 		return;
 	}
 	if (ev->action == ACT_USER_3 && ev->gesture == GESTURE_LONG) {
-		ui_toast(TR(WHY_VOICE_PROMPTS_NOT_IN_BUILD, "Voice prompts: not in this build"));
+		if (ui_svc_voice_ready())
+			radio_req_announce();
+		else
+			ui_toast(TR(WHY_VOICE_PROMPTS_NOT_IN_BUILD, "Voice prompts: not in this build"));
 		return;
 	}
 	// In text entry * and # are the typewriter's keys, not quick settings or a banner's

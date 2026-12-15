@@ -286,7 +286,8 @@ static void act_item(uint16_t i, ui_item_t *it)
 		break;
 	case A_SPEAK:
 		sb_str(&b, TR(ACT_ROW_SPEAK_STATUS, "Speak status"));
-		it->flags |= UI_ITEM_DIM;
+		if (!ui_svc_voice_ready())
+			it->flags |= UI_ITEM_DIM;	// W2WFP: says the zone, channel and mode with a voice pack (w2wfp.md 51)
 		break;
 	case A_SAVE_CHANNEL:
 		sb_str(&b, TR(ACT_ROW_SAVE_TO_CHANNEL, "Save to channel"));
@@ -396,7 +397,10 @@ static void act_select(uint16_t i, bool hold)
 			TR(ACT_TOAST_ADD_CONTACTS_IN_QDMR, "Add contacts in qdmr"));
 		break;
 	case A_SPEAK:
-		ui_toast(TR(WHY_VOICE_PROMPTS_NOT_IN_BUILD, "Voice prompts: not in this build"));
+		if (ui_svc_voice_ready())
+			radio_req_announce();
+		else
+			ui_toast(TR(WHY_VOICE_PROMPTS_NOT_IN_BUILD, "Voice prompts: not in this build"));
 		break;
 	case A_SAVE_CHANNEL:
 		if (ui_try_save_channel())
@@ -7639,7 +7643,7 @@ static const char *set_why_not(const set_item_t *s)
 			TR(WHY_TONES_NOT_IN_BUILD, "Tones: not in this build") : NULL;
 	switch (s->id) {
 	case UI_SET_VOICE_PROMPTS:
-		return TR(WHY_VOICE_PROMPTS_NOT_IN_BUILD, "Voice prompts: not in this build");
+		return ui_svc_voice_ready() ? NULL : TR(WHY_VOICE_PROMPTS_NOT_IN_BUILD, "Voice prompts: not in this build");
 	case UI_SET_TALK_PERMIT:
 		return CONFIG_DMR && CONFIG_BEEP ? NULL :
 			TR(WHY_PERMIT_TONE_NOT_IN_BUILD, "Talk permit tone: not in this build");

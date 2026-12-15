@@ -182,6 +182,10 @@ APP_ASM := $(foreach d,$(APP_DIRS),$(sort $(wildcard $(d)/*.S)))
 ifeq ($(CONFIG_STUB_ENTRY)$(CONFIG_DEBUGLINK),yn)
 APP_SRC += core/debuglink/dl_frame.c
 endif
+# W2WFP: the voice prompt pack (tools/voice/make_prompts.py) when voice/ has it; without it the prompts are dimmed
+ifeq ($(CONFIG_VOICE_PROMPTS),y)
+APP_SRC += $(wildcard voice/prompts.c)
+endif
 # Accept invalid CRC's repeat check, shared by the DMR call, Tier III and P25 trunking: core/fec is globbed with the air
 # interface only
 ifeq ($(CONFIG_DMR)$(CONFIG_AIR),yn)

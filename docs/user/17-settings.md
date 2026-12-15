@@ -46,7 +46,7 @@ Some settings are on the menu before the feature behind them exists, or don't ap
 | TX denied tone | On, Off | On | The low tone when the radio refuses PTT or the time-out cuts a transmission | Works |
 | Scan stop tone | On, Off | Off | A short beep when a scan stops on a signal | Works |
 | Emergency tone | On, Off | On | The warble when the radio hears someone's emergency. Dimmed in a build without DMR emergency | Works |
-| Voice prompts | On, Off | Off | Spoken prompts. There is no recorded speech yet | Dimmed |
+| Voice prompts | On, Off | Off | Says the channel's place in the zone and its mode when you change channel ("channel 5 DMR"), and the zone when you change zone. Plays at the tone volume. Dimmed in a build without the voice pack | Works |
 | Message tone | On, Off | On | A three-note tone when a text message arrives | Works |
 | Vibrate | On, Off | On | The radio vibrates for a text message, a call alert, a private call to you and an emergency it hears. Only on radios with a vibration motor ([Radio reference](23-radios.md)) | Works |
 | Zone start tone | On, Off | Off | A low-high tone when the channel knob or the arrow keys reach the zone's first channel, so you know where you are in the zone without looking. Not on scan steps or zone changes, and not in a zone of one channel | Works |

@@ -45,7 +45,9 @@ BOARD_NOT_WRITTEN += VOX	# no hal_power_t.mic_level hook yet
 BOARD_NOT_WRITTEN += AUDIO_PROBE	# no board.audio_tap yet
 # W2WFP display styles (docs/spec/w2wfp.md 30): Home as Tactical or Future, in Bright or Dark mode
 CONFIG_W2_STYLES ?= y
-CONFIG_W2_STYLE_STANDARD ?= n	# W2WFP: Tactical and Modern only
+# W2WFP: Tactical and Modern only (w2wfp.md 30); spoken channel, zone and mode (w2wfp.md 51)
+CONFIG_W2_STYLE_STANDARD ?= n
+CONFIG_VOICE_PROMPTS ?= y
 # W2WFP (Will, 2026-11-29): no MMDVM hotspot mode or split duplex repeater: unused here, and they cost about 34 KB of
 # flash and 12 KB of RAM that new features need
 CONFIG_HOTSPOT ?= n

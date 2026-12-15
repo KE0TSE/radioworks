@@ -113,6 +113,8 @@ static const step_t steps[] = {
 	{ "Back on the trunked system after its fallback channel", NULL, "SYSTEM_BACK", false, false, 0 },
 	// W2WFP: the channel knob reaches the zone's first channel with Settings > Sound > Zone start tone on
 	{ "Zone start tone, at the zone's first channel", NULL, "ZONE_TOP", false, false, 300 },
+	// W2WFP: a voice prompt; without a voice pack (as here) its stand-in tick
+	{ "Voice prompt (no voice pack: a tick)", NULL, "VOICE", false, false, 300 },
 	{ "Emergency heard", "emergency:3105678", "EMERGENCY", false, false, 0 },
 	{ NULL, "back", NULL, false, false, 500 },
 };

@@ -529,6 +529,7 @@ free.
 | custom | up to 10 steps, 900 ms | a signaling tone on the speaker (4.3); not a fixed pattern: it has no entry in the pattern table or the beep reel |
 | scan hold | 1400 Hz 40 ms | the scan stops on a signal, if `scan_beep` (Settings > Sound > Scan stop tone, off by default) |
 | zone start | 660 Hz 60 ms, gap 30 ms, 1320 Hz 90 ms | W2WFP: the knob or the arrows reach the zone's first channel, if `zone_top_beep` (Settings > Sound > Zone start tone, off by default). Not on scan steps, a zone change or a zone of one channel |
+| voice | a spoken phrase (w2wfp.md 51), or a 1000 Hz 20 ms tick without the voice pack | W2WFP: the channel, zone or mode changed with Voice prompts on, or Speak |
 | emergency | 1500 / 900 Hz warble, 6 x 160 ms | someone's emergency heard (alarm or emergency call), if the emergency setting's tone is on (Settings > Sound > Emergency tone, `dmr-emergency.md`) |
 | message | 1000, 1300, 1700 Hz rising, 60-90 ms each | a text message arrived: the UI asks for it (`radio_req_beep(BEEP_MESSAGE)`) when Settings > Sound > Message tone is on |
 | system back | 1000 Hz, 1400 Hz, 60 ms each | a trunked system found again from its fallback channel ([dmr-trunking.md](dmr-trunking.md) 12.5) |

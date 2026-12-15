@@ -2172,6 +2172,9 @@ void ui_svc_apply(uint8_t id, int32_t value)
 	}
 }
 bool ui_svc_scan_skip(void) { radio_req_channel_step(1); return true; }
+// W2WFP: no voice pack in the sim (w2wfp.md 51): the Voice prompts row is dimmed, Speak says why
+bool ui_svc_voice_ready(void) { return false; }
+void radio_req_announce(void) {}
 // Dual watch as the radio core does it with a receiver per channel: the view stays on the selected channel (the
 // keys act on it); `tune:a` / `tune:b` move it to a channel, as the alternating receiver does when a call holds it
 // Each channel keeps its changes for now while the receiver is on the other (as radio_sm.c's dual_keep)

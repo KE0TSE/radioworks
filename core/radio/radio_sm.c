@@ -39,6 +39,7 @@
 #include "radio/radio_aes.h"
 #endif
 #include "radio/beep.h"	// beep_t (beep_play only with CONFIG_BEEP)
+#include "radio/voice_prompt.h"
 #include "radio/spk_aux.h"
 #include "radio/sigtone.h"
 #include "radio/vibe.h"	// vibe_t (vibe_play only with CONFIG_VIBRATE)
@@ -1956,6 +1957,53 @@ static bool channel_locked(const channel_t *ch)
 	return !cp_plug_load(ch->system, &plug);
 #else
 	(void)ch;
+	return false;
+#endif
+}
+
+// W2WFP voice prompts (w2wfp.md 51): what the radio is on now, spoken. ANN_ZONE starts with the zone's number
+enum { ANN_CHANNEL, ANN_ZONE };
+// True when it is said
+static bool announce_now(radio_sm_t *sm, uint8_t what, bool asked);
+static bool announce(radio_sm_t *sm, uint8_t what)
+{
+	return announce_now(sm, what, false);
+}
+
+// A key asked for it: said whether or not voice prompts are on
+static void announce_request(radio_sm_t *sm)
+{
+	announce_now(sm, ANN_ZONE, true);
+}
+
+static bool announce_now(radio_sm_t *sm, uint8_t what, bool asked)
+{
+#if CONFIG_VOICE_PROMPTS
+	static const uint8_t mode_word[] = { [RADIO_MODE_FM] = VP_FM, [RADIO_MODE_DMR] = VP_DMR, [RADIO_MODE_P25] = VP_P25,
+		[RADIO_MODE_NXDN] = VP_NXDN };
+	uint8_t w[VP_PHRASE_MAX], n = 0;
+	if ((!sm->set.voice_prompts && !asked) || !vp_available())
+		return false;
+	if (sm->view.vfo) {
+		w[n++] = VP_VFO;
+	} else {
+		if (what == ANN_ZONE) {
+			w[n++] = VP_ZONE;
+			n += vp_number(w + n, 4, (uint32_t)sm->view.zone_index + 1u);
+		}
+		w[n++] = VP_CHANNEL;
+		n += vp_number(w + n, 4, (uint32_t)sm->view.zone_pos + 1u);	// its place in the zone, as counted by ear
+	}
+	if ((unsigned)sm->view.ch.mode < sizeof mode_word)
+		w[n++] = mode_word[sm->view.ch.mode];
+	if (!vp_set(w, n))
+		return false;
+	beep(sm, BEEP_VOICE);
+	return true;
+#else
+	(void)sm;
+	(void)what;
+	(void)asked;
 	return false;
 #endif
 }
@@ -9740,6 +9788,7 @@ static void settings_to_radio(const settings_t *st, radio_settings_t *s)
 	s->scan_priority = (st->rs_flags & SETTINGS_RS_SCAN_PRIORITY) != 0;
 	s->scan_beep = (st->rs_flags & SETTINGS_RS_SCAN_BEEP) != 0;
 	s->zone_top_beep = (st->rs_flags & SETTINGS_RS_ZONE_TOP) != 0;
+	s->voice_prompts = (st->rs_flags & SETTINGS_RS_VOICE) != 0;
 	s->key_beep = (st->rs_flags & SETTINGS_RS_KEY_BEEP) != 0;
 	s->talk_permit = (st->rs_flags & SETTINGS_RS_NO_TALK_PERMIT) == 0;
 	s->scan_resume = st->rs_scan_resume;
@@ -9768,7 +9817,8 @@ static void radio_to_settings(const radio_settings_t *s, uint32_t now_ms)
 	st->rs_flags = (uint8_t)((s->roger_beep ? SETTINGS_RS_ROGER_BEEP : 0) | (s->tx_inhibit ? SETTINGS_RS_TX_INHIBIT : 0) |
 				 (s->scan_priority ? SETTINGS_RS_SCAN_PRIORITY : 0) |
 				 (s->scan_beep ? SETTINGS_RS_SCAN_BEEP : 0) | (s->key_beep ? SETTINGS_RS_KEY_BEEP : 0) |
-				 (s->talk_permit ? 0 : SETTINGS_RS_NO_TALK_PERMIT) | (s->zone_top_beep ? SETTINGS_RS_ZONE_TOP : 0));
+				 (s->talk_permit ? 0 : SETTINGS_RS_NO_TALK_PERMIT) | (s->zone_top_beep ? SETTINGS_RS_ZONE_TOP : 0) |
+				 (s->voice_prompts ? SETTINGS_RS_VOICE : 0));
 	st->rs_scan_resume = s->scan_resume;
 	st->rs_scan_hold_s = s->scan_hold_s;
 	st->rs_scan_delay_ms = s->scan_delay_ms;
@@ -10641,8 +10691,11 @@ static void ch_step_request(radio_sm_t *sm, const radio_req_t *req, bool busy, u
 			channel_step(sm, dir, now_ms);
 		}
 	}
-	// W2WFP: a step by the knob or the arrows that lands on the zone's first channel says so, for a radio used by ear
-	if (sm->set.zone_top_beep && !sm->view.vfo && sm->view.zone_pos != was && at_zone_top(sm)) {
+	// W2WFP: a step by the knob or the arrows says where it landed (voice prompts), or at the zone's first channel plays
+	// the zone start tone when nothing is said: a tone would be cut by the phrase (one sound plays at a time)
+	bool moved = sm->view.vfo || sm->view.zone_pos != was;
+	bool said = moved && announce(sm, ANN_CHANNEL);
+	if (!said && sm->set.zone_top_beep && !sm->view.vfo && sm->view.zone_pos != was && at_zone_top(sm)) {
 		beep(sm, BEEP_ZONE_TOP);
 	}
 }
@@ -10669,6 +10722,7 @@ static void zone_pos_request(radio_sm_t *sm, const radio_req_t *req, bool busy, 
 	if (channel_read(sm->zone.channels[pos], &ch)) {
 		set_channel(sm, pos, &ch);
 		tune(sm, now_ms);
+		announce(sm, ANN_CHANNEL);
 	}
 }
 
@@ -10685,6 +10739,7 @@ static void zone_request(radio_sm_t *sm, const radio_req_t *req, bool busy, uint
 		set_channel(sm, pos, &ch);
 		sm->have_channels = true;
 		tune(sm, now_ms);
+		announce(sm, ANN_ZONE);
 	}
 }
 
@@ -10698,6 +10753,7 @@ static void vfo_request(radio_sm_t *sm, const radio_req_t *req, bool busy, uint3
 	} else {
 		leave_vfo(sm, now_ms);
 	}
+	announce(sm, ANN_CHANNEL);
 }
 
 static void vfo_set_request(radio_sm_t *sm, const radio_req_t *req, bool busy, uint32_t now_ms)
@@ -11408,6 +11464,7 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 	case RREQ_PTT: ptt_request(sm, req, now_ms); break;
 	case RREQ_MONITOR: monitor_request(sm, req, now_ms); break;
 	case RREQ_POWER: power_request(sm, req); break;
+	case RREQ_ANNOUNCE: announce_request(sm); break;
 	case RREQ_VOLUME:
 		sm->vol_step = (uint8_t)(req->arg < 0 ? 0 : req->arg > RADIO_VOLUME_MAX ? RADIO_VOLUME_MAX : req->arg);
 		break;

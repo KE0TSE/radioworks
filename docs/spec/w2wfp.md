@@ -1486,3 +1486,34 @@ Radio tab has an Identity section with a sub-tab per mode (DMR, NXDN, P25, MDC-1
 
 Tests: `identTest` (the zone's values, the fallbacks, the VFO), site `ident.test.mjs` (round trip, keys cut, values
 follow a moved zone, the Problems checks, the decimal and hexadecimal entry).
+
+## 51. E2.2: voice prompts
+
+Spoken channel, zone and mode, for a radio used by ear (an accessibility request, 2026-12-15). Settings > Sound >
+Voice prompts (off by default, `rs_flags` bit 0x80). Code `core/radio/voice_prompt.c`; build switch
+`CONFIG_VOICE_PROMPTS` (on for the DM-32, off on a board without a PCM speaker path).
+
+| When | Said |
+|---|---|
+| A channel step (knob, arrows) or a channel picked by number | "channel 5 D M R": its place in the zone, 1 first, then the mode |
+| A zone change | "zone 2 channel 1 F M" |
+| The VFO on or off | "V F O F M", or the channel as above |
+| Speak status (a caller's actions), or the third programmable key held on a radio that has one | the zone, channel and mode, whether Voice prompts is on or not |
+
+- **Sound.** The phrase plays through the beep path as the pattern `BEEP_VOICE`, at the tone volume, mixed into
+  received audio as a beep is. A new phrase replaces one still playing, so a fast turn of the knob says only where it
+  stops. When a phrase is said, the zone start tone isn't played: one sound plays at a time.
+- **Words.** 17 clips (`VP_*` in `voice_prompt.h`): the digits, zone, channel, VFO, FM, DMR, NXDN, P25. Each is 8 kHz
+  4-bit IMA ADPCM, 60 ms apart in a phrase.
+- **The pack.** Synthesized speech, never committed (AGENTS.md rule 2). `tools/voice/make_prompts.py` speaks each
+  word with espeak-ng, trims it, codes it and writes `voice/prompts.c` (ignored); the build links it when it is there.
+  Without it the pack is an empty stand-in: the row is dimmed ("Voice prompts: not in this build") and `BEEP_VOICE`
+  is a short tick. Release builds are made with the pack; about 40 KB of flash.
+- **Flash.** The DM-32's image with the pack is 886,488 bytes of the 901,120 below the codec slot (0x0300C000 to
+  0x030E8000): about 14 KB left.
+- **Later.** A better voice (Piper) when its files can be fetched; channel and zone names spoken (the CPS would make
+  those clips); the pack in the external flash instead of the image.
+
+Tests: `voicePromptTest` (the digits, the phrase, the gap, a word the pack lacks, the decoder against the coder of
+`make_prompts.py`), radioCoreTest (the setting stored and applied).
+

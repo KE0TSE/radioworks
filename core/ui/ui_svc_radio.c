@@ -10,6 +10,7 @@
 #include "radio/speaker_out.h"
 #include "radio/radio.h"
 #include "radio/beep.h"
+#include "radio/voice_prompt.h"
 #include "radio/vibe.h"
 #include "radio/mic_gain.h"
 #include "radio/voice_audio.h"
@@ -500,6 +501,9 @@ void ui_svc_apply(uint8_t id, int32_t value)
 	case UI_SET_ZONE_TOP_TONE:
 		rs.zone_top_beep = value != 0;
 		break;
+	case UI_SET_VOICE_PROMPTS:
+		rs.voice_prompts = value != 0;
+		break;
 	case UI_SET_SIG_DMR ... UI_SET_SIG_STEP:	// a job in ui_svc_storage.c (the settings area's record), which sets them
 		return;
 	case UI_SET_VFO_STEP:		// 10 Hz units; 833 is the exact 8.33 kHz grid
@@ -637,4 +641,13 @@ void ui_svc_apply(uint8_t id, int32_t value)
 		return;
 	}
 	rs_send(&was);
+}
+
+bool ui_svc_voice_ready(void)
+{
+#if CONFIG_VOICE_PROMPTS
+	return vp_available();
+#else
+	return false;
+#endif
 }

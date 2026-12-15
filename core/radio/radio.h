@@ -95,6 +95,7 @@ typedef struct {
 	bool scan_priority;	// zone scan: revisit the start channel between the others
 	bool scan_beep;		// a short beep when the scan stops on a signal
 	bool zone_top_beep;	// W2WFP (radio-features.md 4): a tone when a channel step lands on the zone's first channel
+	bool voice_prompts;	// W2WFP (w2wfp.md 51): say the channel, zone and mode when they change
 	uint16_t dual_delay_ms;	// dual watch on one receiver: after a signal ends, stay on its channel this long (the
 				// reply), looking at the other one in between
 	// Beeps (CONFIG_BEEP)
@@ -710,6 +711,8 @@ void radio_get_detour(radio_detour_view_t *d);	// just the view's detour, for a 
 void radio_req_channel_step(int8_t dir);	// next / previous channel in the zone, wraps
 void radio_req_zone_pos(uint16_t pos);		// jump to a position in the zone
 void radio_req_zone(uint16_t index);
+// W2WFP: say the zone, channel and mode now (voice prompts, w2wfp.md 51)
+void radio_req_announce(void);
 void radio_req_vfo(bool on);
 void radio_req_vfo_step(int8_t dir);
 // W2WFP FM radio (w2wfp.md 47, CONFIG_BCAST_FM): play the station at hz (in the broadcast band), 0 = back to the

@@ -3,6 +3,7 @@
 // Beeps and alert tones (beep.h)
 #include <string.h>
 #include "radio/beep.h"
+#include "radio/voice_prompt.h"
 #include "config.h"
 
 #if CONFIG_BEEP
@@ -45,6 +46,8 @@ static const beep_seg_t p_call_alert[] = { { 1400, 40 }, { 1100, 40 }, { 1400, 4
 					   { 1100, 40 }, { 1400, 40 }, { 1100, 40 } };
 // W2WFP: low then an octave up, a shape no other tone has, so it reads as "top of the zone" by ear alone
 static const beep_seg_t p_zone_top[] = { { 660, 60 }, { 0, 30 }, { 1320, 90 } };
+// W2WFP: the voice prompt's stand-in where nothing can speak it (a tone hook, no pack): one short tick
+static const beep_seg_t p_voice[] = { { 1000, 20 } };
 // The speaker test (tests/hil/test_speaker.py): silence with the route up (a pop or a click there is the route's, not
 // the sweep's), the sweep, a short tail
 static const beep_seg_t p_sweep[] = { { 0, 400 }, { BEEP_HZ_SWEEP, 4000 }, { 0, 200 } };
@@ -73,6 +76,7 @@ static const struct {
 	[BEEP_MDC_SIDETONE] = PAT(p_mdc_side),
 	[BEEP_CALL_ALERT] = PAT(p_call_alert),
 	[BEEP_ZONE_TOP] = PAT(p_zone_top),
+	[BEEP_VOICE] = PAT(p_voice),
 };
 
 // One period of a sine, Q15
@@ -492,6 +496,23 @@ bool beep_gen_block(beep_gen_t *g, int16_t *pcm, unsigned count)
 	return beep_gen_more(g);
 }
 
+#if CONFIG_VOICE_PROMPTS
+static bool cb_voice;	// W2WFP: the pattern playing is a spoken phrase (voice_prompt.c), not tones
+#define CB_VOICE	cb_voice
+#else
+#define CB_VOICE	false
+#endif
+
+// The pattern's next sample: its tones, or the phrase's speech
+static bool next_sample(int32_t *v)
+{
+#if CONFIG_VOICE_PROMPTS
+	if (cb_voice)
+		return vp_gen_next(v);
+#endif
+	return beep_gen_next(&cb_gen, v);
+}
+
 // The pattern into one block (both streams)
 static bool tone_mix(int16_t *spk)
 {
@@ -512,6 +533,11 @@ static bool tone_mix(int16_t *spk)
 			count = patterns[cb_pattern].count;
 		}
 		beep_gen_start(&cb_gen, segs, count, (int32_t)req_level * AMP_PER_LEVEL);
+#if CONFIG_VOICE_PROMPTS
+		cb_voice = cb_pattern == BEEP_VOICE && vp_available();
+		if (cb_voice)
+			vp_gen_start((int32_t)req_level * AMP_PER_LEVEL);
+#endif
 		cb_active = true;
 	}
 	if (!cb_active) {
@@ -524,14 +550,14 @@ static bool tone_mix(int16_t *spk)
 	stats.blocks++;
 	for (int i = 0; i < AUDIO_BLOCK_SAMPLES; i++) {
 		int32_t v;
-		if (!beep_gen_next(&cb_gen, &v)) {
+		if (!next_sample(&v)) {
 			cb_active = false;
 			return true;	// the rest of this block is left as it was
 		}
 		int32_t out = spk[i] + v;
 		spk[i] = (int16_t)(out > 32767 ? 32767 : out < -32768 ? -32768 : out);
 	}
-	if (!beep_gen_more(&cb_gen)) {
+	if (!CB_VOICE && !beep_gen_more(&cb_gen)) {
 		cb_active = false;	// ended exactly at the block's end
 	}
 	return true;
