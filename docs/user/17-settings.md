@@ -83,15 +83,8 @@ Some settings are on the menu before the feature behind them exists, or don't ap
 
 ### Encryption (key 4)
 
-On builds with encryption: whether calls the radio holds no key for are skipped, the key slots loaded and what uses
-them (never a key's value), and erasing every key. Keys load only from the CPS. On builds without encryption the row
-is dimmed and OK on it shows "Encryption: not in this build"; the groups after it keep their keys.
-
-| Setting | Values | Default | What it does | Status |
-|---|---|---|---|---|
-| Ignore encrypted calls | On, Off | Off | A call the radio holds no key for is skipped as quiet | Works (encryption builds) |
-| Keys | List | | Each loaded slot and where it is assigned. A key's value is never shown | Works (encryption builds) |
-| Erase all keys | Action | | Erases every key on the radio at once | Works (encryption builds) |
+Not in this release. The row is dimmed and OK on it shows "Encryption: not in this build"; the groups after it keep
+their keys.
 
 ### Location (key 5)
 
