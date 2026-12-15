@@ -50,7 +50,7 @@ async function nxdnCapture(link) {
 	const msgs = await view(42, /^nxdn_msg\./);
 	if (!msgs.length || msgs.includes("nxdn_msg.built=0")) return null;
 	const raw = await view(43, /^nxdn_raw\./);	// the dropped frames (a firmware without the section: none)
-	return [...await view(38, /^nxdn\.(run\.)?rate=|^nxdn\.(frames|lich_fail|sacch_fail|facch_fail|rx_calls|src|dst|ran|odd|odd_lich)=/),
+	return [...await view(38, /^nxdn\.(run\.)?rate=|^nxdn\.(frames|lich_fail|sacch_fail|facch_fail|rx_calls|src|dst|ran)=/),
 		...msgs, ...(raw.includes("nxdn_raw.built=0") ? [] : raw)];
 }
 

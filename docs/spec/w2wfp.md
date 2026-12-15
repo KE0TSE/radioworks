@@ -697,8 +697,6 @@ are left, and the capture now covers both:
 | A frame the receiver drops though its LICH is clean (a user data channel frame, another channel type) | Each LICH value seen; the first 4 distinct frames whole, 192 symbols as dibits (`nxdn_rawlog_*`, the `nxdn_raw` view section). Kept frames are not played |
 | The call header (VCALL) | Each distinct VCALL, in `nxdn_msg` with the rest |
 
-The report also gives `nxdn.odd` and `nxdn.odd_lich`, the count and last LICH of the dropped frames.
-
 To capture: a DM-32 on the Kenwood's channel (its rate, RAN and group), a Kenwood with its alias set keys up for a few
 seconds, then the DM-32 on USB and the Support page's **Download support info**; once at 4800 and once at 9600.
 
