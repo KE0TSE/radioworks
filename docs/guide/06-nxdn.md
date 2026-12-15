@@ -17,8 +17,8 @@ RadioWorks talks NXDN conventional with Kenwood NXDN radios and other NXDN radio
 | **TX RAN** | The RAN you send. Blank uses the RX RAN. Some repeaters use a different RAN in and out | RAN (transmit) |
 | **Squelch** | **RAN**: every call on the RAN. **Selective**: group calls and calls to this radio | Optional Signaling |
 | **TX contact** | The group PTT calls. Make a contact with mode **NXDN** | Selcall on PTT |
-| **NXDN unit ID** | Your radio's ID, 1 to 65519. Blank uses the system's **NXDN Radio ID**, then the Radio tab's | Radio ID |
-| **No group calls** | PTT calls group 0 whatever the TX contact. The RAN alone decides who hears you | No Group ID set |
+| **NXDN unit ID** | Your radio's ID, 1 to 65519. Blank uses the system's **NXDN Radio ID**, then the Radio tab's **Identity**, NXDN | Radio ID |
+| **Call group 0 (Kenwood with no Group ID)** | PTT calls group 0 whatever the TX contact. Needed for Kenwoods with Optional Signaling on and no Group ID ([below](#talking-to-kenwood-radios)) | No Group ID set |
 | **Transmit frame type** | **Direct (RDCH)** or **Repeater (RTCH)**. See below | |
 
 On the system (Mode/Channel → an NXDN system → General):
@@ -26,6 +26,32 @@ On the system (Mode/Channel → an NXDN system → General):
 - **NXDN Radio ID** gives every channel of the system the same unit ID.
 - **Use Group IDs** turns group calls on or off for every channel of the system at once. Off is how many NXDN
   fleets run: no Group ID, the RAN does the work.
+
+## Listening to an NXDN system
+
+To hear everything on an NXDN system (public safety, business, a club repeater):
+
+| Setting | Value |
+|---|---|
+| **Squelch** | **RAN**: every group on the RAN |
+| **RX RAN** | The system's RAN. Don't know it? Use 0 (every RAN); the diagnosis line shows the RAN heard |
+| **Channel Spacing** | The system's: try **Narrow (9600)**, then **Very Narrow (4800)** |
+
+You see each caller's unit ID, the group called, and the caller's name when the system sends one. Encrypted calls
+show but don't play. None of this transmits, and Call group 0 only matters when you key up.
+
+## Talking to Kenwood radios
+
+Kenwood radios check different things depending on how KPG set them up. Match the Kenwood:
+
+| The Kenwood's KPG | On RadioWorks |
+|---|---|
+| Optional Signaling **on**, no Group ID | Turn on **Call group 0 (Kenwood with no Group ID)**. Without it the Kenwood plays you but shows no ID |
+| Optional Signaling **on**, a Group ID | Make a contact with that group and pick it as the **TX contact** |
+| Optional Signaling **off** | Anything works. The Kenwood shows your ID and the group you called |
+| RAN **decode** and **encode** differ | **TX RAN** = the Kenwood's decode RAN. **RX RAN** = its encode RAN |
+
+Checked against Kenwood NXDN portables at 9600.
 
 ## Example: an NXDN repeater (NXR-810)
 
@@ -45,16 +71,17 @@ RAN 20, no group calls.
 
 ### Your name on their screen (NXDN alias)
 
-On the **Radio** tab, type up to 14 characters in **NXDN alias** (like `W2ABC MOBILE`). The radio sends it with every
-clear NXDN call, the way NXDN radios do, so other NXDN radios can show your name instead of just your ID. It is not sent
-on encrypted calls.
+On the **Radio** tab, **Identity**, **NXDN**, type up to 14 characters in **NXDN talk alias** (like `W2ABC MOBILE`).
+**Global** uses it everywhere; **Per zone** gives each zone its own. The radio sends it with every clear NXDN call, in
+the same format Kenwood radios use, so they show your name instead of just your ID. It is not sent on encrypted calls.
 
 When another radio sends its alias, RadioWorks shows it as the caller's name, unless you have a contact for that ID:
 your contact's name comes first.
 
-> This is new and still being checked against NXDN radios. If the other radio shows only your unit ID: make sure the
-> alias is set and the channel is clear (not scrambled), and check that it is set to show over-the-air
-> aliases.
+A Kenwood sends its name only when KPG has **Over-the-Air Alias** on (Transceiver Settings → Personal → System
+Information → NXDN Conventional → Unit ID (Own)) and **Unit ID Name (Own)** set. Otherwise you see its unit ID only.
+
+Checked both ways against Kenwood NXDN portables.
 
 ### Talk confirmation
 

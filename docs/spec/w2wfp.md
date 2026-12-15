@@ -238,7 +238,7 @@ call goes to group 0 and the RAN alone decides who hears it.
 - **Firmware**: an NXDN channel's block byte 0 bit 3 (`NXDN_CP_NO_GROUP`, [nxdn-codeplug.md](nxdn-codeplug.md)) makes
   PTT call group 0 whatever the contact or RX group list (`nxdn_conv_load`); a selective squelch then reads as the
   RAN's (the engine's rx_gid 0).
-- **Editor**: the channel's NXDN fields have **No group calls**; an NXDN system's General has **Use Group IDs**, which
+- **Editor**: the channel's NXDN fields have **Call group 0 (Kenwood with no Group ID)**; an NXDN system's General has **Use Group IDs**, which
   sets it (and hides the group line in simple mode) on every NXDN channel of the system; a new NXDN channel follows its
   system. An NXDN system has no Group ID Scan list: NXDN receive doesn't read the list, and the firmware's PTT would
   call its first group.

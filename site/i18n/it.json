@@ -2686,5 +2686,8 @@
  "editor.field.p25Id": "ID unità P25",
  "editor.field.mdcId": "ID MDC-1200",
  "editor.field.dmrAlias": "alias DMR",
- "editor.field.nxdnAlias": "alias NXDN"
+ "editor.field.nxdnAlias": "alias NXDN",
+ "editor.nxdn.no_group": "Chiama il gruppo 0 (Kenwood senza Group ID)",
+ "editor.nxdn.no_group_help": "Il PTT chiama il gruppo 0 invece del contatto TX. Attivalo quando le radio Kenwood sul canale hanno Optional Signaling attivo e nessun Group ID: mostrano il tuo ID solo nelle chiamate al gruppo 0. La ricezione non cambia: il RAN e lo squelch decidono cosa ascolti.",
+ "editor.w2k.use_gid": "Usa i Group ID (disattivato: il PTT chiama il gruppo 0, come un Kenwood senza Group ID)"
 }

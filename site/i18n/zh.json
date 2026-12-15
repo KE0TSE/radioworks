@@ -2686,5 +2686,8 @@
  "editor.field.p25Id": "P25 单元 ID",
  "editor.field.mdcId": "MDC-1200 ID",
  "editor.field.dmrAlias": "DMR 通话别名",
- "editor.field.nxdnAlias": "NXDN 通话别名"
+ "editor.field.nxdnAlias": "NXDN 通话别名",
+ "editor.nxdn.no_group": "呼叫组 0（无 Group ID 的 Kenwood）",
+ "editor.nxdn.no_group_help": "PTT 呼叫组 0，而不是发射联系人。当本信道上的 Kenwood 电台开启了 Optional Signaling 且未设置 Group ID 时请打开：它们只在呼叫组 0 时显示您的 ID。接收不变：由 RAN 和静噪设置决定您能听到什么。",
+ "editor.w2k.use_gid": "使用 Group ID（关闭：PTT 呼叫组 0，如同无 Group ID 的 Kenwood）"
 }

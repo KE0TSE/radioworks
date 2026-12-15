@@ -36,7 +36,10 @@ Find your problem in the left column. Try the fixes in order.
 | **An NXR repeater ignores my NXDN** | Set **Transmit frame type** to **Direct (RDCH)**. Check the TX RAN |
 | **The channel won't transmit** | It may be receive only. Imported public safety channels always are. Ham channels: turn transmit on in the channel |
 | **They say I'm too loud / quiet / muffled** | [Audio](09-audio.md): Mic sensitivity, Mic gain, Mic EQ |
-| **Another NXDN radio shows my ID, not my name** | NXDN alias set on the Radio tab? Channel clear (not scrambled)? The other radio must be set to show aliases |
+| **Another NXDN radio shows my ID, not my name** | NXDN talk alias set on **Radio → Identity → NXDN**? Channel clear (not scrambled)? |
+| **A Kenwood plays my NXDN but shows no ID** | It has Optional Signaling on and no Group ID: turn on **Call group 0 (Kenwood with no Group ID)** on the channel ([NXDN](06-nxdn.md#talking-to-kenwood-radios)) |
+| **A Kenwood doesn't hear my NXDN at all** | Set **TX RAN** to the Kenwood's decode RAN. Spacing (4800/9600) must match |
+| **A Kenwood shows on my radio by ID only, no name** | Turn on **Over-the-Air Alias** in the Kenwood's KPG and set **Unit ID Name (Own)** |
 | **PTT does nothing** | Keys locked and **PTT when locked** off? Hold **\*** to unlock. A **PTT delay** makes it wait before transmitting |
 
 ## Scanning

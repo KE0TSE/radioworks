@@ -154,6 +154,36 @@ channel.
 | Squelch | RAN: every call on the RAN. Selective: the group and calls to this radio |
 | RX RAN | Radio access number heard, 0-63. 0 receives every RAN |
 | TX RAN | RAN sent. Blank: the RX RAN (1 when the RX RAN is 0) |
+| Call group 0 (Kenwood with no Group ID) | PTT calls group 0 instead of the TX contact. See [NXDN with Kenwood radios](#nxdn-with-kenwood-radios) |
+
+#### Listening to an NXDN system
+
+To hear every call on an NXDN channel, as when monitoring a public safety or business system:
+
+| Setting | Value |
+|---|---|
+| Squelch | RAN (every group). Selective hears only the TX contact's group and calls to this radio |
+| RX RAN | The system's RAN, or 0 to hear every RAN |
+| Channel Spacing | The system's rate: Narrow (9600) or Very Narrow (4800) |
+
+Home shows each caller's unit ID, the group called and the caller's name when the system sends one. Encrypted calls
+are shown but not played. The settings above change only what you hear; they never transmit.
+
+#### NXDN with Kenwood radios
+
+| Kenwood setting (KPG) | What to do on this radio |
+|---|---|
+| Optional Signaling on, no Group ID on the channel | Turn on **Call group 0 (Kenwood with no Group ID)**. Such a radio shows your ID only on calls to group 0; it plays other calls but shows no ID |
+| Optional Signaling on, a Group ID set | Make that group your **TX contact** |
+| Optional Signaling off | Either works: the Kenwood shows your ID on any group |
+| RAN: separate decode and encode RANs | Set **TX RAN** to the Kenwood's decode RAN and **RX RAN** to its encode RAN |
+
+Names (talk alias):
+
+- Your name: set **NXDN talk alias** on the Identity tab (below). Kenwood radios show it on clear calls.
+- A Kenwood's name: the Kenwood sends it only when **Over-the-Air Alias** is on in KPG (Transceiver Settings,
+  Personal, System Information, NXDN Conventional, Unit ID (Own)), with **Unit ID Name (Own)** set. Without it a
+  Kenwood sends only its unit ID.
 
 **Radio tab, Identity**: one sub-tab for each of DMR, NXDN, P25 and MDC-1200. Each sets the radio's ID for that mode and,
 for DMR and NXDN, the talk alias other radios show. Choose **Global** to use one value for the whole radio, or **Per
