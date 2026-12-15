@@ -4053,11 +4053,6 @@ msgid "Scan stop tone"
 msgstr "Tonalité fin balayage"
 
 #: core/ui/ui_menus.c
-msgctxt "SET_LABEL_ZONE_START_TONE"
-msgid "Zone start tone"
-msgstr "Tonalité début de zone"
-
-#: core/ui/ui_menus.c
 msgctxt "SET_LABEL_EMERGENCY_TONE"
 msgid "Emergency tone"
 msgstr "Tonalité urgence"
@@ -4081,6 +4076,11 @@ msgstr "Vibration"
 msgctxt "SET_LABEL_HANDSET_SPK"
 msgid "Hand mic speaker"
 msgstr "Haut-parleur micro"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_ZONE_START_TONE"
+msgid "Zone start tone"
+msgstr "Tonalité début de zone"
 
 #: core/ui/ui_menus.c
 msgctxt "SIG_ROW_DMR_START_TONE"

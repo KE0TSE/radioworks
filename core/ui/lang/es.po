@@ -4053,11 +4053,6 @@ msgid "Scan stop tone"
 msgstr "Tono parada escaneo"
 
 #: core/ui/ui_menus.c
-msgctxt "SET_LABEL_ZONE_START_TONE"
-msgid "Zone start tone"
-msgstr "Tono inicio de zona"
-
-#: core/ui/ui_menus.c
 msgctxt "SET_LABEL_EMERGENCY_TONE"
 msgid "Emergency tone"
 msgstr "Tono de emergencia"
@@ -4081,6 +4076,11 @@ msgstr "Vibrar"
 msgctxt "SET_LABEL_HANDSET_SPK"
 msgid "Hand mic speaker"
 msgstr "Altavoz del micro"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_ZONE_START_TONE"
+msgid "Zone start tone"
+msgstr "Tono inicio de zona"
 
 #: core/ui/ui_menus.c
 msgctxt "SIG_ROW_DMR_START_TONE"
