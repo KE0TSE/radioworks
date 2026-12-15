@@ -543,7 +543,8 @@ typedef struct {
 #endif
 #endif
 #if CONFIG_MDC
-	uint16_t mdc_id;		// W2WFP the radio's MDC-1200 unit ID (key 0x803C), 0 = none: every burst carries it
+	uint16_t mdc_id;		// W2WFP the radio's MDC-1200 unit ID in use (the zone's, w2wfp.md 50, else key 0x803C), 0 = none: every burst carries it
+	uint16_t mdc_id_global;		// W2WFP the codeplug's (key 0x803C)
 	uint8_t mdc_mode;		// the channel's burst: 0 off, 1 on PTT press, 2 on release, 3 both (0x803D)
 	uint8_t mdc_tx;			// 0 none, 1 the press burst playing, 2 the release one
 	bool mdc_rel_done;		// the release burst has gone out for this transmission

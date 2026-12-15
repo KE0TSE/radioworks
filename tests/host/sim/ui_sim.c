@@ -1122,6 +1122,7 @@ bool ui_svc_zone_edit(const zone_op_t *op)
 }
 
 uint32_t codeplug_dmr_id(void) { return 9996543; }
+uint32_t codeplug_own_dmr_id(void) { return codeplug_dmr_id(); }	// W2WFP: no zone identity in the UI sim
 
 // Contacts the contact editor saved (ui_svc_write_contact): at the numbers past the built-in ones
 #define SIM_CONTACT_EDITS	4

@@ -14,6 +14,7 @@
 #include "settings/settings.h"
 #include "config.h"
 #include "hal_dtmf.h"
+#include "codeplug/codeplug_ident.h"
 #include "codeplug/codeplug_modes.h"	// channel kinds (docs/spec/channel-modes.md): parked channels, in every build
 #include "codeplug/codeplug_tag.h"	// CODEPLUG_SYSTEM_NONE
 #if CONFIG_ZONE_WRITE
@@ -580,7 +581,7 @@ static void kv_load(radio_sm_t *sm, uint32_t now_ms)
 		sm->w2_fm_mode = 0;
 		sm->w2_fm_amp = w.nxdn_fm_amp;
 #if CONFIG_MDC
-		sm->mdc_id = w.mdc_id;	// W2WFP: the radio's MDC unit ID (mdc1200.md 3)
+		sm->mdc_id_global = sm->mdc_id = w.mdc_id;	// W2WFP: the radio's MDC unit ID (mdc1200.md 3); a zone's own after ident_apply
 		sm->mdc_sidetone = w.mdc_sidetone;	// W2WFP: the sidetone after a release burst (mdc1200.md 2)
 #endif
 #if CONFIG_PAGER
@@ -1623,6 +1624,19 @@ static bool find_channel(const zone_t *z, int start, int dir, uint16_t *pos, cha
 	return false;
 }
 
+// W2WFP (w2wfp.md 50): the identity in use follows the zone (a channel's own ID still comes first); the VFO uses the
+// global ones
+static void load_own_id(radio_sm_t *sm);
+static void ident_apply(radio_sm_t *sm)
+{
+	codeplug_ident_zone(sm->view.vfo || !sm->have_channels ? CODEPLUG_IDENT_NO_ZONE : sm->view.zone_index);
+	load_own_id(sm);
+#if CONFIG_MDC
+	uint32_t mdc = codeplug_ident_id(CODEPLUG_IDENT_MDC);
+	sm->mdc_id = mdc != 0 && mdc <= 0xFFFFu ? (uint16_t)mdc : sm->mdc_id_global;
+#endif
+}
+
 static void set_zone(radio_sm_t *sm, uint16_t index, const zone_t *z)
 {
 	if (z != &sm->zone) {
@@ -1675,6 +1689,7 @@ static void set_channel(radio_sm_t *sm, uint16_t pos, const channel_t *ch)
 	sm->view.vfo = false;
 	sm->view.zone_pos = pos;
 	sm->view.channel_number = sm->zone.channels[pos];
+	ident_apply(sm);	// W2WFP: before the channel takes its IDs
 	load_channel(sm, ch);
 #if CONFIG_DMR_TRUNK
 	if (kept) {
@@ -1750,6 +1765,7 @@ static void enter_vfo(radio_sm_t *sm, uint32_t now_ms)
 	sm->view.ch = sm->vfo_ch;
 	sm->view.vfo = true;
 	sm->view.channel_number = 0;
+	ident_apply(sm);	// W2WFP: the global identity
 	clear_temporary(sm);
 	apply_tot(sm);
 	tune(sm, now_ms);
@@ -2397,10 +2413,15 @@ static void dmr_configure(radio_sm_t *sm)
 #endif
 	bool alias = false;
 #if CONFIG_DMR_TALKER_ALIAS
-	alias = sm->radio_name[0] != '\0' && !sm->view.vfo &&
+	// W2WFP (w2wfp.md 50): the zone's or the global DMR alias, else the radio name
+	char ta[CODEPLUG_IDENT_DMR_ALIAS_MAX + 1];
+	const char *ta_text = codeplug_ident_alias(CODEPLUG_IDENT_DMR, ta, sizeof ta) > 0 ? ta : sm->radio_name;
+	alias = ta_text[0] != '\0' && !sm->view.vfo &&
 		(ch->alias_tx & (cfg.ts == 2 ? CODEPLUG_ALIAS_TS2_TEXT : CODEPLUG_ALIAS_TS1_TEXT)) != 0;
 	if (alias) {
-		memcpy(cfg.tx_alias, sm->radio_name, sizeof(sm->radio_name));
+		_Static_assert(CODEPLUG_IDENT_DMR_ALIAS_MAX + 1 <= sizeof cfg.tx_alias, "the alias fits the call's");
+		_Static_assert(sizeof sm->radio_name <= sizeof ta, "the radio name fits the alias buffer");
+		memcpy(cfg.tx_alias, ta_text, ta_text == ta ? sizeof ta : sizeof sm->radio_name);
 		cfg.tx_alias_format = DMR_TA_ISO8;
 	}
 #endif
@@ -7877,7 +7898,7 @@ static uint32_t p25_own_id(const radio_sm_t *sm)
 	return sm->own_id;
 #else
 	(void)sm;
-	return codeplug_dmr_id();
+	return codeplug_own_dmr_id();	// W2WFP: the zone's DMR ID when it has one (w2wfp.md 50)
 #endif
 }
 
@@ -9283,7 +9304,7 @@ static void bench_tick(radio_sm_t *sm, uint32_t now_ms)
 static void load_own_id(radio_sm_t *sm)
 {
 #if CONFIG_DMR
-	sm->own_id = codeplug_dmr_id();
+	sm->own_id = codeplug_own_dmr_id();	// W2WFP: the zone's own when it has one (w2wfp.md 50)
 	if (sm->own_id == 0) {
 		sm->own_id = RADIO_DMR_ID_DEFAULT;
 	}

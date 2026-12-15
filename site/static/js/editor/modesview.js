@@ -397,14 +397,14 @@ function cell(h, t, col, r, masked = false) {
 
 // --- Radio tab: each offered kind's radio-wide record ---
 
-export function modeSettingsPart(api, features) {
+export function modeSettingsPart(api, features, { skip = [] } = {}) {
 	const { model: m, t, h } = api;
 	const out = [];
 	for (const k of offeredKinds(m, features)) {
 		const st = k.module.settings;
 		if (!st) continue;
 		const now = m.modeSettings?.[k.id] ?? st.decode(null);
-		const rows = st.fields.map((spec) => {
+		const rows = st.fields.filter((spec) => !skip.includes(spec.key)).map((spec) => {
 			const id = `ms-${k.id}-${spec.key}`;
 			const input = h("input", { type: "text", id, value: formatSpec(spec, now[spec.key] || null, t), spellcheck: "false" });
 			const err = h("span", { class: "small ed-err" });

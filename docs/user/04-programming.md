@@ -155,12 +155,23 @@ channel.
 | RX RAN | Radio access number heard, 0-63. 0 receives every RAN |
 | TX RAN | RAN sent. Blank: the RX RAN (1 when the RX RAN is 0) |
 
-**Radio tab**, per mode:
+**Radio tab, Identity**: one sub-tab for each of DMR, NXDN, P25 and MDC-1200. Each sets the radio's ID for that mode and,
+for DMR and NXDN, the talk alias other radios show. Choose **Global** to use one value for the whole radio, or **Per
+zone** to give each zone its own in the table that appears. A zone left blank uses the global value, and a channel
+with its own ID always uses that ID. P25 and MDC-1200 IDs can be typed in decimal or hexadecimal, and the other form is
+shown next to each one. P25 and MDC-1200 have no talk alias.
 
 | Field | Meaning |
 |---|---|
-| P25 unit ID | Your P25 ID. Blank: the DMR ID |
+| DMR ID | Your DMR ID from RadioID.net |
+| DMR talk alias | The name other DMR radios show, up to 16 characters. Each channel's Talker Alias setting turns sending on. Blank: the radio name |
 | NXDN unit ID | Your NXDN ID, 1-65519. Blank: the DMR ID if it is 65519 or less, else 1 |
+| NXDN talk alias | The name Kenwood NXDN radios show, up to 14 characters, sent with clear calls |
+| P25 unit ID | Your P25 ID. Blank: the DMR ID |
+| MDC-1200 ID | The unit ID in each MDC-1200 burst, 0001-FFFF. Blank: none |
+
+The radio picks the zone's values when you change zones. Adding or deleting zones on the radio itself doesn't move
+the per-zone values, so write the codeplug again from the editor after you do.
 
 #### NXDN Scrambler
 

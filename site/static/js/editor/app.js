@@ -6,7 +6,8 @@
 
 import { openRrImport } from "./rrpart.js";
 import { computerZone, DST_US, DST_EU, DST_MASK } from "../codeplug/clock.js";
-import { aliasOk, NXDN_ALIAS_MAX } from "../codeplug/nxdnalias.js";
+import { NXDN_ALIAS_MAX } from "../codeplug/nxdnalias.js";
+import { IDENT_IDS, DMR_ALIAS_MAX, identAliasOk, emptyIdent, parseIdentId, showIdentId } from "../codeplug/ident.js";
 import { h, svg, t, ROOT, HOME, button, notice, download, progressBar, num as fmtNum, date as fmtDate } from "../flasher/dom.js";
 import { equal } from "../flasher/bytes.js";
 import { SerialStream, serialSupported, serialApi, RFOUNDRY_USB, CABLES, browserErrorKey, noDeviceChosen, knownRadioPort } from "../flasher/link.js";
@@ -27,7 +28,7 @@ import { convertIddb, fitIddb, eraseIddb, iddbEnd } from "../codeplug/sources/ou
 import { FakeCpsRadio } from "../codeplug/fakecps.js";
 import { Grid } from "./grid.js";
 import { History } from "./undo.js";
-import { bulkColumns, columns, channelForm, formDialog, membersDialog, refLabel, parseAreaKey, mdcArea, mdcAreaText, mdcView } from "./views.js";
+import { bulkColumns, columns, channelForm, formDialog, membersDialog, refLabel, parseAreaKey } from "./views.js";
 import { systemsTab, systemsShown, modeSettingsPart } from "./modesview.js";
 import { syncModes, countSecrets, withoutSecrets } from "../codeplug/channelmodes.js";
 import { openFile, saveBytes, tftpBytes, datedName, FileError, imageFrom, saveDraft, loadDraft, clearDraft, saveRadioImage, loadRadioImage } from "./files.js";
@@ -883,9 +884,7 @@ function radioTab() {
 				h("div", { class: "form-row" }, h("label", { for: "g-nightLevel" }, t("editor.w2.night_level")),
 					enumSel("nightLevel", [[5, "5%"], [10, "10%"], [20, "20%"], [30, "30%"], [50, "50%"]]),
 					h("span", { class: "small muted" }, t("editor.w2.night_level_help"))),
-				// W2WFP NXDN (w2wfp.md 23, 24): the alias Kenwoods show, and the repeater's talk confirmation
-				field("nxdnAlias", t("editor.w2.nxdn_alias"), NXDN_ALIAS_MAX, t("editor.w2.nxdn_alias_help"),
-					(v) => (aliasOk(v) ? { value: v === "" ? null : v } : { error: t("editor.w2.nxdn_alias_err") })),
+				// W2WFP NXDN (w2wfp.md 24): the repeater's talk confirmation (the alias is in the identity sub-tabs)
 				h("div", { class: "form-row" }, h("label", { for: "g-talkConfirm" }, t("editor.w2.talk_confirm")),
 					// (2, once "screen and tone", is on: the radio plays no tone; w2wfp.md 31)
 					enumSel("talkConfirm", [[1, t("editor.general.on")], [0, t("editor.general.off")]]),
@@ -919,8 +918,9 @@ function radioTab() {
 		];
 	};
 	const parts = [
+		...identityPart(),
+		h("h3", {}, t("editor.ident.general_title")),
 		h("div", { class: "form-grid ed-radio-form" },
-			field("dmrId", t("editor.general.dmr_id"), 8, t("editor.general.dmr_id_help"), num(0, 0xFFFFFF)),
 			field("radioName", t("editor.general.radio_name"), LIMITS.radioName, t("editor.general.radio_name_help"), text(LIMITS.radioName)),
 			field("bootLine1", t("editor.general.boot1"), LIMITS.bootText, null, text(LIMITS.bootText)),
 			field("bootLine2", t("editor.general.boot2"), LIMITS.bootText, null, text(LIMITS.bootText)),
@@ -933,11 +933,8 @@ function radioTab() {
 			onOff("batteryTone", t("editor.general.battery_tone")),
 			onOff("txDenyTone", t("editor.general.tx_deny_tone")),
 			field("pttDelay", t("editor.w2.ptt_delay"), 4, t("editor.w2.ptt_delay_help"), areaKey("pttDelay")),
-			// W2WFP (mdc1200.md 2): the four hexadecimal digits a Motorola's or a Kenwood's CPS lists, or the decimal number
-			// (the MDC-1200 page's tick box switches it); shown as typed, not as the decimal a settings key would
-			field("mdcId", t(mdcView.decimal ? "editor.w2.mdc_id_dec" : "editor.w2.mdc_id"), mdcView.decimal ? 5 : 4,
-				t(mdcView.decimal ? "editor.w2.mdc_id_help_dec" : "editor.w2.mdc_id_help"), mdcArea(t), mdcAreaText),
-			...modeSettingsPart(api(), features())),
+			// (the DMR ID, the MDC ID and the NXDN and P25 unit IDs are in the identity sub-tabs above, w2wfp.md 50)
+			...modeSettingsPart(api(), features(), { skip: ["unitId"] })),
 		h("h3", {}, t("editor.sig.title")),
 		h("p", { class: "small muted" }, t("editor.sig.help")),
 		h("div", { class: "sig-grid" }, ...RECORD_KEYS.map(sigBlock)),
@@ -950,6 +947,135 @@ function radioTab() {
 			h("dt", {}, t("editor.firmware")), h("dd", {}, p?.git || "?")));
 	}
 	return h("div", {}, ...parts);
+}
+
+// --- Identity (W2WFP, docs/spec/w2wfp.md 50) ---
+
+// The sub-tab shown, and how each P25 and MDC ID is typed (the other form is shown beside it)
+const identView = { mode: "dmr", fmt: { p25: "dec", mdc: "hex" } };
+const IDENT_MODES = [
+	{ mode: "dmr", label: "DMR", alias: DMR_ALIAS_MAX, hex: false },
+	{ mode: "nxdn", label: "NXDN", alias: NXDN_ALIAS_MAX, hex: false },
+	{ mode: "p25", label: "P25", alias: 0, hex: true, digits: 6 },
+	{ mode: "mdc", label: "MDC-1200", alias: 0, hex: true, digits: 4 },
+];
+
+function identityPart() {
+	const m = S.model, g = m.general;
+	const scope = g.identZone || {};
+	const cur = IDENT_MODES.find((x) => x.mode === identView.mode) || IDENT_MODES[0];
+	const range = IDENT_IDS.find((d) => d.mode === cur.mode);
+	const fmt = cur.hex ? identView.fmt[cur.mode] : "dec";
+	const KIND = { nxdn: 4, p25: 2 };
+	// the global ID where each mode keeps it
+	const globalId = () => (cur.mode === "dmr" ? g.dmrId || 0 : cur.mode === "mdc" ? g.mdcId || 0 : m.modeSettings?.[KIND[cur.mode]]?.unitId || 0);
+	const setGlobalId = (n) => change(t("editor.undo.edit"), () => {
+		if (cur.mode === "dmr") S.model.general = { ...S.model.general, dmrId: n };
+		else if (cur.mode === "mdc") S.model.general = { ...S.model.general, mdcId: n || null };
+		else S.model.modeSettings = { ...S.model.modeSettings, [KIND[cur.mode]]: { ...(S.model.modeSettings?.[KIND[cur.mode]] ?? {}), unitId: n } };
+	});
+	const aliasKey = cur.mode + "Alias";
+	const errText = (r) => t("editor.ident.id_range", { min: showIdentId(r.min, fmt, cur.digits), max: showIdentId(r.max, fmt, cur.digits) });
+	// an ID input, with the other form shown beside it for P25 and MDC
+	const idInput = (value, label, put) => {
+		const inp = h("input", { type: "text", value: showIdentId(value, fmt, cur.digits), spellcheck: "false", "aria-label": label,
+			inputmode: fmt === "hex" ? "text" : "numeric", maxlength: 10 });
+		const other = h("span", { class: "small muted ident-other" });
+		const err = h("span", { class: "small ed-err" });
+		const show = (n) => {
+			other.textContent = cur.hex && n ? (fmt === "hex" ? t("editor.ident.as_dec", { v: String(n) }) : t("editor.ident.as_hex", { v: showIdentId(n, "hex", cur.digits) })) : "";
+		};
+		show(value);
+		inp.addEventListener("input", () => {
+			const r = parseIdentId(inp.value, fmt, range.min, range.max);
+			show(r.value);
+		});
+		inp.addEventListener("change", () => {
+			const r = parseIdentId(inp.value, fmt, range.min, range.max);
+			err.textContent = "value" in r ? "" : errText(r);
+			if ("value" in r) put(r.value);
+		});
+		return [inp, other, err];
+	};
+	const scopeSel = (key, id) => {
+		const sel = h("select", { id }, h("option", { value: "0" }, t("editor.ident.global")), h("option", { value: "1" }, t("editor.ident.per_zone")));
+		sel.value = scope[key] ? "1" : "0";
+		sel.addEventListener("change", () => change(t("editor.undo.edit"),
+			() => (S.model.general = { ...S.model.general, identZone: { ...(S.model.general.identZone || {}), [key]: sel.value === "1" } })));
+		return sel;
+	};
+	const tabs = h("div", { class: "ident-tabs", role: "tablist", "aria-label": t("editor.ident.title") },
+		...IDENT_MODES.map((x) => {
+			const b = h("button", { type: "button", role: "tab", class: "ident-tab" + (x.mode === cur.mode ? " on" : ""),
+				"aria-selected": x.mode === cur.mode ? "true" : "false" }, x.label);
+			b.addEventListener("click", () => { identView.mode = x.mode; refresh(); });
+			return b;
+		}));
+	const rows = [];
+	const idLabel = t("editor.ident.id_" + cur.mode);
+	rows.push(h("div", { class: "form-row" }, h("label", { for: "ident-scope-id" }, t("editor.ident.id_scope")), scopeSel(cur.mode + "Id", "ident-scope-id"),
+		h("span", { class: "small muted" }, t("editor.ident.id_scope_help"))));
+	if (cur.hex) {
+		const f = h("select", { id: "ident-fmt" }, h("option", { value: "dec" }, t("editor.ident.fmt_dec")), h("option", { value: "hex" }, t("editor.ident.fmt_hex")));
+		f.value = fmt;
+		f.addEventListener("change", () => { identView.fmt[cur.mode] = f.value; refresh(); });
+		rows.push(h("div", { class: "form-row" }, h("label", { for: "ident-fmt" }, t("editor.ident.fmt")), f,
+			h("span", { class: "small muted" }, t("editor.ident.fmt_help"))));
+	}
+	rows.push(h("div", { class: "form-row" }, h("label", {}, scope[cur.mode + "Id"] ? t("editor.ident.global_id_fallback", { id: idLabel }) : idLabel),
+		...idInput(globalId(), idLabel, setGlobalId), h("span", { class: "small muted" }, t("editor.ident.help_" + cur.mode))));
+	if (cur.alias) {
+		rows.push(h("div", { class: "form-row" }, h("label", { for: "ident-scope-alias" }, t("editor.ident.alias_scope")), scopeSel(aliasKey, "ident-scope-alias")));
+		const a = h("input", { type: "text", value: g[aliasKey] ?? "", maxlength: cur.alias, spellcheck: "false", "aria-label": t("editor.ident.alias"),
+			placeholder: cur.mode === "dmr" ? g.radioName || "" : "" });
+		const aerr = h("span", { class: "small ed-err" });
+		a.addEventListener("change", () => {
+			if (!identAliasOk(a.value, cur.alias)) {
+				aerr.textContent = t("editor.ident.alias_err", { max: cur.alias });
+				return;
+			}
+			aerr.textContent = "";
+			change(t("editor.undo.edit"), () => (S.model.general = { ...S.model.general, [aliasKey]: a.value === "" ? null : a.value }));
+		});
+		rows.push(h("div", { class: "form-row" }, h("label", {}, scope[aliasKey] ? t("editor.ident.global_alias_fallback") : t("editor.ident.alias")), a,
+			h("span", { class: "small muted" }, t("editor.ident.alias_help_" + cur.mode, { max: cur.alias })), aerr));
+	} else {
+		rows.push(h("p", { class: "small muted" }, t("editor.ident.no_alias_" + cur.mode)));
+	}
+	const out = [h("h3", {}, t("editor.ident.title")), h("p", { class: "small muted" }, t("editor.ident.help")), tabs,
+		h("div", { class: "form-grid ed-radio-form ident-panel", role: "tabpanel" }, ...rows)];
+	// the zones' own values, when this mode's ID or alias is per zone
+	const zId = !!scope[cur.mode + "Id"], zAlias = !!(cur.alias && scope[aliasKey]);
+	if (zId || zAlias) {
+		const put = (z, key, v) => change(t("editor.undo.edit"), () => { z.ident = { ...(z.ident || emptyIdent()), [key]: v }; });
+		const head = h("tr", {}, h("th", {}, t("editor.ident.zone")), zId ? h("th", {}, idLabel) : null, zId && cur.hex ? h("th", {}) : null,
+			zAlias ? h("th", {}, t("editor.ident.alias")) : null);
+		const body = m.zones.map((z) => {
+			const zi = z.ident || emptyIdent();
+			const cells = [h("td", {}, z.name)];
+			if (zId) {
+				const [inp, other, err] = idInput(zi[cur.mode + "Id"] || 0, `${z.name} ${idLabel}`, (n) => put(z, cur.mode + "Id", n));
+				inp.placeholder = t("editor.ident.uses_global");
+				cells.push(h("td", {}, inp, err), cur.hex ? h("td", {}, other) : null);
+			}
+			if (zAlias) {
+				const a = h("input", { type: "text", value: zi[aliasKey] || "", maxlength: cur.alias, spellcheck: "false",
+					"aria-label": `${z.name} ${t("editor.ident.alias")}`, placeholder: t("editor.ident.uses_global") });
+				const aerr = h("span", { class: "small ed-err" });
+				a.addEventListener("change", () => {
+					if (!identAliasOk(a.value, cur.alias)) return void (aerr.textContent = t("editor.ident.alias_err", { max: cur.alias }));
+					aerr.textContent = "";
+					put(z, aliasKey, a.value);
+				});
+				cells.push(h("td", {}, a, aerr));
+			}
+			return h("tr", {}, ...cells);
+		});
+		out.push(h("h4", {}, t("editor.ident.zones_title", { mode: cur.label })),
+			m.zones.length ? h("table", { class: "ident-zones" }, h("thead", {}, head), h("tbody", {}, ...body))
+				: h("p", { class: "small muted" }, t("editor.ident.no_zones")));
+	}
+	return out;
 }
 
 // --- Signaling tone roll and preview ---

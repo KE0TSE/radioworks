@@ -1438,3 +1438,35 @@ draws as tiles (`ui_draw_grid`, ui_screens.c) and stays a list otherwise, or whe
 
 A list screen opts in with `SF_GRID` and sets each row's `icon` (`ui_item_t`). Tests: `uiFlowTest` (the grid's flows:
 it draws, Down and OK, a number).
+
+## 50. E2.2: identity per mode, global or per zone
+
+Each mode's own ID, and the DMR and NXDN talk alias, is global or set per zone (Will, 2026-12-14). The Codeplug Editor's
+Radio tab has an Identity section with a sub-tab per mode (DMR, NXDN, P25, MDC-1200). Keys 0x8050-0x8057
+([codeplug-settings.md](codeplug-settings.md) 3); code `core/codeplug/codeplug_ident.c`, `site/static/js/codeplug/ident.js`.
+
+| Value | Global (as before) | Per zone |
+|---|---|---|
+| DMR ID | the codeplug's DMR ID | 0x8052, u32 a zone |
+| NXDN unit ID | the NXDN radio-wide record | 0x8053, u16 |
+| P25 unit ID | the P25 radio-wide record | 0x8054, u32 |
+| MDC ID | 0x803C | 0x8055, u16 |
+| DMR talk alias | 0x8051, else the radio name | 0x8056, 16 bytes |
+| NXDN talk alias | 0x8026 | 0x8057, 14 bytes |
+
+- **Order.** A channel's own ID first (the record's ID field, or a trunked system's), then the zone's, then the global
+  one. A zone with 0 or an empty alias uses the global one. The VFO always uses the global ones.
+- **When.** The radio core sets the zone (`codeplug_ident_zone`) when it selects a channel or the VFO (`ident_apply`,
+  radio_sm.c), before the channel takes its IDs; the DMR ID in use (`codeplug_own_dmr_id`) and the MDC ID follow.
+- **Layout.** The per-zone values are in zone order, a fixed width each, cut after the last zone with one, so a
+  codeplug that uses none of them has none of the keys. The editor keeps a zone's values whether or not its scope is
+  per zone, so switching the scope back loses nothing.
+- **Limit.** Adding or deleting a zone on the radio (zone editing, zone sharing) doesn't shift the arrays: the values
+  stay with the zone numbers until the next write from the editor.
+- **No alias for P25 or MDC.** MDC-1200 carries only the unit ID. P25 radios' talker alias uses a manufacturer format
+  that isn't published.
+- **Entry.** P25 and MDC IDs are typed in decimal or hexadecimal (a choice per mode; 0x or a trailing h is hexadecimal
+  either way), and the other form shows beside each.
+
+Tests: `identTest` (the zone's values, the fallbacks, the VFO), site `ident.test.mjs` (round trip, keys cut, values
+follow a moved zone, the Problems checks, the decimal and hexadecimal entry).

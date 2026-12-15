@@ -13,6 +13,7 @@
 #include "ui_svc_aprs.h"
 #include "cjk_font.h"	// CJK_FONT_H: the line height a CJK language needs (CONFIG_LANG_ZH)
 #include "config.h"
+#include "codeplug/codeplug_ident.h"
 #include "codeplug/codeplug_modes.h"	// channel kinds: the mode word
 #if CONFIG_DMR_TRUNK
 #include "dmr/trunk/t3_ms.h"	// the engine's states, for the trunked status words
@@ -5130,7 +5131,7 @@ void ui_w2_facts(const radio_view_t *v, const ui_state_t *s, ui_w2_facts_t *f)
 		}
 #endif
 		if (own == 0)
-			own = v->ch.dmr_id != 0 ? v->ch.dmr_id : codeplug_dmr_id();
+			own = v->ch.dmr_id != 0 ? v->ch.dmr_id : codeplug_own_dmr_id();	// W2WFP: the zone's (w2wfp.md 50)
 #if CONFIG_MDC
 		if (own_mdc)
 			mdc_who(f->who, sizeof f->who, NULL, (uint16_t)own);

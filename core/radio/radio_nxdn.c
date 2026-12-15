@@ -7,6 +7,7 @@
 #include <string.h>
 #include "board.h"
 #include "radio/radio_nxdn.h"
+#include "codeplug/codeplug_ident.h"
 #include "codeplug/codeplug_kv.h"
 #include "radio/radio_bands.h"
 #include "nxdn/nxdn_engine.h"
@@ -103,9 +104,10 @@ static void params(const channel_t *ch, uint16_t number, nxdn_engine_cfg_t *c)
 
 	memset(c, 0, sizeof(*c));
 	c->silence = dmr_ambe_silence;
-	// W2WFP (w2wfp.md 23): the radio's alias, sent with every clear call
-	int n = codeplug_kv_get(CODEPLUG_KEY_W2_NXDN_ALIAS, c->alias, sizeof c->alias);
-	c->alias_len = n <= 0 ? 0u : n > (int)sizeof c->alias ? (uint8_t)sizeof c->alias : (uint8_t)n;
+	// W2WFP (w2wfp.md 23, 50): the radio's alias, the zone's or the global one, sent with every clear call
+	_Static_assert(sizeof c->alias == CODEPLUG_IDENT_NXDN_ALIAS_MAX, "the call holds a whole alias");
+	int n = codeplug_ident_alias(CODEPLUG_IDENT_NXDN, c->alias, sizeof c->alias);
+	c->alias_len = n <= 0 ? 0u : (uint8_t)n;
 #if CONFIG_NXDN_SCRAMBLER
 	c->system = CODEPLUG_SYSTEM_NONE;
 #endif

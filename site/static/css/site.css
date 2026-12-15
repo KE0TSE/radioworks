@@ -770,6 +770,15 @@ body > .ts-dropdown { font-size: var(--text-sm); z-index: 60; }
 /* Signaling tones in the Radio tab: a card per event with its outputs and a table of steps */
 .ed-radio-form + h3 { margin-top: var(--space-6); }
 .sig-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); margin: var(--space-3) 0 var(--space-5); align-items: start; }
+/* W2WFP: the Radio tab's identity sub-tabs (w2wfp.md 50) */
+.ident-tabs { display: flex; gap: 0; margin: var(--space-2) 0 var(--space-3); border-bottom: 1px solid var(--border); }
+.ident-tab { font: inherit; padding: var(--space-2) var(--space-4); background: none; color: var(--muted, inherit); border: 1px solid transparent;
+	border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer; }
+.ident-tab:hover { color: var(--text); }
+.ident-tab.on { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+.ident-zones { width: 100%; border-collapse: collapse; margin-bottom: var(--space-4); }
+.ident-zones th, .ident-zones td { text-align: left; padding: var(--space-1) var(--space-2); border-bottom: 1px solid var(--border); }
+.ident-zones input { width: 100%; max-width: 14rem; box-sizing: border-box; }
 .sig-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-4); display: grid; gap: var(--space-3); align-content: start; box-shadow: var(--shadow); }
 .sig-card.sig-off { background: var(--surface-2); box-shadow: none; }
 .sig-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
