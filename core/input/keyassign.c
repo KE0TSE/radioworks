@@ -25,6 +25,9 @@ static const uint8_t fn_action[KEYFN_COUNT] = {
 	[KEYFN_SCAN_SKIP] = ACT_SCAN_SKIP,
 	[KEYFN_MONITOR_TOGGLE] = ACT_MONITOR_TOGGLE, [KEYFN_SPLIT] = ACT_SPLIT,
 	[KEYFN_APRS_MAP] = ACT_APRS_MAP,
+#if CONFIG_YSF
+	[KEYFN_YSF_ROOMS] = ACT_YSF_ROOMS,
+#endif
 };
 
 bool keyassign_allowed(uint8_t fn, bool hold)
@@ -42,6 +45,11 @@ bool keyassign_allowed(uint8_t fn, bool hold)
 #endif
 #if !CONFIG_APRS_MAP
 	if (fn == KEYFN_APRS_MAP) {
+		return false;
+	}
+#endif
+#if !CONFIG_YSF
+	if (fn == KEYFN_YSF_ROOMS) {
 		return false;
 	}
 #endif

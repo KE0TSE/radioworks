@@ -10,9 +10,14 @@
 #if CONFIG_NXDN
 #include "radio/radio_nxdn.h"
 #endif
+#if CONFIG_DSTAR || CONFIG_YSF
+#include <string.h>
+#endif
 #if CONFIG_DSTAR
 #include "dstar/radio_dstar.h"
-#include <string.h>
+#endif
+#if CONFIG_YSF
+#include "radio/radio_ysf.h"
 #endif
 
 #ifndef RFOUNDRY_PRESET
@@ -34,7 +39,7 @@ const char *build_start_now(void) { return lang_code(lang_find(0)); }
 #elif CONFIG_P25
 #define P25_FEATURES	"P25,"
 #endif
-#if CONFIG_P25 && CONFIG_NXDN
+#if CONFIG_P25 && CONFIG_NXDN && !CONFIG_YSF
 static const char modes_both[] = P25_FEATURES "NXDN,";
 #endif
 
@@ -238,7 +243,7 @@ static const char features[] =
 #endif
 	"HOSTLINK";	// both listeners run on the host link (USB CDC or a UART)
 
-// P25 and NXDN run where the board's air interface carries them: the Codeplug Editor offers their channels only there
+// P25, NXDN and YSF run where the board's air interface carries them: the Codeplug Editor offers their channels only there
 #if CONFIG_DSTAR
 static const char *build_modes_air(void);
 
@@ -263,7 +268,23 @@ static const char *build_modes_air(void)
 const char *build_modes_now(void)
 #endif
 {
-#if CONFIG_P25 && CONFIG_NXDN
+#if CONFIG_YSF
+	// One buffer, rebuilt at each call: its callers copy it into their reply at once
+	static char modes[sizeof("P25,P25_TRUNK,NXDN,YSF,")];
+
+	modes[0] = '\0';
+#if CONFIG_P25
+	if (radio_p25_fits())
+		strcat(modes, P25_FEATURES);
+#endif
+#if CONFIG_NXDN
+	if (radio_nxdn_fits())
+		strcat(modes, "NXDN,");
+#endif
+	if (radio_ysf_fits())
+		strcat(modes, "YSF,");
+	return modes;
+#elif CONFIG_P25 && CONFIG_NXDN
 	bool p25 = radio_p25_fits(), nxdn = radio_nxdn_fits();
 
 	return p25 && nxdn ? modes_both : p25 ? P25_FEATURES : nxdn ? "NXDN," : "";

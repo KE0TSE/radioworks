@@ -12,6 +12,7 @@
 
 #define VOCODER_FRAME_SAMPLES	160	// 20 ms at 8 kHz
 #define VOCODER_BITS		49
+#define HAL_VOCODER_LEND_MIN	4608u	// what lend gives at least, bytes
 
 // Encode options (set_options). Each is a codec feature a board may or may not have; options() says which
 #define VOCODER_OPT_NOISE_REDUCTION	0x01u	// suppress steady background noise in the mic signal
@@ -48,6 +49,8 @@ typedef struct {
 	// HAL_VOCODER_LEND_BYTES (the size it always lends) for every core file, so the borrower links no copy of its own,
 	// and HAL_VOCODER_DECODE_BYTES: the part its decoder uses, so a borrower that plays voice through it keeps its own
 	// state above. Called again after such a decode, the codec rebuilds its state at its next call as well
+	// The block is HAL_VOCODER_LEND_MIN at least, and a lend that is there always lends, with or without a codec in
+	// flash. NULL where the platform has nothing to lend: YSF then plays and sends DN only
 	void *(*lend)(size_t *len);
 	// Optional: the RAM the codec's code runs in (a codec copied from flash), lent while no DMR voice runs to a borrower
 	// far bigger than lend's (M17's Codec 2: its state, and its stack through call_on_stack). Until reclaim_window the

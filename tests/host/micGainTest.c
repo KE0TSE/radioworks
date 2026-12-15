@@ -8,7 +8,7 @@
 #include "radio/mic_gain.h"
 #include "dmr/ambe/ambeVoice.h"
 #include "radio/voice_audio.h"
-#include "p25/p25Voice.h"
+#include "imbe/imbeVoice.h"
 #include "dsp/miclimit.h"
 
 static int failures;
@@ -34,7 +34,7 @@ void ambeVoiceSetMicGainQ8(uint16_t q8)
 	ambe_q8 = q8;
 }
 
-void p25VoiceSetMicGainQ8(uint16_t q8)
+void imbeVoiceSetMicGainQ8(uint16_t q8)
 {
 	p25_calls++;
 	p25_q8 = q8;

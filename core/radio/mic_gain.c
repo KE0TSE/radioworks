@@ -7,8 +7,8 @@
 #if CONFIG_DMR
 #include "dmr/ambe/ambeVoice.h"
 #endif
-#if CONFIG_P25 && CONFIG_IMBE
-#include "p25/p25Voice.h"
+#if CONFIG_IMBE
+#include "imbe/imbeVoice.h"
 #endif
 #if CONFIG_DSTAR
 #include "dstar/radio_dstar.h"
@@ -65,8 +65,8 @@ static void apply(void)
 #if CONFIG_DMR
 	ambeVoiceSetMicGainQ8(radio_mic_pcm_q8());
 #endif
-#if CONFIG_P25 && CONFIG_IMBE
-	p25VoiceSetMicGainQ8(radio_mic_pcm_q8());
+#if CONFIG_IMBE
+	imbeVoiceSetMicGainQ8(radio_mic_pcm_q8());
 #endif
 #if CONFIG_DSTAR
 	// D-STAR's encoder has its own preamp and limiter (radio_dstar.c): the mode's step and the sensitivity only

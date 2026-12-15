@@ -67,7 +67,10 @@ void debuglink_start(void);
 	X(DMRIP, 40, "dmrip")		/* the debug link over the air: its counters and the detour (debuglink_dmrip.c) */ \
 	X(SENSORS, 41, "sensors")	/* the temperature sensors and the fan (core/app/temp.c) */ \
 	X(NXDN_MSG, 42, "nxdn_msg")	/* W2WFP: the NXDN messages heard other than IDLE, raw (debuglink_view_nxdn.c) */ \
-	X(NXDN_RAW, 43, "nxdn_raw")	/* W2WFP: the NXDN frames dropped though their LICH is clean, whole (debuglink_view_nxdn.c) */
+	X(NXDN_RAW, 43, "nxdn_raw")	/* W2WFP: the NXDN frames dropped though their LICH is clean, whole (debuglink_view_nxdn.c) */ \
+	X(YSF, 44, "ysf")		/* YSF on the channel: the call, our callsign and radio ID, DG-IDs, engine counters (debuglink_view_ysf.c); upstream's 42 */ \
+	X(YSF_RX, 45, "ysf_rx")	/* ... its voice paths (VW) and the soft modem's receive options (the same file); upstream's 43 */ \
+	X(YSF_ROOMS, 46, "ysf_rooms")	/* ... its rooms: what was asked, the node's reply (the same file); upstream's 44 */
 
 typedef enum {
 #define DL_VIEW_ID(id, n, name)	DL_VIEW_##id = (n),
@@ -80,7 +83,7 @@ enum { DL_VIEW_COUNT = 0 DL_VIEW_TABLE(DL_VIEW_ONE) };
 #define DL_VIEW_IN_RANGE(id, n, name)	_Static_assert((n) < DL_VIEW_COUNT, "view section " name ": a gap in the numbers");
 DL_VIEW_TABLE(DL_VIEW_IN_RANGE)
 #undef DL_VIEW_IN_RANGE
-#define DL_VIEW_VERSION		7	// bumped when a key changes meaning or goes away (new keys don't bump it)
+#define DL_VIEW_VERSION		8	// bumped when a key changes meaning or goes away (new keys don't bump it)
 
 // Render one section of v into t. Every section starts with "section=<name>"
 void debuglink_view_section(uint8_t section, const radio_view_t *v, dl_text_t *t);
@@ -98,7 +101,7 @@ void debuglink_dmr_reset(void);
 
 // The radio features (debuglink_view_radio.c): the "features" section, and the RADIO operations for scan, beeps, the
 // tone burst, one setting, roaming, vibration, volume, the DMR voice test signal, DTMF keys, the test TX limit, the PA
-// drive, the DMR PA key-up constants, the VFO's SFR role, the P25 and the NXDN settings (DL_OP_*;
+// drive, the DMR PA key-up constants, the VFO's SFR role, the P25, NXDN and YSF settings (DL_OP_*;
 // returns a DL_ST_* status)
 void debuglink_view_radio(const radio_view_t *v, dl_text_t *t);
 void debuglink_view_audio(dl_text_t *t);
@@ -113,6 +116,11 @@ void debuglink_view_nxdn(const radio_view_t *v, dl_text_t *t);
 void debuglink_view_nxdn_msg(dl_text_t *t);
 void debuglink_view_nxdn_raw(dl_text_t *t);
 void debuglink_nxdn_reset(void);
+// The ysf sections (debuglink_view_ysf.c; "ysf.built=0" without CONFIG_YSF) and their counter reset
+void debuglink_view_ysf(const radio_view_t *v, dl_text_t *t);
+void debuglink_view_ysf_rx(dl_text_t *t);
+void debuglink_view_ysf_rooms(dl_text_t *t);
+void debuglink_ysf_reset(void);
 void debuglink_view_keys(dl_text_t *t);
 // RADIO operations (DL_CMD_RADIO, first payload byte; docs/spec/debuglink.md 3.6): 1-19, 25, 27, 28 in debuglink.c,
 // the rest in debuglink_view_radio.c
@@ -147,6 +155,7 @@ enum {
 	DL_OP_VOICE_CAPTURE = 41,
 	DL_OP_P25 = 42,
 	DL_OP_NXDN = 43,
+	DL_OP_YSF = 45,	// as upstream (44, DMR focus, isn't in this fork)
 };
 uint8_t debuglink_radio_feature_op(uint8_t op, const uint8_t *args, uint16_t len);
 // After a reply: the host port's reattach a PA key run asked for (PA_KEYRUN_FLAG_REATTACH); else a no-op
@@ -158,7 +167,7 @@ static inline bool debuglink_is_feature_op(uint8_t op)
 	       op == DL_OP_DMR_FIELDS || op == DL_OP_VFO_COPY || op == DL_OP_VOICE_TEST || op == DL_OP_DTMF ||
 	       op == DL_OP_TX_LIMIT || op == DL_OP_TX_DRIVE || op == DL_OP_PA_KEYUP || op == DL_OP_VFO_SFR ||
 	       op == DL_OP_PA_SWEEP || op == DL_OP_PA_KEYRUN || op == DL_OP_VOICE_CAPTURE ||
-	       op == DL_OP_P25 || op == DL_OP_NXDN;
+	       op == DL_OP_P25 || op == DL_OP_NXDN || op == DL_OP_YSF;
 }
 // VERSION's codec= for a vocoder (hal_vocoder_id; the name the host tests use); the board's is board_codec_id()
 static inline const char *debuglink_codec_id(const hal_vocoder_t *v)
