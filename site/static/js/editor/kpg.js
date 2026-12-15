@@ -32,7 +32,7 @@ const mhz = (hz) => (hz ? (hz / 1e6).toFixed(6) : "");
 const protoOf = (c) => (c.kind === 4 ? "nxdn" : c.kind === 2 ? "p25" : c.kind === 3 ? "p25t" : c.kind === 1 ? "dmrt" : c.mode);
 // Transmit allowed: a channel of a kind keeps it in its tag (its record is the receive-only stand-in)
 const txOk = (c) => (c.kind ? !!c.tagTx : !c.rxOnly);
-const powerText = (t, c) => powerOptions(t).find(([n]) => n === c.power)?.[1] ?? String(c.power);
+const powerText = (t, c) => powerOptions(t, c.power).find(([n]) => n === c.power)?.[1] ?? String(c.power);
 // Channel spacing as the channel form shows it: NXDN's from its rate, P25 always 12.5
 function spacingText(c) {
 	if (c.kind === 4) return c.params?.rate9600 === false ? "6.25 (NXDN 4800)" : "12.5 (NXDN 9600)";

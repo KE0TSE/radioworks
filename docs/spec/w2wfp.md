@@ -182,7 +182,8 @@ work (`docs/spec/p25-trunking.md`, `docs/spec/dmr-trunking.md`).
   when some system is trunked; older readers stop before it. Without it a trunked system finds its system through its
   first talkgroup, then by type and name. Changing a system's protocol away from trunked, or deleting it, deletes its
   system on the channel-mode layer once no channel uses it.
-- **Limits** (the firmware's, shown in the box): P25 is Phase 1 only (TDMA voice channels are not followed) and the
+- **Limits** (the firmware's, shown in the box): P25 Phase II (TDMA) voice channels are followed and heard, never
+  transmitted on (upstream's Phase 2 receive, #1711), and the
   DM-32UV tunes VHF and UHF only; DMR is ETSI Tier III only (not Capacity Plus, Connect Plus or XPT).
 
 Tests: `site/tests/w2wfp.test.mjs` (a P25 trunked system, its control channel and talkgroups through a save and a read,
@@ -397,12 +398,12 @@ tried), the last talkgroups are left out, and their new contacts with them, then
 contacts (1024) and zones (68) stop at their limits. Everything left out is counted in the result; the import never fails
 for size. The preview warns before the import when a system won't fit whole.
 
-**Phase 1 and Phase 2.** The radio can't decode Phase II (TDMA) voice, and the page's System Type doesn't decide whether
-a system carries it: a Phase II system carries Phase 1 (FDMA) talkgroups too, and those are heard. Each talkgroup's mode
-decides (D digital/FDMA, T TDMA): the TDMA ones are left out and counted (`phase2_skipped`), the FDMA ones imported
-(`phase2_system` says the type is Phase II). When the type says Phase II but every talkgroup's mode is D, the preview says
-they are Phase 1 (FDMA) and all of them come in. A page whose every talkgroup is TDMA is refused (`phase2_only`, "nothing
-of it could be heard") and nothing is made.
+**Phase 1 and Phase 2.** The firmware receives Phase II (TDMA) voice (`CONFIG_P25_PHASE2`, upstream #1711), so both
+kinds of talkgroup are imported: D (FDMA) and T (TDMA), receive only like every imported talkgroup. The TDMA ones are
+counted for the preview, and `phase2_system` notes a Phase II type. `rr.js` `PHASE2_RX` (or `opts.phase2Rx: false`)
+brings back the old rule for firmware without Phase 2: TDMA talkgroups left out (`phase2_skipped`) and a page whose
+every talkgroup is TDMA refused (`phase2_only`). Tested against a copy shaped like RadioReference's Regional Wireless
+Cooperative page (sid 2508, WACN BEE08: listen only whatever the system says, the firmware's blocked WACN range).
 
 **DMR trunking.** A DMR Tier III page imports as 17.3. The manufacturers' own trunking (Capacity Plus, Connect Plus,
 Linked Capacity Plus, Hytera XPT, a non-standard Tier III) is recognized and refused as a trunked system, as is any other
@@ -476,8 +477,8 @@ before 1.9.10) hold about 500 trunked talkgroup channels besides the system itse
 more (CNYICC: 8 sites, about 800 talkgroups, half of them Phase II; its 420 Phase 1 talkgroups fit whole). On a system page with two or more
 categories the dialog lists them with a checkbox each and how many talkgroups in each the radio can hear (Phase 1,
 and not encrypted unless that box is unticked). Only the ticked categories are previewed and imported; the "too big"
-warning, if any, says to untick until it clears. Phase II (TDMA) talkgroups are counted and left out, as before: the
-radio can't decode TDMA voice.
+warning, if any, says to untick until it clears. Phase II (TDMA) talkgroups are counted and imported (receive
+only), with Phase 2 receive.
 
 ## 18. Scan lists
 
@@ -677,6 +678,21 @@ console. The meaning of `82 04` is not published; it is sent as the radios send 
 Tests: `tests/host/nxdnTest.c` testAlias (the block and its sum, the segments, a call's frames and superframes, the
 voice whole, the alias received, a bad sum and another maker's message refused, and a call without an alias as before);
 `radioCoreTest` (a far radio's alias in the view).
+
+### 23.1 Capturing a maker's messages (lab)
+
+The format above came from others' descriptions and was never checked against a radio; on Will's radios (2026-12-14)
+neither a Kenwood nor the DM-32 shows the other's alias. To take the format from a real radio, the call layer keeps the
+distinct layer 3 messages it hears other than VCALL and IDLE, raw (`nxdn_msglog_*`, 16 at most, the oldest dropped),
+with where each came from (a FACCH1 outside a superframe, one stolen from a superframe, a superframe's SACCH), its
+frame's LICH and how often it was heard, and the LICH values that reached the call layer. The debug link's `nxdn_msg`
+view section shows them ([debuglink.md](debuglink.md)), and the Support page's report adds them under
+`[nxdn messages]` with the NXDN rate and frame counters. A debug link RESET clears them.
+
+To capture: a DM-32 on the Kenwood's channel (its rate, RAN and group), a Kenwood with its alias set keys up for a few
+seconds, then the DM-32 on USB and the Support page's **Download support info**; once at 4800 and once at 9600.
+
+Receive now matches the message type without its two flag bits (F1, F2): a Kenwood that sets either is still read.
 
 ## 24. NXDN talk confirmation, update 20
 

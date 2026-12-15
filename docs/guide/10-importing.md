@@ -42,7 +42,7 @@ You can also open a **CSV file** downloaded from RadioReference.
 2. Press **Ctrl+A** then **Ctrl+C** to copy the **whole page**.
 3. In the CPS, click **EZ Importer…** and paste.
 4. The preview shows the system name, WACN, System ID, the sites and control channels, the talkgroups, and warnings
-   (Phase II talkgroups skipped, encrypted ones).
+   (Phase II talkgroups, encrypted ones).
 5. Click **Import**.
 
 The CPS makes:
@@ -55,10 +55,8 @@ The CPS makes:
 Import the same system again later and it is **updated**, not doubled: new talkgroups are added, and the ones you
 already have are left alone.
 
-**Phase II.** The radio hears Phase 1 (FDMA) voice only. RadioReference's page type doesn't decide what a system really
-carries: each talkgroup's mode does. A **D** talkgroup is Phase 1 and comes in; a **T** (TDMA) talkgroup is Phase 2, can't
-be heard, and is left out and counted. A Phase II system often carries both, so its D talkgroups still work. A system
-whose every talkgroup is T is refused: nothing of it could be heard.
+**Phase II.** The radio hears both Phase 1 (FDMA) and Phase II (TDMA) calls. A **D** talkgroup is Phase 1 and a **T**
+talkgroup is Phase II; both come in, receive only. The radio can't talk on Phase II.
 
 **Skip encrypted talkgroups** is on by default. You can't hear them anyway.
 

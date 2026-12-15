@@ -227,6 +227,12 @@ typedef struct {
 	uint8_t sf[NXDN_SACCH_MSG_BYTES];
 	uint8_t sf_parts;		// bit k: part k is in
 	int8_t sf_next;			// the part expected next, -1 none
+	// A superframe's VCALL that differs from the call's, kept until a second one confirms it: the four SACCH parts carry
+	// only a 6-bit CRC each, so one in about 64 corrupted parts passes, where a FACCH1's 12-bit CRC replaces the VCALL
+	// at once
+	nxdn_vcall_t sf_vcall;
+	bool sf_vcall_seen;
+	uint8_t ran_next;		// a SACCH's RAN other than the call's, + 1, until the next SACCH confirms it (0: none)
 	uint16_t scramble_key;		// zero disables NXDN scramble decryption
 	// W2WFP (w2wfp.md 22): a late entry plays its voice before its VCALL is in, taken as clear voice of the channel's
 	// rate: the engine sets it when every call of the RAN is played (no group squelch), so nothing waits on the fields
@@ -290,5 +296,26 @@ int nxdn_alias_take(const uint8_t *msg, uint8_t block[NXDN_ALIAS_BYTES]);
 // The text of a whole block into out (NUL ended, NXDN_ALIAS_CHARS + 1 bytes): false if its sum doesn't agree or it
 // holds no text
 bool nxdn_alias_text(const uint8_t block[NXDN_ALIAS_BYTES], char *out);
+
+// W2WFP diagnostic (w2wfp.md 23.1): the distinct layer 3 messages heard other than VCALL and IDLE, raw, each with where
+// it came from and how often, and the LICH values of the frames that reached the call layer. For working a maker's
+// message out from a real radio: read with the debug link's nxdn_msg view section
+#define NXDN_MSGLOG_N		16
+#define NXDN_MSGLOG_FACCH1	1	// a FACCH1 outside a superframe (a call's header or end)
+#define NXDN_MSGLOG_FACCH1_SF	2	// a FACCH1 stolen from a superframe's voice
+#define NXDN_MSGLOG_SACCH_SF	3	// a superframe's four SACCH joined (9 bytes)
+typedef struct {
+	uint8_t from;			// NXDN_MSGLOG_*
+	uint8_t lich;			// the frame's LICH (the SACCH's: its superframe's last)
+	uint8_t len;			// 9 or 10
+	uint8_t msg[NXDN_FACCH1_BYTES];
+	uint16_t hits;			// times heard
+} nxdn_msglog_t;
+// The count kept (at most NXDN_MSGLOG_N), entry i of them into out when i < the count
+uint8_t nxdn_msglog_get(uint8_t i, nxdn_msglog_t *out);
+// The LICH values seen (a bit per value, 7 bits: 16 bytes) and every message taken, kept or not
+void nxdn_msglog_lichs(uint8_t out[16]);
+uint32_t nxdn_msglog_total(void);
+void nxdn_msglog_clear(void);
 
 #endif

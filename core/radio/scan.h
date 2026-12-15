@@ -32,7 +32,9 @@ typedef enum {
 	SCAN_REVERT_SELECTED_TALKBACK,	// the channel the scan stopped on when it heard a call, else the one it started on
 } scan_revert_t;
 
+#ifndef SCAN_SETTLE_MS			// a board define overrides it (radio_sm.h, the scan timing)
 #define SCAN_SETTLE_MS		50	// readings right after a retune belong to the last stop
+#endif
 #define SCAN_PRI_LISTEN_MS	100	// a look-back check listens this long for a carrier, then it goes back
 #define SCAN_LOOKBACK_MS	2000	// a list that names a priority channel and no look-back: checked this often
 #define SCAN_PRIORITY_EVERY	2	// with priority on: the start channel again after this many others

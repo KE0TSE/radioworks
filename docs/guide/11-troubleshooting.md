@@ -23,7 +23,7 @@ Find your problem in the left column. Try the fixes in order.
 | **Other talkgroups on the same DMR frequency** | Tick **Group ID scan** on the channel, or put them in its **RX group list** ([example](04-dmr.md#example-five-talkgroups-on-one-frequency)) |
 | **A DMR repeater at all** | Frequency, offset, color code. Screen says "Other TG: not played"? Then it hears it but the talkgroup isn't yours |
 | **A P25 conventional channel** | NAC matches? Squelch **Selective** plays only your talkgroup; set **Normal** to hear every talkgroup |
-| **A P25 trunked system** | Control channel right? Phase II talkgroups can't be heard. Encrypted ones neither. 700/800 MHz is out of range |
+| **A P25 trunked system** | Control channel right? Phase II talkgroups are heard, not talked on. Encrypted ones can't be heard. 700/800 MHz is out of range |
 | **NXDN** | Look at the diagnosis line in simple mode. "Heard RAN x" means fix the RX RAN. Spacing (4800/9600) must match |
 | **Weak stations** | **Receive sensitivity** set too high? Set it to **Normal**. Squelch too high? |
 | **Anything, with the other radio right next to me** | Desense: a radio transmitting on a repeater's input next to your radio can block your receiver. Move the radios a room apart and try again |

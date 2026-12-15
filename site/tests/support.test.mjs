@@ -56,6 +56,15 @@ test("report: a fork's image and an old firmware say so", () => {
 	assert.match(old, /update to the current release/);
 });
 
+test("report: the NXDN messages heard (W2WFP diagnostic), and none without them", () => {
+	const lines = ["nxdn.run.rate=4800", "nxdn_msg.built=1", "nxdn_msg.count=1", "nxdn_msg.0=2,23,3,ff6882040157324142"];
+	const r = supportReport(data({ nxdn: lines }), releases);
+	assert.match(r, /^\[nxdn messages\]\nnxdn\.run\.rate=4800\nnxdn_msg\.built=1\n/m);
+	assert.match(r, /^nxdn_msg\.0=2,23,3,ff6882040157324142$/m);
+	assert.doesNotMatch(supportReport(data(), releases), /\[nxdn messages\]/);
+	assert.doesNotMatch(supportReport(data({ nxdn: null }), releases), /\[nxdn messages\]/);
+});
+
 // A Link whose requests answer from a script of replies (key=value text), recording what was asked
 function fakeLink(replies) {
 	const link = Object.create(Link.prototype);

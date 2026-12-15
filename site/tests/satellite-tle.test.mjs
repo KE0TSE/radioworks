@@ -141,7 +141,7 @@ test("the page refreshes AMSAT before export and retains checked satellites thro
 		linkModule.Link.prototype.chip = async () => null;
 		linkModule.Link.prototype.request = async (command, payload) => {
 			if (command === 0x09) {
-				const text = new TextEncoder().encode("section=core\nbands=136000000-174000000,400000000-480000000\n");
+				const text = new TextEncoder().encode("section=board\nboard.bands=136000000-174000000,400000000-480000000\n");
 				const reply = new Uint8Array(5 + text.length);
 				reply[4] = 1;
 				reply.set(text, 5);
@@ -247,7 +247,7 @@ test("accepts bulletin satellites with manually supplied frequency profiles", ()
 		now: new Date("2026-11-14T00:00:00Z"), profiles: [profile],
 	});
 	assert.deepEqual(bundle.profiles, [profile]);
-	// the same fixed date: the TLE ages past its 30-day limit in real time, which would fail first
+	// The test's own date: on the clock, the TLE ages past the 30-day limit and that check fires first
 	const now = new Date("2026-11-14T00:00:00Z");
 	assert.throws(() => buildTleBundle(catalog, [99001], { now, profiles: [] }), /enter valid RX/);
 	assert.throws(() => buildTleBundle(catalog, [99001], {

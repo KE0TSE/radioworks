@@ -715,11 +715,11 @@ test("RadioReference system page: a multi-site Phase II table, sites with and wi
 	assert.deepEqual(sp.sites.map((s) => [s.rfss, s.site, s.name, s.marked, s.control.length]),
 		[[1, 1, "North Hill", true, 2], [1, 2, "South Hill", true, 2], [1, 10, "East Ridge", false, 3], [2, 300, "Mobile", false, 0]]);
 	assert.deepEqual(sp.sites[1].freqs.map((f) => f.hz), [852112500, 853487500, 854012500, 855237500]);
-	const pv = previewRrSystem(sp, { skipEncrypted: false });
+	const pv = previewRrSystem(sp, { phase2Rx: false, skipEncrypted: false });
 	assert.deepEqual([pv.sites, pv.controls, pv.unmarked, pv.talkgroups, pv.phase2, pv.encrypted], [3, 7, 1, 56, 29, 0]);
 
 	const m = empty();
-	const r = importRrSystem(m, sp, { skipEncrypted: false });
+	const r = importRrSystem(m, sp, { phase2Rx: false, skipEncrypted: false });
 	const x = m.w2systems[0].trunk;
 	assert.deepEqual(x.entries.filter((e) => e.cls === 1).map((e) => [e.group, e.rfss, e.site]), [[0, 1, 1], [1, 1, 2], [2, 1, 10]],
 		"a site without frequencies is left out");
@@ -791,18 +791,59 @@ test("RadioReference system page: a Phase II type is decided by the talkgroups, 
 	const sp = page([T("1101", "D", "OC SO Disp", "Sheriff Dispatch", "Law Dispatch"), T("1102", "T", "OC SO Tac", "Sheriff Tac", "Law Tac"),
 		T("1103", "D", "OC Fire", "Fire Dispatch", "Fire Dispatch")]);
 	assert.equal(sp.phase2, true, "the page's type");
-	const pv = previewRrSystem(sp, { skipEncrypted: true });
+	const pv = previewRrSystem(sp, { phase2Rx: false, skipEncrypted: true });
 	assert.deepEqual([pv.talkgroups, pv.phase2], [2, 1], "the FDMA ones come in, the TDMA one doesn't");
 	const m = empty();
-	const r = importRrSystem(m, sp);
+	const r = importRrSystem(m, sp, { phase2Rx: false });
 	assert.deepEqual(m.channels.map((c) => c.contact.id), [1101, 1103]);
 	assert.ok(r.notes.some((n) => n.code === "phase2_skipped" && n.n === 1));
 	assert.ok(r.notes.some((n) => n.code === "phase2_system"), "the type says Phase II: said so");
 	// every talkgroup TDMA: nothing of it could be heard, so nothing is made
 	const m2 = empty();
-	assert.throws(() => importRrSystem(m2, page([T("1201", "T", "Ops 1", "Ops 1", "Law Tac"), T("1202", "TE", "Ops 2", "Ops 2", "Law Tac")])),
+	assert.throws(() => importRrSystem(m2, page([T("1201", "T", "Ops 1", "Ops 1", "Law Tac"), T("1202", "TE", "Ops 2", "Ops 2", "Law Tac")]), { phase2Rx: false }),
 		(e) => e instanceof RrError && e.code === "phase2_only" && e.params.n === 2);
 	assert.equal((m2.w2systems ?? []).length + m2.systems.length + m2.channels.length, 0, "nothing made");
+});
+
+// The firmware receives Phase 2 (CONFIG_P25_PHASE2, upstream #1711): a Phase II page's TDMA talkgroups come in with the
+// rest, receive only. Shaped like RadioReference's Regional Wireless Cooperative page (sid 2508, Phoenix AZ: Project 25
+// Phase II, System ID 534, WACN BEE08, its sites' NACs 530-534), with a TDMA talkgroup added
+test("RadioReference system page: Phase II with Phase 2 receive: TDMA talkgroups imported, receive only (RWC, sid 2508)", async () => {
+	const { parseRrSystem, previewRrSystem, importRrSystem } = await import("../static/js/codeplug/rr.js");
+	const { empty, decode, encode } = await import("../static/js/codeplug/model.js");
+	const sp = parseRrSystem([
+		T("System Name:", "Regional Wireless Cooperative (RWC)"), T("System Type:", "Project 25 Phase II"),
+		T("System Voice:", "APCO-25 Common Air Interface Exclusive"), T("System ID:", "Sysid: 534 WACN: BEE08"),
+		T("SITE", "NAME", "COUNTY", "FREQUENCIES", ""),
+		T("001 (1)", "Simulcast B: Phoenix Fire and Public Works", "Maricopa", ""),
+		"4 FREQS · 4 CONTROL", "770.83125", "CTRL", "771.13125", "CTRL", "771.18125", "CTRL", "771.43125", "CTRL",
+		T("001 (2)", "Simulcast A: Phoenix PD and City Services", "Maricopa", ""),
+		"4 FREQS · 4 CONTROL", "771.68125", "CTRL", "771.79375", "CTRL", "772.04375", "CTRL", "772.18125", "CTRL",
+		"Mutual Aid Channels", T("DEC", "MODE", "ALPHA TAG", "DESCRIPTION", "TAG"),
+		T("1730", "D", "G1 Interop", "G1 Interop A", "Interop"), T("2849", "D", "G2 Interop", "G2 Interop B", "Interop"),
+		T("4516", "D", "OCEAN 1", "O01 OCEAN 1 Interop", "Interop"), T("4515", "T", "OCEAN 2", "O02 OCEAN 2 Interop", "Interop"),
+		T("4514", "TE", "OCEAN 3", "O03 OCEAN 3 Interop", "Interop"),
+	].join("\n"));
+	assert.equal(sp.proto, "p25");
+	assert.equal(sp.phase2, true);
+	assert.deepEqual([sp.wacn, sp.sysid], [0xBEE08, 0x534]);
+	assert.deepEqual(sp.sites.map((s) => s.control.length), [4, 4]);
+	assert.deepEqual(sp.sites[0].control, [770831250, 771131250, 771181250, 771431250]);
+	const pv = previewRrSystem(sp, { skipEncrypted: true });
+	// the TDMA ones counted and kept; the encrypted TDMA one (TE) still skipped as encrypted
+	assert.deepEqual([pv.sites, pv.controls, pv.talkgroups, pv.phase2, pv.encrypted], [2, 8, 4, 2, 1]);
+	const m = empty();
+	const r = importRrSystem(m, sp);
+	assert.deepEqual(m.channels.map((c) => c.contact.id), [1730, 2849, 4516, 4515], "4515 (TDMA) imported");
+	assert.ok(!r.notes.some((n) => n.code === "phase2_skipped"), "nothing skipped for being TDMA");
+	assert.ok(r.notes.some((n) => n.code === "phase2_system"), "the type says Phase II: said so");
+	const x = m.w2systems[0].trunk;
+	assert.deepEqual([x.fields.wacn, x.fields.sysid], [0xBEE08, 0x534]);
+	assert.equal(x.entries.filter((e) => e.cls === 0 && e.control).length, 8);
+	assert.ok(m.channels.every((c) => c.rxOnly !== false), "receive only");
+	const d = decode(encode(m));
+	assert.equal(d.channels.length, 4);
+	assert.deepEqual(d.channels.map((c) => c.contact.id), [1730, 2849, 4516, 4515]);
 });
 
 test("RadioReference system page: a DMR Tier III (Capacity Max) page makes the trunked system; Connect Plus isn't followed", async () => {
@@ -1168,11 +1209,11 @@ test("RadioReference system page, newer layout: bare talkgroup tables under 'Nam
 	assert.deepEqual(sp.talkgroups.sections.map((s) => [s.name, s.rows.length]), [["Sheriff", 4], ["Fire/EMS", 2]]);
 	assert.deepEqual(sp.talkgroups.sections[0].rows.map((r) => [r.dec, r.mode, r.alpha]),
 		[["1100", "D", "LC SO All Call"], ["1101", "D", "LC SO Dispatch"], ["1102", "D Enc", "LC SO Tac 1"], ["1103", "D enc", "LC SO Tac 2"]]);
-	const pv = previewRrSystem(sp, { skipEncrypted: true });
+	const pv = previewRrSystem(sp, { phase2Rx: false, skipEncrypted: true });
 	assert.deepEqual([pv.talkgroups, pv.categories, pv.encrypted, pv.partial, pv.phase2], [4, 2, 1, 1, 1],
 		"2202 is TDMA: counted, not imported");
 	const m = empty();
-	const r = importRrSystem(m, sp);
+	const r = importRrSystem(m, sp, { phase2Rx: false });
 	assert.equal(r.counts.channels, 4);
 	assert.ok(r.notes.some((n) => n.code === "phase2_skipped" && n.n === 1));
 	assert.deepEqual(m.zones.map((z) => [z.name, z.channels.length]), [["Sheriff", 3], ["Fire/EMS", 1]]);
@@ -1189,7 +1230,7 @@ test("trunked contacts (w2wfp.md 28): an import ties its talkgroups to the syste
 	importRrSystem(m, parseRrSystem(RR_BARE), { skipEncrypted: true });
 	const sys = m.w2systems[0].trunk;
 	const tg = m.contacts.filter((c) => c.trunk === sys);
-	assert.deepEqual(tg.map((c) => c.id).sort(), [1100, 1101, 1103, 2201]);
+	assert.deepEqual(tg.map((c) => c.id).sort(), [1100, 1101, 1103, 2201, 2202]);	// 2202 TDMA: in, with Phase 2 receive
 	assert.equal(m.contacts.find((c) => c.name === "Conv 1100").trunk, undefined, "the conventional one is left alone");
 	assert.ok(m.channels.every((c) => c.contact.trunk === sys), "the system's channels use its own contacts");
 	// saved and read: the systems kept, by number
@@ -1198,7 +1239,7 @@ test("trunked contacts (w2wfp.md 28): an import ties its talkgroups to the syste
 	assert.ok(v && v[0] === 0 && v.some((x) => x === sys.number));
 	const d = decode(img);
 	const dsys = d.w2systems[0].trunk;
-	assert.deepEqual(d.contacts.filter((c) => c.trunk === dsys).map((c) => c.id).sort(), [1100, 1101, 1103, 2201]);
+	assert.deepEqual(d.contacts.filter((c) => c.trunk === dsys).map((c) => c.id).sort(), [1100, 1101, 1103, 2201, 2202]);	// 2202 TDMA: in, with Phase 2 receive
 	assert.equal(d.contacts.find((c) => c.name === "Conv 1100").trunk, undefined);
 	// contacts only for a system: a table pasted, no channels made
 	const n = d.channels.length;
@@ -1713,12 +1754,12 @@ test("a region's system page (8 sites, 840 talkgroups, Phase 1 and 2 mixed): who
 	const sp = parseRrSystem(L.join("\r\n"));
 	assert.equal(sp.sites.length, 8);
 	assert.equal(sp.talkgroups.sections.length, 12);
-	const all = previewRrSystem(sp, { skipEncrypted: false });
+	const all = previewRrSystem(sp, { phase2Rx: false, skipEncrypted: false });
 	assert.equal(all.phase2, 420, "TDMA talkgroups: counted, never imported");
 	assert.equal(all.talkgroups, 420);
 	assert.equal(all.fits, true, "every Phase 1 talkgroup of the region fits the area and its continuation");
 	const whole = empty();
-	const rw = importRrSystem(whole, sp, { skipEncrypted: false });
+	const rw = importRrSystem(whole, sp, { phase2Rx: false, skipEncrypted: false });
 	assert.equal(rw.counts.channels, 420, "the whole region");
 	assert.ok(!rw.notes.some((n) => n.code === "area_full"));
 	const back = decode(encode(whole));
@@ -1727,9 +1768,9 @@ test("a region's system page (8 sites, 840 talkgroups, Phase 1 and 2 mixed): who
 	// What the dialog's category boxes hand the importer: the page with the sections ticked
 	const pick = (names) => ({ ...sp, talkgroups: { ...sp.talkgroups, sections: sp.talkgroups.sections.filter((x) => names.includes(x.name.trim())) } });
 	const some = pick(["Interop", "Onondaga Law", "Onondaga Fire", "Madison"]);
-	assert.equal(previewRrSystem(some, { skipEncrypted: false }).fits, true);
+	assert.equal(previewRrSystem(some, { phase2Rx: false, skipEncrypted: false }).fits, true);
 	const m = empty();
-	const r = importRrSystem(m, some, { skipEncrypted: false });
+	const r = importRrSystem(m, some, { phase2Rx: false, skipEncrypted: false });
 	assert.equal(r.counts.channels, 140, "every Phase 1 talkgroup of the four categories");
 	assert.ok(!r.notes.some((n) => n.code === "area_full"));
 	assert.equal(decode(encode(m)).channels.length, 140);
@@ -1808,4 +1849,17 @@ test("All channels: the Zones column, and a channel in no zone marked", async ()
 	assert.ok(col && col.readOnly);
 	assert.equal(col.get(a), "Local, Precincts");
 	assert.equal(col.get(b), "editor.allch.no_zone");
+});
+
+// W2WFP: the DM-32UV's power is L (1 W), M (2.5 W) and H (5 W). The CPS offers those three; a byte saved under the five
+// levels (or by another CPS) stays as it is, named as the level the radio gives it (codeplug.c power_spread)
+test("power: L, M and H, and an older byte named as the level it gives", async () => {
+	const { powerOptions, powerLevelOf, POWER_LEVEL_BYTES } = await import("../static/js/editor/views.js");
+	const t = (k) => ({ "editor.power.default": "Radio Default", "editor.power.lvl0": "L", "editor.power.lvl1": "M", "editor.power.lvl2": "H" })[k] ?? k;
+	assert.deepEqual(powerOptions(t), [[0, "Radio Default"], [3, "L"], [6, "M"], [9, "H"]]);
+	assert.deepEqual(POWER_LEVEL_BYTES.map(powerLevelOf), [0, 1, 2]);
+	// the five levels' bytes before (L-, L, M, M+, H: 1, 3, 5, 7, 10) as the radio reads them now
+	assert.deepEqual([1, 3, 5, 7, 10].map(powerLevelOf), [0, 0, 1, 1, 2]);
+	assert.deepEqual(powerOptions(t, 7).at(-1), [7, "M"]);
+	assert.equal(powerOptions(t, 6).length, 4);
 });

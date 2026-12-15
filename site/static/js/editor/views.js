@@ -6,7 +6,7 @@
 
 import { h, button } from "../flasher/dom.js";
 import { parseFreq, parseTone, mhz, TONES } from "../codeplug/fields.js";
-import { LIMITS, POWER_NAMES } from "../codeplug/records.js";
+import { LIMITS } from "../codeplug/records.js";
 import { refNumber, listenBand, followListen } from "../codeplug/model.js";
 import { keyValid } from "../codeplug/kv.js";
 import { kindRow, kindName, offeredKinds } from "../codeplug/modes.js";
@@ -103,7 +103,11 @@ export function totOptions(t) {
 	return out;
 }
 
-const rxOnlySet = (r, v) => (r.kind ? (r.tagTx = !v) : (r.rxOnly = !!v));
+// no return value: a grid column's set returns an error text, and the assigned true would read as one
+const rxOnlySet = (r, v) => {
+	if (r.kind) r.tagTx = !v;
+	else r.rxOnly = !!v;
+};
 
 const tone = (t) => (r, k, v) => {
 	const s = parseTone(v);
@@ -192,9 +196,15 @@ export const toneCombo = (t) => () => ({
 	use: (v) => t("editor.tone.use", { tone: v || t("editor.none") }), noMatch: t("editor.tone.no_match"),
 });
 
-export function powerOptions(t) {
-	const opts = [[0, t("editor.power.default")]];
-	for (let n = 1; n <= 10; n++) opts.push([n, POWER_NAMES[n] ? t(`editor.power.${POWER_NAMES[n].toLowerCase()}`) : t("editor.power.level", { n: n - 1 })]);
+// W2WFP: the DM-32UV's three levels, L (1 W), M (2.5 W) and H (5 W), stored as the scale's Low, Mid and High bytes (3, 6,
+// 9). The radio spreads the 10-step byte over its three levels (codeplug.c power_spread), so another byte a codeplug
+// holds (from another CPS, or saved under the five levels before) is listed as the level the radio gives it, kept as it is
+export const POWER_LEVEL_BYTES = [3, 6, 9];
+export const powerLevelOf = (n) => Math.round((Math.min(Math.max(n, 1), 10) - 1) * 2 / 9);	// 0 L, 1 M, 2 H
+export function powerOptions(t, current = null) {
+	const name = (lvl) => t(`editor.power.lvl${lvl}`);
+	const opts = [[0, t("editor.power.default")], ...POWER_LEVEL_BYTES.map((n, i) => [n, name(i)])];
+	if (typeof current === "number" && current > 0 && !POWER_LEVEL_BYTES.includes(current)) opts.push([current, name(powerLevelOf(current))]);
 	return opts;
 }
 
@@ -272,7 +282,7 @@ export function columns(table, m, t, { features = null } = {}) {
 				return err;
 			}, { format: mhz, numeric: true })),
 			tx(own(col("txHz", "editor.col.tx", "text", txFreq(t), { format: mhz, numeric: true }))),
-			tx(col("power", "editor.col.power", "select", pick, { options: () => powerOptions(t) })),
+			tx(col("power", "editor.col.power", "select", pick, { options: (r) => powerOptions(t, r?.power) })),
 			only("fm", col("bw", "editor.col.bw", "select", pick, { options: () => [[12.5, "12.5 N"], [25, "25 W"]] })),
 			only("fm", col("rxTone", "editor.col.rx_tone", "text", tone(t), { format: (v) => toneText(v, t), editValue: (v) => v, combo: toneCombo(t) })),
 			tx(only("fm", col("txTone", "editor.col.tx_tone", "text", tone(t), { format: (v) => toneText(v, t), editValue: (v) => v, combo: toneCombo(t) }))),
@@ -352,7 +362,7 @@ export function columns(table, m, t, { features = null } = {}) {
 					return;
 				}
 				return freq(t)(r, k, v);
-			}, { format: (v) => (v ? mhz(v) : t("editor.aprs.channel_freq")), numeric: true }),
+			}, { format: (v) => (v ? mhz(v) : t("editor.aprs.radio_freq")), numeric: true }),
 		];
 	}
 	return [];
@@ -479,7 +489,7 @@ export function channelForm(m, t, { features = null } = {}) {
 		txt("name", "editor.col.name", name(LIMITS.name)(t)),
 		sel("mode", "editor.col.mode", mode.options, { get: mode.get, set: mode.set }),
 		{ type: "note", key: "kindNote", text: (value, w) => (w?.kind && !ownFreqs(w) ? t("editor.modes.freqs_system") : "") },
-		{ ...sel("power", "editor.col.power", () => powerOptions(t)), disabled: noTx },
+		{ ...sel("power", "editor.col.power", (r) => powerOptions(t, r?.power)), disabled: noTx },
 		// in a receive-only band TX follows RX, locked (rxFreq); RX Only locks TX where it is
 		{ type: "pair", key: "freqs", show: ownFreqs, disabled: noTx,
 			fields: [txt("rxHz", "editor.col.rx", rxFreq(t), mhz), { ...txt("txHz", "editor.col.tx", txFreq(t), mhz), disabled: noTx, follows: "rxHz", followsIf: listening }], buttons: [
@@ -632,8 +642,8 @@ export function formDialog(title, fields, record, t, onSave, opts = {}) {
 			rows.push({ f, input: null, row });
 			body.append(row);
 		} else if (f.type === "note") {
-			// a line of text from the inputs as they are typed
-			const row = h("p", { class: "form-note small muted", hidden: true });
+			// a line of text from the inputs as they are typed; f.notice (a .notice kind: "bad") draws it as a callout
+			const row = h("p", { class: f.notice ? `form-note notice ${f.notice}` : "form-note small muted", hidden: true });
 			rows.push({ f, input: null, row });
 			body.append(row);
 		} else if (f.type === "pair") {
@@ -658,18 +668,20 @@ export function formDialog(title, fields, record, t, onSave, opts = {}) {
 	const byKey = (k) => rows.find((r) => r.f.key === k);
 	// a row inside a closed section is hidden whatever its own show says
 	const shut = (r) => r.section && !r.section.open;
-	const value = (k) => byKey(k).input.value;
+	const value = (k) => byKey(k)?.input?.value;
 	const checked = (k) => !!byKey(k)?.input?.checked;
 	const sync = () => {
 		for (const r of rows) if (r.section) r.row.hidden = false;
 		for (const { f, input, row, label, tools } of rows) {
 			if (f.type === "pair") {
 				for (const b of tools) b.disabled = !!f.disabled?.(work, value, checked);
-				if (f.show && row) row.hidden = !f.show(work);
+				if (f.show && row) row.hidden = !f.show(work, value);
 				continue;
 			}
 			if (f.type === "group" || f.type === "custom") {
-				if (f.show) row.hidden = !f.show(work);
+				// a custom part may redraw itself from the inputs as they are typed
+				if (f.type === "custom") f.sync?.(work, value);
+				if (f.show) row.hidden = !f.show(work, value);
 				continue;
 			}
 			if (f.type === "note") {
@@ -680,7 +692,7 @@ export function formDialog(title, fields, record, t, onSave, opts = {}) {
 			if (f.type === "select") {
 				if (f.dynamicOptions) {
 					const current = input._opts[input.selectedIndex]?.[0];
-					const options = f.options(work);
+					const options = f.options(work, value);
 					if (options.length !== input._opts.length || options.some(([v, l], i) => v !== input._opts[i][0] || l !== input._opts[i][1])) {
 						input.replaceChildren(...options.map(([, l], i) => h("option", { value: String(i) }, l)));
 						// a choice the list no longer has (Show all) falls back to the record's value
@@ -694,7 +706,7 @@ export function formDialog(title, fields, record, t, onSave, opts = {}) {
 				f.set ? f.set(work, v) : (work[f.key] = v);
 				// a choice that changes the list itself (Show all): the new list, the record's value kept in it
 				if (f.dynamicOptions) {
-					const options = f.options(work);
+					const options = f.options(work, value);
 					if (options.length !== input._opts.length) {
 						input.replaceChildren(...options.map(([, l], i) => h("option", { value: String(i) }, l)));
 						const want = f.get ? f.get(work) : work[f.key];
@@ -709,7 +721,7 @@ export function formDialog(title, fields, record, t, onSave, opts = {}) {
 				input.disabled = on;
 			}
 			if (f.type === "bool") (f.set ? f.set(work, input.checked) : (work[f.key] = input.checked));
-			if (f.show) row.hidden = !f.show(work);
+			if (f.show) row.hidden = !f.show(work, value);
 			if (typeof f.label === "function") label.textContent = f.label(work);
 			if (f.disabled) {
 				input.disabled = f.disabled(work, value, checked);
@@ -728,7 +740,7 @@ export function formDialog(title, fields, record, t, onSave, opts = {}) {
 		const bad = [];
 		for (const { f, input } of rows) {
 			if (f.type === "custom") {
-				if (!f.show || f.show(work)) bad.push(...(f.parse(work) ?? []));
+				if (!f.show || f.show(work, value)) bad.push(...(f.parse(work) ?? []));
 				continue;
 			}
 			if (f.type === "bool" || f.type === "pair" || f.type === "group" || f.type === "note") continue;
