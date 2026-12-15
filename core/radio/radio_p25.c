@@ -666,7 +666,7 @@ static void p2_why(p25p2_why_t why, void *ctx)
 }
 
 static const p25p2_sink_t p2_sink = { p2_start, p2_update, p2_voice, p2_end, p2_why, NULL };
-static const air_session_ops_t p2_ops = { NULL, NULL };	// receive only
+static const air_session_ops_t p2_ops = { .rx_chunk = NULL };	// receive only
 
 // Radio task: the Phase 1 engine and voice path stop for a Phase 2 voice channel (stopped already when coming from
 // another: from_p2), the slot's receiver opens there with the system's identity (its scrambler's seed) as the control
@@ -1468,7 +1468,7 @@ static bool p25_tx_failed(void)
 
 const radio_air_ops_t radio_p25_air = {
 	radio_p25_running, p25_no_tx, radio_p25_tx_prepare, radio_p25_tx_go, radio_p25_tx_stop, radio_p25_tx_abort,
-	radio_p25_tx_state, radio_p25_tx_clear, p25_tx_failed,
+	radio_p25_tx_state, radio_p25_tx_clear, p25_tx_failed, NULL,
 };
 
 #ifndef HAL_VOCODER_LEND_BYTES

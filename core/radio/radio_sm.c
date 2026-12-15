@@ -8612,7 +8612,7 @@ static void air_tick(radio_sm_t *sm, uint32_t now_ms)
 	w2_air_name(sm);
 	w2_talk_confirm(sm, now_ms);
 	if (sm->air_tx && o->tx_state() == AIR_TX_DONE) {
-		bool failed = o->tx_failed();
+		bool failed = o->tx_failed != NULL && o->tx_failed();	// optional: D-STAR has none
 		if (sm->air_keyed) {
 			sm->air_keyed = false;
 			board.radio->tx_off();
