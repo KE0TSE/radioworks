@@ -44,4 +44,4 @@ personal_notes.md
 site/static/firmware/
 
 # W2WFP: the voice prompt pack, synthesized speech (tools/voice/make_prompts.py): never committed
-voice/
+/voice/
