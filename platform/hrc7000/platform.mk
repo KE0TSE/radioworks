@@ -35,6 +35,9 @@ MCU_DEFS += $(if $(CPU_RAM_SECTION),-DRFOUNDRY_CPU_RAM_SECTION='"$(CPU_RAM_SECTI
 MCU_DEFS += -DRFOUNDRY_COLD_RAM_SECTION='".modem_bss"'
 # ... and the codec's code window, while no DMR voice runs, to D-STAR's AMBE codec (hal_vocoder.h lend_window)
 MCU_DEFS += $(if $(filter y,$(CONFIG_DMR)),-DHAL_VOCODER_WINDOW=1)
+# Hot code the core marks RFOUNDRY_HOT_CODE (common.ld .ramfunc, copied by crt0): the XIP flash's cache misses cost
+# the soft modem's per-sample and per-symbol work more than its instructions do
+MCU_DEFS += -DRFOUNDRY_HOT_CODE_SECTION='".ramfunc"'
 # The host port is a UART (hrc_host_uart_stream): the host link checks a lone 0xE0 or 0xC0 for line noise
 MCU_DEFS += -DHAL_HOST_PORT_UART=1
 LDSCRIPT ?= boards/$(BOARD)/memory.ld
