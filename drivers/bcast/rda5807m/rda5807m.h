@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 lyra XE1POC (changes)
 // RDA5807M single-chip broadcast FM receiver: chip driver, independent of the board. From the public RDA5807M
 // datasheet (RDA Microelectronics, "RDA5807M Single-Chip Broadcast FM Radio Tuner", rev 1.1); register summary in
 // docs/spec/airband-and-broadcast.md 4.2.
@@ -38,6 +39,8 @@
 #define RDA5807M_SEEK		0x0100u	// starts a seek; the chip clears it when done
 #define RDA5807M_SKMODE		0x0080u	// 1 = stop at the band edge, 0 = wrap
 #define RDA5807M_CLK_SHIFT	4	// bits 6:4, reference clock: 0 = 32.768 kHz ... (datasheet table)
+#define RDA5807M_RDS_EN		0x0008u
+#define RDA5807M_RDS_READY	0x8000u	// status 0x0A
 #define RDA5807M_NEW_METHOD	0x0004u
 #define RDA5807M_SOFT_RESET	0x0002u
 #define RDA5807M_ENABLE		0x0001u
@@ -96,6 +99,11 @@ typedef struct {
 } rda5807m_cfg_t;
 
 typedef struct {
+	struct {
+		uint16_t pi;
+		uint8_t ps_mask, format;
+		char ps[9], text[65];
+	} rds;
 	const rda5807m_bus_t *bus;
 	rda5807m_cfg_t cfg;
 	uint16_t r02, r03, r04, r05, r07;	// shadows (TUNE / SEEK never kept set)

@@ -502,3 +502,9 @@ already in the band on the radio stays silent until then.
 
 Channels outside the radio's bands don't transmit ("Outside ..."). Receive-only channels show "RX only" as the talk
 target.
+
+### RDS station name and RadioText
+
+When the station sends RDS, the FM radio screen shows its name (PS) under the frequency, and on the larger screens its
+RadioText a line at a time, each line for 3 seconds. Only printable characters are shown. RDS decoding comes from
+DM32-nxdn-p25 (lyra XE1POC, GPL-3.0-or-later).

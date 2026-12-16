@@ -2990,6 +2990,10 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
 	bcast_rx = false;
 	view.fmr = view.bcast = false;
 #if CONFIG_BCAST_FM
+	view.rds_pi = 0;
+	view.rds_ps[0] = view.rds_text[0] = 0;
+#endif
+#if CONFIG_BCAST_FM
 	ui_svc_fmr_presets_set(NULL, 0);	// the presets and the last station start empty
 	ui_svc_fmr_last_set(0);
 #endif
@@ -3437,6 +3441,25 @@ static bool run_token(char *t, char *err, size_t len)
 #if CONFIG_RSSI_GRAPH
 	if (arg != NULL && strcmp(t, "rssi") == 0) {
 		view.rssi_dbm = (int16_t)atoi(arg);
+		advance(100);
+		return true;
+	}
+#endif
+#if CONFIG_BCAST_FM
+	if (arg != NULL && strcmp(t, "rds") == 0) {	// rds:PI,PS,RadioText (hex PI; _ for a space)
+		char *ps = strchr(arg, ','), *text = ps != NULL ? strchr(ps + 1, ',') : NULL;
+		if (ps == NULL || text == NULL)
+			return false;
+		*ps++ = 0;
+		*text++ = 0;
+		for (char *c = ps; *c; c++)
+			*c = *c == '_' ? ' ' : *c;
+		for (char *c = text; *c; c++)
+			*c = *c == '_' ? ' ' : *c;
+		view.rds_pi = (uint16_t)strtoul(arg, NULL, 16);
+		snprintf(view.rds_ps, sizeof view.rds_ps, "%s", ps);
+		snprintf(view.rds_text, sizeof view.rds_text, "%s", text);
+		changed();
 		advance(100);
 		return true;
 	}

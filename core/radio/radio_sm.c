@@ -1352,6 +1352,8 @@ static void bcast_tune(radio_sm_t *sm)
 	// W2WFP (w2wfp.md 47): only the FM radio's station; a channel left in the band by an older codeplug is silent
 	sm->view.bcast = sm->view.fmr && !sm->view.am && !sm->hotspot && !sm->bcast_missing && !sm->safe_start &&
 			 radio_bcast_channel(&sm->view.ch);
+	sm->view.rds_pi = 0;	// a new station: its RDS comes from the receiver again
+	sm->view.rds_ps[0] = sm->view.rds_text[0] = 0;
 	if (!sm->view.bcast) {
 		bcast_power(sm, false);
 		// A receiver that didn't answer keeps saying so while the band plays on the channel receiver
@@ -1375,10 +1377,21 @@ static void bcast_tune(radio_sm_t *sm)
 // The squelch and the meter on the broadcast receiver's signal strength; its volume follows the radio's
 static void bcast_status(radio_sm_t *sm, radio_status_t *st)
 {
-	bcast_status_t bs;
+	bcast_status_t bs = { 0 };
 	bool got = sm->bcast_on && board.bcast->status(&bs);
 	uint8_t rssi = got ? bs.rssi : 0;
 	sm->view.bcast_khz = got ? bs.khz : 0;
+	// RDS: only for the station the view names (a tune or seek still running reports another)
+	uint16_t pi = got && !bs.tuning && bs.khz == radio_bcast_khz(sm->view.ch.rx_hz) ? bs.pi : 0;
+	const char *ps = pi && bs.ps ? bs.ps : "", *text = pi && bs.text ? bs.text : "";
+	if (got && (pi != sm->view.rds_pi || strcmp(sm->view.rds_ps, ps) || strcmp(sm->view.rds_text, text))) {
+		sm->view.rds_pi = pi;
+		strncpy(sm->view.rds_ps, ps, sizeof sm->view.rds_ps - 1);
+		sm->view.rds_ps[sizeof sm->view.rds_ps - 1] = 0;
+		strncpy(sm->view.rds_text, text, sizeof sm->view.rds_text - 1);
+		sm->view.rds_text[sizeof sm->view.rds_text - 1] = 0;
+		changed(sm);
+	}
 	st->rssi_dbm = (int16_t)(rssi + RADIO_BCAST_DBUV_DBM);
 	st->noise = radio_bcast_noise(rssi);
 	st->carrier = false;

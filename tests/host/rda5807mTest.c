@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 lyra XE1POC (changes)
 // The RDA5807M driver (drivers/bcast/rda5807m) against a simulated register file that behaves as the datasheet
 // describes (chip ID, soft reset, TUNE / SEEK cleared by the chip with STC set some polls later, seek wrapping the band
 // once, stations by frequency), first on a register-level bus, then through the bit-banged I2C master
@@ -111,12 +112,12 @@ static uint16_t chip_read(uint8_t r)
 			chip.reg[2] &= (uint16_t)~RDA5807M_SEEK;	// cleared by the chip
 		}
 		int s = station_at(khz_of(chip.readchan));
-		return (uint16_t)((chip.stc ? RDA5807M_STC : 0) | (chip.sf ? RDA5807M_SF : 0) |
+		return (uint16_t)(chip.reg[10] | (chip.stc ? RDA5807M_STC : 0) | (chip.sf ? RDA5807M_SF : 0) |
 			(s >= 0 && chip.st_stereo[s] ? RDA5807M_ST : 0) | chip.readchan);
 	}
 	if (r == 0x0B) {
 		int s = station_at(khz_of(chip.readchan));
-		return (uint16_t)(((s >= 0 ? chip.st_rssi : 10u) << 9) | (s >= 0 ? RDA5807M_FM_TRUE : 0) | RDA5807M_FM_READY);
+		return (uint16_t)(chip.reg[11] | ((s >= 0 ? chip.st_rssi : 10u) << 9) | (s >= 0 ? RDA5807M_FM_TRUE : 0) | RDA5807M_FM_READY);
 	}
 	return r < 0x10 ? chip.reg[r] : 0;
 }
@@ -575,8 +576,40 @@ static void test_hal(void)
 	CHECK(!brd.enabled);
 }
 
+static void test_rds(void)
+{
+	rda5807m_t d;
+	rda5807m_status_t st;
+	chip_reset();
+	rda5807m_attach(&d, &reg_bus, &cfg);
+	CHECK(rda5807m_power(&d, true, 87600) && (d.r02 & RDA5807M_RDS_EN));
+	poll_done(&d, &st);
+	chip.reg[10] = RDA5807M_RDS_READY;
+	chip.reg[12] = 0x1234;
+	for (int i = 3; i >= 0; i--) {
+		chip.reg[13] = (uint16_t)i;
+		chip.reg[15] = (uint16_t)(0x4142 + i * 0x202);
+		CHECK(rda5807m_status(&d, &st));
+	}
+	CHECK(d.rds.pi == 0x1234 && d.rds.ps_mask == 15 && !strcmp(d.rds.ps, "ABCDEFGH"));
+	chip.reg[13] = 0x2000;
+	chip.reg[14] = 0x5244;
+	chip.reg[15] = 0x530D;
+	CHECK(rda5807m_status(&d, &st) && !strcmp(d.rds.text, "RDS"));
+	chip.reg[13] = 0x2810;
+	chip.reg[15] = 0x4F4B;
+	CHECK(rda5807m_status(&d, &st) && !strcmp(d.rds.text, "OK"));
+	chip.reg[12] = 0x4321;
+	chip.reg[11] = 3;
+	CHECK(rda5807m_status(&d, &st) && d.rds.pi == 0x1234);
+	chip.reg[11] = 0;
+	CHECK(rda5807m_status(&d, &st) && d.rds.pi == 0x4321 && !d.rds.ps_mask);
+	CHECK(rda5807m_tune(&d, 99900) && !d.rds.pi && !d.rds.text[0]);
+}
+
 int main(void)
 {
+	test_rds();
 	test_helpers();
 	test_power_and_tune();
 	test_seek();

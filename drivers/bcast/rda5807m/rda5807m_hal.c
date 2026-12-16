@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 lyra XE1POC (changes)
 // The RDA5807M as hal_bcast_t (rda5807m_hal.h)
 #include "rda5807m_hal.h"
 
@@ -118,6 +119,9 @@ static bool hal_status(bcast_status_t *st)
 	st->stereo = s.stereo;
 	st->station = s.station;
 	st->rssi = s.rssi;
+	st->pi = dev.rds.pi;
+	st->ps = dev.rds.ps_mask == 15 ? dev.rds.ps : NULL;
+	st->text = dev.rds.text;
 	if (s.done) {
 		last_khz = s.khz;	// a seek ends on a new frequency; power-up comes back to it
 	}

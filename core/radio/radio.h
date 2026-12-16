@@ -609,6 +609,12 @@ typedef struct {
 	// bcast_fault: the receiver didn't answer or refused the frequency
 	bool bcast;
 	bool bcast_fault;
+#if CONFIG_BCAST_FM
+	// RDS from the broadcast receiver (from DM32-nxdn-p25, GPL-3.0-or-later): PI 0 = none decoded; the station name
+	// (PS, 8 characters) and RadioText (64), printable ASCII only
+	uint16_t rds_pi;
+	char rds_ps[9], rds_text[65];
+#endif
 	// W2WFP FM radio (w2wfp.md 47): the broadcast band played on its own, from the FM radio screen. view.ch is then the
 	// station (an FM, receive only channel at its frequency); the channel or VFO comes back when it ends
 	bool fmr;

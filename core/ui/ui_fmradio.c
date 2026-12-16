@@ -143,6 +143,27 @@ static void fmr_draw(void)
 	}
 	gfx_text(L->medium, (w - gfx_text_width(L->medium, buf)) / 2, y, buf, ui_col.dim);
 	y += L->medium->h + 4;
+#if CONFIG_BCAST_FM
+	// RDS (from DM32-nxdn-p25, GPL-3.0-or-later): the station's name, then its RadioText a line at a time (3 s each)
+	if (v->fmr && v->bcast && v->rds_pi && !typed[0]) {
+		char fit[40];
+		if (v->rds_ps[0]) {
+			gfx_text_fit(L->medium, v->rds_ps, w, fit, sizeof fit);
+			gfx_text(L->medium, (w - gfx_text_width(L->medium, fit)) / 2, y, fit, ui_col.fg);
+			y += L->medium->h + 2;
+		}
+		const font_t *sm = L->small;
+		unsigned chars = sm->w > 0 ? (unsigned)(w / sm->w) : 0, len = (unsigned)strlen(v->rds_text);
+		if (chars > sizeof fit - 1)
+			chars = sizeof fit - 1;
+		if (chars != 0 && len != 0 && y + sm->h <= L->hint_y) {	// small screens: the name only
+			unsigned pages = (len + chars - 1) / chars;
+			unsigned off = (unsigned)(ui_st.now_ms / 3000u % pages) * chars;
+			gfx_text_fit(sm, v->rds_text + off, w, fit, sizeof fit);
+			gfx_text(sm, (w - gfx_text_width(sm, fit)) / 2, y, fit, ui_col.dim);
+		}
+	}
+#endif
 	if (!v->fmr && !typed[0]) {
 		const char *t = TR(FMR_BODY_PAUSED, "Paused");
 		gfx_text(L->medium, (w - gfx_text_width(L->medium, t)) / 2, y, t, ui_col.warn);

@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 lyra XE1POC (changes)
 // RDA5807M broadcast FM receiver (rda5807m.h)
 #include <stddef.h>
+#include <string.h>
 #include "rda5807m.h"
 
 #define RESET_MS		5	// soft reset pulse
@@ -62,7 +64,7 @@ bool rda5807m_power(rda5807m_t *dev, bool on, uint32_t khz)
 		return wr(dev, RDA5807M_REG_CTRL, dev->r02) && off;
 	}
 	// Audio outputs driven, muted; the board's reference clock; the datasheet's recommended tuning method
-	uint16_t r02 = (uint16_t)(RDA5807M_DHIZ | ((dev->cfg.clk_mode & 7u) << RDA5807M_CLK_SHIFT) | RDA5807M_NEW_METHOD |
+	uint16_t r02 = (uint16_t)(RDA5807M_DHIZ | ((dev->cfg.clk_mode & 7u) << RDA5807M_CLK_SHIFT) | RDA5807M_NEW_METHOD | RDA5807M_RDS_EN |
 		RDA5807M_ENABLE);
 	if (dev->cfg.rclk_direct) {
 		r02 |= RDA5807M_RCLK_DIRECT;
@@ -100,6 +102,7 @@ bool rda5807m_tune(rda5807m_t *dev, uint32_t khz)
 		dev->r02 &= (uint16_t)~RDA5807M_SEEK;	// a tune ends a seek still running
 		wr(dev, RDA5807M_REG_CTRL, dev->r02);
 	}
+	memset(&dev->rds, 0, sizeof dev->rds);
 	dev->band = band;
 	dev->r03 = (uint16_t)(((uint16_t)chan << RDA5807M_CHAN_SHIFT) | ((uint16_t)band << RDA5807M_BAND_SHIFT) |
 		RDA5807M_SPACE_50K);
@@ -114,6 +117,7 @@ bool rda5807m_seek(rda5807m_t *dev, bool up)
 	if (!dev->on) {
 		return false;
 	}
+	memset(&dev->rds, 0, sizeof dev->rds);
 	dev->r02 &= (uint16_t)~(RDA5807M_SEEKUP | RDA5807M_SKMODE);	// wrap at the band edge: one round
 	dev->r02 |= RDA5807M_SEEK | (up ? RDA5807M_SEEKUP : 0u);
 	return wr(dev, RDA5807M_REG_CTRL, dev->r02);
@@ -138,6 +142,51 @@ bool rda5807m_mute(rda5807m_t *dev, bool mute)
 	return !dev->on || wr(dev, RDA5807M_REG_CTRL, dev->r02);	// SEEK stays set while a seek runs
 }
 
+// IEC 62106 groups 0A/0B and 2A/2B. Keep broadcast control bytes out of
+// the UI, including its in-band formatting commands. CR terminates RadioText.
+static char display_char(uint8_t c)
+{
+	return c >= 32 && c <= 126 ? (char)c : ' ';
+}
+
+static void rds_group(rda5807m_t *dev)
+{
+	uint16_t g[4];
+	for (uint8_t i = 0; i < 4; i++)
+		if (!dev->bus->read(dev->bus->ctx, (uint8_t)(0x0Cu + i), &g[i]))
+			return;
+	if (!g[0])
+		return;
+	if (g[0] != dev->rds.pi) {
+		memset(&dev->rds, 0, sizeof dev->rds);
+		dev->rds.pi = g[0];
+	}
+	unsigned type = g[1] >> 12;
+	if (type == 0) {
+		unsigned seg = g[1] & 3u;
+		dev->rds.ps[2 * seg] = display_char((uint8_t)(g[3] >> 8));
+		dev->rds.ps[2 * seg + 1] = display_char((uint8_t)g[3]);
+		dev->rds.ps_mask |= (uint8_t)(1u << seg);
+	} else if (type == 2) {
+		// Reset on either a Text A/B toggle or a change of group version.
+		uint8_t format = (uint8_t)(((g[1] >> 10) & 2u) | ((g[1] >> 4) & 1u));
+		if (format != dev->rds.format) {
+			dev->rds.format = format;
+			memset(dev->rds.text, 0, sizeof dev->rds.text);
+		}
+		unsigned count = (format & 2u) ? 2u : 4u;
+		unsigned at = count * (g[1] & 15u);
+		for (unsigned i = 0; i < count; i++) {
+			uint8_t c = (uint8_t)(g[4 - count / 2 + i / 2] >> (i & 1u ? 0 : 8));
+			if (c == 13) {
+				dev->rds.text[at + i] = 0;
+				break;
+			}
+			dev->rds.text[at + i] = display_char(c);
+		}
+	}
+}
+
 bool rda5807m_status(rda5807m_t *dev, rda5807m_status_t *st)
 {
 	uint16_t a = 0, b = 0;
@@ -148,6 +197,11 @@ bool rda5807m_status(rda5807m_t *dev, rda5807m_status_t *st)
 	st->khz = rda5807m_khz(dev->band, (uint16_t)(a & RDA5807M_READCHAN_MASK));
 	st->done = (a & RDA5807M_STC) != 0;
 	st->seek_failed = (a & RDA5807M_SF) != 0;
+	// RDA5807M v1.1, 0x0A/0x0B. Ignore block E and uncorrectable A or B.
+	// An RDS read failure must never interrupt FM audio.
+	if (st->done && !st->seek_failed && (a & RDA5807M_RDS_READY) && !(a & 0x0800u) &&
+	    !(b & 0x10u) && (b & 12u) != 12u && (b & 3u) != 3u)
+		rds_group(dev);
 	st->stereo = (a & RDA5807M_ST) != 0;
 	st->station = (b & RDA5807M_FM_TRUE) != 0;
 	st->rssi = (uint8_t)(b >> RDA5807M_RSSI_SHIFT);

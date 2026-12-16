@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2026 lyra XE1POC (changes)
 // Broadcast FM receiver: a second receiver chip beside the channel receiver (e.g. an RDA5807M) that plays FM broadcast
 // (wideband FM) when a channel or the VFO is tuned into its range (docs/spec/airband-and-broadcast.md 4).
 //
@@ -21,6 +22,8 @@ typedef struct {
 	bool stereo;		// stereo pilot received
 	bool station;		// the receiver judges this a station (its own threshold)
 	uint8_t rssi;		// signal strength in the chip's units (RDA5807M: 0..127, about dBuV)
+	uint16_t pi;		// 0 when no RDS group has been decoded
+	const char *ps, *text;	// optional, valid until the next receiver operation
 } bcast_status_t;
 
 typedef struct {

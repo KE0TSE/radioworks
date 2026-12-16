@@ -566,6 +566,14 @@ static const flow_t flows[] = {
 	{ "W FM radio: a station typed", "bcast", "ok 9 9 8 1 ok", "screen=fmradio shows=98.1", 6, false },
 	{ "W FM radio: not a broadcast frequency", "bcast", "ok 9 1 4 6 ok", "screen=fmradio toast=Not_an_FM_broadcast_frequency",
 	  6, false },
+#if CONFIG_BCAST_FM
+	{ "FM radio shows the RDS station name and RadioText", "bcast", "ok 9 9 8 1 ok rds:54A8,KXYZ_FM,Hits_all_day",
+	  "screen=fmradio shows=98.1 shows=KXYZ_FM", 6, false },
+	{ "FM radio RadioText scrolls a line at a time", "bcast",
+	  "ok 9 9 8 1 ok rds:54A8,KXYZ,The_quick_brown_fox_jumps_over_the_lazy_dog_while_the_station_plays_hits",
+	  "screen=fmradio shows=KXYZ", 6, false },
+	{ "FM radio without RDS shows no station name", "bcast", "ok 9", "screen=fmradio hides=KXYZ", 2, false },
+#endif
 	{ "W FM radio: up steps to the next station", "bcast", "ok 9 up", "screen=fmradio shows=88.3", 3, false },
 	{ "W FM radio: presets", "bcast", "ok 9 ok", "screen=fmpresets shows=Save_this_station", 3, true },
 	{ "W FM radio: a station saved", "bcast", "ok 9 ok ok", "screen=fmpresets toast=Station_saved shows=88.1_MHz", 4,
