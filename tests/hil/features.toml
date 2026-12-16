@@ -47,6 +47,12 @@ manual = ["With a speaker microphone plugged in, Settings > Sound > Hand mic spe
 switch = "SUBTONE"
 spec = "docs/spec/radio-features.md"
 
+[feature.rssi_graph]
+switch = "RSSI_GRAPH"
+spec = "docs/spec/ui.md"
+source = ["core/ui/ui_rssi.c"]
+manual = ["Tools > RSSI graph on a channel with a nearby carrier: the dBm reading follows the signal, a key-up shows as a step, and OK switches Auto and Fixed scale"]
+
 [feature.freq_search]
 switch = "FREQ_SEARCH"
 hardware = "an RF chip with a frequency counter and tone readout (board.freq_search)"
@@ -690,10 +696,6 @@ spec = "docs/spec/w2wfp.md"
 [feature.w2_audio]
 switch = "W2_AUDIO"
 spec = "docs/spec/w2wfp.md"
-
-[feature.net_radio_udp]
-switch = "NET_RADIO_UDP"
-spec = "docs/build-config.md"
 
 # D-STAR DV voice: the 2400 bit/s MBE codec on the MCU (derived MBE2400), its transmit EQ and GMSK transmit
 [feature.dstar]

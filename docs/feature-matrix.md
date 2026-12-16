@@ -44,6 +44,7 @@ is `tools/bringup.py list --radio <id>`.
 | `ref_trim` | pass (seed) | pass (seed) | pass (seed) | pass (seed) | pass (seed) | not recorded | pass, needs re-run | pass, needs re-run | pass, needs re-run | partial, needs re-run | not recorded |
 | `speaker_select` | ✕ | ✕ | ✕ | not recorded | ✕ | ✕ | ✕ | ✕ | ✕ | ✕ | ✕ |
 | `subtone` | pass (seed) | pass (seed) | pass (seed) | not recorded | pass (seed) | not recorded | pass, needs re-run | pass, needs re-run | pass, needs re-run | partial, needs re-run | not recorded |
+| `rssi_graph` | not recorded | off | off | off | off | off | off | off | off | off | not recorded |
 | `freq_search` | not recorded | not written | not written | not written | not written | not written | not written | not written | not written | not written | not recorded |
 | `fm_tx_tones` | not recorded | pass (seed) | not recorded | not recorded | not written | not recorded | pass, needs re-run | partial, needs re-run | partial, needs re-run | partial, needs re-run | not recorded |
 | `tone_burst_key` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | partial, needs re-run | pass, needs re-run | partial, needs re-run | not recorded |
@@ -186,7 +187,6 @@ is `tools/bringup.py list --radio <id>`.
 | `dmr_rx_log` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded |
 | `w2_style_standard` | off | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | off |
 | `w2_audio` | not recorded | not recorded | off | off | off | off | off | off | off | off | not recorded |
-| `net_radio_udp` | off | off | off | off | off | off | off | off | off | off | off |
 | `dstar` | not recorded | off | off | off | off | off | off | off | off | off | not recorded |
 | `dstar_tx_eq` | not recorded | off | off | off | off | off | off | off | off | off | not recorded |
 | `dstar_tx_gmsk` | not recorded | off | off | off | off | off | off | off | off | off | not recorded |
@@ -308,6 +308,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | `BT_PTT` | ? | ✕ | ✕ | ? | ✕ | ✕ | ? | ? | ● | ✕ | ? |
 | `GPS` | ● | ● | ✕ | ● | ● | ● | ● | ● | ● | ✕ | ✕ |
 | `FREQ_SEARCH` | ● | … | … | … | … | … | … | … | … | … | ● |
+| `RSSI_GRAPH` | ● | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ● |
 | `AUDIO_PROBE` | … | ○ | … | … | … | ○ | ○ | … | … | … | … |
 | `STUB_ENTRY` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
 | `NAND_STORAGE` | ✕ | ✕ | ✕ | ● | ✕ | ✕ | ✕ | ● | ● | ✕ | ✕ |
@@ -344,12 +345,10 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | `AIR_RAW` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | `AIR_RX_ADAPT` | ● | ● | ● | ● | … | ● | ● | ● | ● | ● | ● |
 | `YSF` | ● | ● | ● | ● | … | ● | ● | ● | ● | ● | ● |
-| `NET_RADIO_UDP` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | `APRS_MAP` | ● | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ● |
 | `DSTAR` | ● | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ● |
 | `DSTAR_TX_EQ` | ● | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ● |
 | `DSTAR_TX_GMSK` | ● | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ● |
-| `RSSI_GRAPH` | ● | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ● |
 | Voltage reading (board, no switch) | Battery | Battery | Battery | None | Battery | Battery | Supply | Battery | Supply | Battery | Battery |
 | Clock kept through power-off (board, no switch) | Yes | ? | Yes | ? | ? | ? | ? | ? | ? | No (only while on) | Yes |
 <!-- end generated -->

@@ -3171,6 +3171,7 @@
  "editor.w2.fn.monitorToggle": "Monitor on / off",
  "editor.w2.fn.split": "Repeat / talkaround / reverse",
  "editor.w2.fn.aprsMap": "APRS map",
+ "editor.w2.fn.ysfRooms": "YSF Rooms",
  "editor.w2.style": "Display style",
  "editor.w2.style0": "Standard",
  "editor.w2.style1": "Tactical",
