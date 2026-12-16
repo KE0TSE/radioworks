@@ -522,6 +522,11 @@ msgctxt "QUICK_WHY_FM_ONLY_NXDN_CHANNEL"
 msgid "FM only: this is NXDN"
 msgstr "Solo FM: es NXDN"
 
+#: core/ui/ui_app.c
+msgctxt "QUICK_WHY_FM_ONLY_DSTAR_CHANNEL"
+msgid "FM only: this is D-STAR"
+msgstr "Solo FM: esto es D-STAR"
+
 #: core/ui/ui_app.c core/ui/ui_menus.c
 msgctxt "WHY_NOT_IN_BUILD"
 msgid "Not in this build"
@@ -857,17 +862,17 @@ msgctxt "APRS_VALUE_BOTH"
 msgid "Both"
 msgstr "Ambos"
 
-#: core/ui/ui_aprs.c core/ui/ui_menus.c
+#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_rssi.c
 msgctxt "VALUE_AUTO"
 msgid "Auto"
 msgstr "Auto"
 
-#: core/ui/ui_aprs.c core/ui/ui_menus.c
+#: core/ui/ui_aprs.c core/ui/ui_dstar.c core/ui/ui_menus.c
 msgctxt "POS_VALUE_COMPUTER"
 msgid "Computer"
 msgstr "PC"
 
-#: core/ui/ui_aprs.c core/ui/ui_menus.c
+#: core/ui/ui_aprs.c core/ui/ui_dstar.c core/ui/ui_menus.c core/ui/ui_rssi.c
 msgctxt "POS_VALUE_FIXED"
 msgid "Fixed"
 msgstr "Fija"
@@ -947,7 +952,7 @@ msgctxt "APRS_BODY_SENDING"
 msgid " (sending)"
 msgstr " (enviando)"
 
-#: core/ui/ui_aprs.c
+#: core/ui/ui_aprs.c core/ui/ui_dstar.c
 msgctxt "APRS_BODY_NO_POSITION"
 msgid "No position"
 msgstr "Sin posición"
@@ -1092,7 +1097,7 @@ msgctxt "APRS_EMPTY_NOTHING_HEARD"
 msgid "Nothing heard yet"
 msgstr "Aún nada oído"
 
-#: core/ui/ui_aprs.c core/ui/ui_menus.c
+#: core/ui/ui_aprs.c core/ui/ui_dstar.c core/ui/ui_menus.c
 msgctxt "WORD_MESSAGE"
 msgid "Message"
 msgstr "Mensaje"
@@ -1257,6 +1262,66 @@ msgctxt "APRS_MAP_TOAST_NO_STATIONS"
 msgid "No stations with a position"
 msgstr "Ninguna estación con posición"
 
+#: core/ui/ui_dstar.c
+msgctxt "DSTAR_RX_FROM"
+msgid "Station"
+msgstr "Estación"
+
+#: core/ui/ui_dstar.c
+msgctxt "DSTAR_RX_TEXT_AGE"
+msgid "Text age"
+msgstr "Edad texto"
+
+#: core/ui/ui_dstar.c
+msgctxt "DSTAR_RX_LAT"
+msgid "RX latitude"
+msgstr "Latitud RX"
+
+#: core/ui/ui_dstar.c
+msgctxt "DSTAR_RX_LON"
+msgid "RX longitude"
+msgstr "Longitud RX"
+
+#: core/ui/ui_dstar.c
+msgctxt "DSTAR_RX_POSITION_AGE"
+msgid "Position age"
+msgstr "Edad posición"
+
+#: core/ui/ui_dstar.c
+msgctxt "DSTAR_RX_OWN_SOURCE"
+msgid "My source"
+msgstr "Mi fuente"
+
+#: core/ui/ui_dstar.c
+msgctxt "DSTAR_RX_OWN_LAT"
+msgid "My latitude"
+msgstr "Mi latitud"
+
+#: core/ui/ui_dstar.c
+msgctxt "DSTAR_RX_OWN_LON"
+msgid "My longitude"
+msgstr "Mi longitud"
+
+#: core/ui/ui_dstar.c
+msgctxt "DSTAR_RX_DISTANCE"
+msgid "Distance"
+msgstr "Distancia"
+
+#: core/ui/ui_dstar.c
+msgctxt "DSTAR_RX_TITLE"
+msgid "D-STAR RX"
+msgstr "D-STAR RX"
+
+#: core/ui/ui_dstar.c
+msgctxt "DSTAR_RX_HINT"
+msgid "OK text  Back"
+msgstr "OK texto  Atrás"
+
+#: core/ui/ui_dstar.c
+msgctxt "DSTAR_RX_NO_TEXT"
+msgid "No received text"
+msgstr "Sin texto recibido"
+
 #: core/ui/ui_dual.c core/ui/ui_screens.c
 msgctxt "HOME_CHIP_AIR_BAND_AM"
 msgid "Air Band AM"
@@ -1381,6 +1446,11 @@ msgstr "Llamada P25"
 msgctxt "DUAL_VALUE_NXDN_CALL"
 msgid "NXDN call"
 msgstr "Llamada NXDN"
+
+#: core/ui/ui_dual.c
+msgctxt "DUAL_VALUE_DSTAR_CALL"
+msgid "D-STAR call"
+msgstr "Llamada D-STAR"
 
 #: core/ui/ui_dual.c
 msgctxt "DUAL_VALUE_AM_SIGNAL"
@@ -2658,6 +2728,11 @@ msgid "NXDN IDs go up to 65519"
 msgstr "ID NXDN máximo es 65519"
 
 #: core/ui/ui_menus.c
+msgctxt "CHAN_WHY_DSTAR_ROUTE"
+msgid "Check URCALL, RPT1 and RPT2"
+msgstr "Revise URCALL, RPT1 y RPT2"
+
+#: core/ui/ui_menus.c
 msgctxt "CHAN_TOAST_NO_CHANGES"
 msgid "No changes to save"
 msgstr "Sin cambios que guardar"
@@ -3617,11 +3692,6 @@ msgctxt "ROAM_LABEL_BEACON_INTERVAL"
 msgid "Beacon interval"
 msgstr "Intervalo baliza"
 
-#: core/ui/ui_menus.c core/ui/ui_rssi.c
-msgctxt "RSSI_GRAPH_TITLE"
-msgid "RSSI graph"
-msgstr "Gráfica RSSI"
-
 #: core/ui/ui_menus.c
 msgctxt "ROAM_LABEL_BEACON_LENGTH"
 msgid "Beacon length"
@@ -3891,6 +3961,11 @@ msgstr "Diagnóstico"
 msgctxt "TOOLS_ROW_SHARES_RECEIVED"
 msgid "Zones/Chs Received"
 msgstr "Zonas/Can recibidos"
+
+#: core/ui/ui_menus.c core/ui/ui_rssi.c
+msgctxt "RSSI_GRAPH_TITLE"
+msgid "RSSI graph"
+msgstr "Gráfica RSSI"
 
 #: core/ui/ui_menus.c
 msgctxt "WORD_DUAL_WATCH"
@@ -4353,6 +4428,11 @@ msgid "SFR CW ID"
 msgstr "ID CW SFR"
 
 #: core/ui/ui_menus.c
+msgctxt "SET_LABEL_TA_FORMAT"
+msgid "DMR alias format"
+msgstr "Formato de alias DMR"
+
+#: core/ui/ui_menus.c
 msgctxt "AUDIO_VALUE_LOW"
 msgid "Low"
 msgstr "Baja"
@@ -4466,16 +4546,6 @@ msgstr "Sensibilidad RX"
 msgctxt "SET_LABEL_P25_TX_DEV"
 msgid "P25 TX deviation %"
 msgstr "Desviación TX P25 %"
-
-#: core/ui/ui_menus.c
-msgctxt "SET_LABEL_PRIVACY_KEY_TYPE"
-msgid "Key type"
-msgstr "Tipo clave"
-
-#: core/ui/ui_menus.c
-msgctxt "SET_LABEL_PRIVACY_KEY"
-msgid "Key"
-msgstr "Clave"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_AUTO_LOCK"
@@ -4608,6 +4678,51 @@ msgid "Up/Down on Home"
 msgstr "Arr/Ab en Inicio"
 
 #: core/ui/ui_menus.c
+msgctxt "SET_VALUE_DSTAR_TONE_NORMAL"
+msgid "Normal"
+msgstr "Normal"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_DSTAR_TONE_LOW_CUT"
+msgid "Low cut"
+msgstr "Corte graves"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_DSTAR_TONE_BRIGHT"
+msgid "Bright"
+msgstr "Brillante"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_DSTAR_TONE_TREBLE"
+msgid "Treble"
+msgstr "Agudos"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_DSTAR_LAST_HEARD"
+msgid "Last heard"
+msgstr "Últimos oídos"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_DSTAR_TX_MESSAGE"
+msgid "TX message"
+msgstr "Mensaje TX"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_DSTAR_SUFFIX"
+msgid "MY suffix"
+msgstr "Sufijo MY"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_DSTAR_TX_TONE"
+msgid "TX tone"
+msgstr "Tono TX"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_DPRS_PTT"
+msgid "D-PRS on PTT"
+msgstr "D-PRS con PTT"
+
+#: core/ui/ui_menus.c
 msgctxt "SET_ROW_DMR_ID_AND_NAME"
 msgid "DMR ID and name"
 msgstr "ID DMR y nombre"
@@ -4686,6 +4801,11 @@ msgstr "Teclas"
 msgctxt "SET_ROW_MY_RADIO"
 msgid "My radio"
 msgstr "Mi radio"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_ROW_DSTAR"
+msgid "D-STAR"
+msgstr "D-STAR"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_ROW_SIGNALING_TONES"
@@ -5102,6 +5222,11 @@ msgctxt "POS_TOAST_RANGE"
 msgid "Up to 90 N/S, 180 E/W"
 msgstr "Hasta 90 N/S, 180 E/W"
 
+#: core/ui/ui_rssi.c
+msgctxt "RSSI_GRAPH_HINT"
+msgid "Up/Down Time  OK Scale"
+msgstr "Arr/Ab Tiempo  OK Escala"
+
 #: core/ui/ui_satellite.c
 msgctxt "SATELLITE_TLE_STALE"
 msgid "TLE is 14+ days old; refresh from site"
@@ -5246,11 +5371,6 @@ msgstr "Seguimiento no detenido"
 msgctxt "SATELLITE_TOAST_STOPPED"
 msgid "Tracking stopped"
 msgstr "Seguimiento detenido"
-
-#: core/ui/ui_rssi.c
-msgctxt "RSSI_GRAPH_HINT"
-msgid "Up/Down Time  OK Scale"
-msgstr "Arr/Ab Tiempo  OK Escala"
 
 #: core/ui/ui_screens.c
 msgctxt "TOP_CHIP_REPEAT"
@@ -5476,6 +5596,16 @@ msgstr "Banco de aire: sin PTT"
 msgctxt "DENY_WHY_AIR_NO_TX"
 msgid "This mode: receive only"
 msgstr "Este modo: solo recibe"
+
+#: core/ui/ui_screens.c
+msgctxt "DENY_WHY_CPU"
+msgid "Codec too slow: try again"
+msgstr "Códec lento: reintente"
+
+#: core/ui/ui_screens.c
+msgctxt "DENY_WHY_NO_CALLSIGN"
+msgid "Radio name: set your callsign"
+msgstr "Nombre: ponga su indicativo"
 
 #: core/ui/ui_screens.c
 msgctxt "DENY_WHY_DATA_ENCRYPTED"
@@ -6351,8 +6481,3 @@ msgstr "BAT "
 msgctxt "W2_STYLE_PRESET"
 msgid "PRESET "
 msgstr "PRESET "
-
-#: core/ui/ui_menus.c
-msgctxt "SET_LABEL_TA_FORMAT"
-msgid "DMR alias format"
-msgstr "Formato de alias DMR"

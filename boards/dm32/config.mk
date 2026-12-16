@@ -64,7 +64,8 @@ CONFIG_APRS_MAP ?= $(CONFIG_APRS_RX)
 # D-STAR DV (core/dstar, from DM32-nxdn-p25 by lyra XE1POC, GPL-3.0-or-later: docs/spec/dstar.md, NOTICE.md). Its AMBE
 # codec runs in software inside the DMR codec's RAM window, lent while a D-STAR channel runs (platform/hrc7000/vocoder.c
 # lend_window), so main RAM pays only its small state; TX is GMSK through the HR_C7000's FM sample path
-CONFIG_DSTAR ?= y
+# On with DMR and P25 (it needs both): a build without either leaves it out, as a sub-feature
+CONFIG_DSTAR ?= $(if $(filter y,$(CONFIG_DMR)),$(CONFIG_P25),n)
 # No two-tone / QCII paging on the DM-32UV (KE0TSE): it isn't used here, and leaving it out frees flash and RAM for
 # D-STAR. Its menu, decoder and alert go; pagers in a codeplug are kept but ignored, and the Codeplug Editor hides its
 # Paging tab (the radio reports NO_PAGER)

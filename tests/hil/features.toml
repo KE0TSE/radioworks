@@ -654,3 +654,46 @@ source = ["core/debuglink/debuglink_dmrip.c", "core/debuglink/dl_dmrip.c", "core
 [feature.audio_probe]
 switch = "AUDIO_PROBE"
 spec = "docs/spec/usb-audio.md"
+
+# RadioWorks (W2WFP) and KE0TSE switches that had no entry (tools/bringup.py check)
+[feature.voice_prompts]
+switch = "VOICE_PROMPTS"
+spec = "docs/spec/w2wfp.md"
+
+[feature.pager]
+switch = "PAGER"
+spec = "docs/spec/paging.md"
+
+[feature.mdc]
+switch = "MDC"
+spec = "docs/spec/mdc1200.md"
+
+[feature.dmr_rx_log]
+switch = "DMR_RX_LOG"
+spec = "docs/spec/debuglink.md"
+
+[feature.w2_style_standard]
+switch = "W2_STYLE_STANDARD"
+spec = "docs/spec/w2wfp.md"
+
+[feature.w2_audio]
+switch = "W2_AUDIO"
+spec = "docs/spec/w2wfp.md"
+
+[feature.net_radio_udp]
+switch = "NET_RADIO_UDP"
+spec = "docs/build-config.md"
+
+# D-STAR DV voice: the 2400 bit/s MBE codec on the MCU (derived MBE2400), its transmit EQ and GMSK transmit
+[feature.dstar]
+switch = "DSTAR"
+spec = "docs/spec/dstar.md"
+source = ["core/dstar"]
+
+[feature.dstar_tx_eq]
+switch = "DSTAR_TX_EQ"
+spec = "docs/spec/dstar.md"
+
+[feature.dstar_tx_gmsk]
+switch = "DSTAR_TX_GMSK"
+spec = "docs/spec/dstar.md"
