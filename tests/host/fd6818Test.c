@@ -569,15 +569,16 @@ static void test_rx_tones(void)
 
 	chip.n = 0;
 	fd6818_set_rx_tone(&dev, FD6818_TONE_DCS, 023);	// the datasheet's example: word 0x763813
-	CHECK(chip.n == 4);
+	CHECK(chip.n == 5);
 	CHECK(chip.log[0].reg == 0x07 && chip.log[0].val == 0x0AD7);
-	CHECK(chip.log[1].reg == 0x08 && chip.log[1].val == 0x0813);
-	CHECK(chip.log[2].reg == 0x08 && chip.log[2].val == 0x8763);
-	CHECK(chip.log[3].reg == 0x51 && chip.log[3].val == 0x8045);
+	CHECK(chip.log[1].reg == 0x07 && chip.log[1].val == 0x2AD7);
+	CHECK(chip.log[2].reg == 0x08 && chip.log[2].val == 0x0813);
+	CHECK(chip.log[3].reg == 0x08 && chip.log[3].val == 0x8763);
+	CHECK(chip.log[4].reg == 0x51 && chip.log[4].val == 0x8045);
 
 	chip.n = 0;
 	fd6818_set_rx_tone(&dev, FD6818_TONE_DCS_INV, 023);
-	CHECK(chip.n == 4 && chip.log[3].reg == 0x51 && chip.log[3].val == 0xA045);
+	CHECK(chip.n == 5 && chip.log[4].reg == 0x51 && chip.log[4].val == 0xA045);
 
 	chip.n = 0;
 	fd6818_set_rx_tone(&dev, FD6818_TONE_NONE, 0);
@@ -594,6 +595,38 @@ static void test_rx_tones(void)
 	chip.regs[0x0C] = 0x4000;
 	CHECK(fd6818_rx_tone_ok(&dev, FD6818_TONE_DCS) && !fd6818_rx_tone_ok(&dev, FD6818_TONE_CTCSS));
 	CHECK(fd6818_rx_tone_ok(&dev, FD6818_TONE_NONE));
+
+	for (int inv = 0; inv < 2; inv++) {
+		fd6818_tone_t type = inv ? FD6818_TONE_DCS_INV : FD6818_TONE_DCS;
+		uint16_t match = inv ? 0x0800 : 0x0400;
+		fd6818_set_rx_tone(&dev, type, 023);
+		chip.regs[0x0C] = inv ? 0x8000 : 0x4000;
+		chip.regs[0x60] = match | 2u;
+		CHECK(fd6818_rx_tone_ok(&dev, type)); // already high at acquisition
+		chip.regs[0x60] = match ^ 0x0C00u;
+		CHECK(fd6818_rx_tone_ok(&dev, type)); // wrong polarity does not arm
+		chip.regs[0x60] = 2;
+		CHECK(fd6818_rx_tone_ok(&dev, type));
+		chip.regs[0x60] = match;
+		CHECK(fd6818_rx_tone_ok(&dev, type));
+		chip.regs[0x60] = 0xFFFF;
+		CHECK(fd6818_rx_tone_ok(&dev, type)); // ignore a floating bus
+		chip.regs[0x60] = match | 2u;
+		CHECK(!fd6818_rx_tone_ok(&dev, type)); // code persists during tail
+		chip.regs[0x60] = 2;
+		CHECK(!fd6818_rx_tone_ok(&dev, type));
+		fd6818_set_rx_tone(&dev, type, 023);
+		CHECK(fd6818_rx_tone_ok(&dev, type)); // retune resets the latch
+		chip.regs[0x60] = match;
+		CHECK(fd6818_rx_tone_ok(&dev, type));
+		chip.regs[0x0C] = 0;
+		CHECK(!fd6818_rx_tone_ok(&dev, type));
+		chip.regs[0x0C] = inv ? 0x8000 : 0x4000;
+		chip.regs[0x60] = 2;
+		CHECK(fd6818_rx_tone_ok(&dev, type)); // new call
+	}
+	chip.regs[0x0C] = 0x0400;
+	CHECK(fd6818_rx_tone_ok(&dev, FD6818_TONE_CTCSS));
 }
 
 // The DM-1801 Pro set (docs/spec/hardware-dm1801pro.md 5): its own tables, the 0x0200 step, no 0x1A word

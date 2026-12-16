@@ -32,6 +32,7 @@ typedef struct {
 	uint8_t noise;		// chip noise reading, larger = more noise (1 dB units where the chip allows); UINT8_MAX when it can't hear
 	bool carrier;		// the chip's own squelch says carrier (if it has one)
 	bool tone_ok;		// the RX sub-audio tone or code matches (true when none is set)
+	bool dcs_turnoff;	// FM: a confirmed 134.4 Hz DCS turn-off tail (not an ordinary loss of the code)
 } radio_status_t;
 
 // hal_radio_t.speaker_outputs / speaker_select: a speaker the radio has besides the one in its body, which the user
@@ -185,6 +186,10 @@ typedef struct {
 	uint16_t (*tx_drive_top)(void);
 	bool (*tx_drive_now)(uint16_t drive);
 	bool (*tx_mark)(int8_t step);
+	// Optional (0: the core's timing): ordinary FM's squelch closes only after this many failed hold polls in a row,
+	// its fast close too, so one noise spike doesn't cut the voice. Not AM or broadcast FM. From DM32-nxdn-p25
+	// (lyra XE1POC, GPL-3.0-or-later)
+	uint8_t fm_squelch_min_close_polls;
 } hal_radio_t;
 
 #endif

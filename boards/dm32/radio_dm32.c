@@ -965,6 +965,9 @@ static void status(radio_status_t *st)
 #endif
 	st->carrier = false;
 	st->tone_ok = mode != RADIO_MODE_FM || fd6818_rx_tone_ok(&fd, fd_tone(rx_tone.type));
+	// The driver clears its latch on a lost code and on a retune: rejected with it still set, the auxiliary detector
+	// heard the DCS tail
+	st->dcs_turnoff = mode == RADIO_MODE_FM && !st->tone_ok && fd.dcs_tail_armed;
 }
 
 // The speaker hears one of two sources (PTB15, checked on the radio): 1 = the FD6818's audio output directly (FM
@@ -1243,6 +1246,7 @@ const hal_radio_t dm32_radio = {
 	.dstar_mic_preamp_q8 = 8192u,	// D-STAR only, +30 dB before the per-block peak limiter (as DM32-nxdn-p25)
 	.tx_drive_top = tx_drive_top,
 	.tx_drive_now = tx_drive_now,
+	.fm_squelch_min_close_polls = 2,	// one FD6818 noise spike doesn't cut FM voice (DM32-nxdn-p25)
 };
 
 // The shared PTT line's gate trusts no new press while this is set (drivers/input/sharedptt)

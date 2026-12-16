@@ -81,6 +81,7 @@ typedef struct {
 	uint16_t gain_normal;	// 0x13 as it was before, written back when that ends
 	uint16_t r24;		// 0x24 as it was before FM transmit cleared it, written back at the next RX state
 	bool r24_held;		// 0x24 is cleared and r24 holds the receive word
+	bool dcs_tail_armed;	// the auxiliary detector has confirmed this DCS code with the tail absent
 #if CONFIG_AM_RX
 	bool am;		// the AM set-up is on (fd6818_set_am)
 	uint8_t am_noise_off;	// fd6818_am_noise's offset, from the variant's 0x4F
@@ -111,6 +112,7 @@ typedef struct {
 #define FD6818_REG_TX_AUDIO	0x50	// TX audio: b15 mute, b9:0 the limit (fd6818_tx_audio)
 #define FD6818_REG_SUBAUDIO	0x51
 #define FD6818_REG_CSS_THRESH	0x52
+#define FD6818_REG_SUBAUDIO_STATUS	0x60	// b11:10 inverted/normal DCS, b1 CTCSS1
 #define FD6818_REG_NOISE	0x65
 #define FD6818_REG_RSSI		0x67
 #define FD6818_REG_GLITCH	0x6A	// glitch count, low byte (fd6818_sql_carrier)

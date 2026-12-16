@@ -750,7 +750,14 @@ Checked on the radio by hand (2026-10-30): 10 ppm moved the carrier 4400 Hz, as 
 | CSS status | 0x0C | b10 CTCSS detected; b14 DCS normal, b15 DCS inverted. Polled; nothing to clear. The datasheet puts the same results in 0x60 |
 
 Receive sequences, in the radio's own order. CTCSS: 0x07 = the tone word, 0x07 = 0x21CE, 0x52, then 0x51. DCS: 0x07 =
-0x0AD7 first, the two 0x08 halves, then 0x51. Off: 0x07 = 0x0470, 0x07 = 0x21CE, 0x51 = 0.
+0x0AD7 followed by 0x2AD7 for the 134.4 Hz turn-off tone, the two 0x08 halves, then 0x51. With detection disabled,
+0x07 receives 0x0470 and 0x21CE, and 0x51 receives zero.
+
+For DCS the driver also checks the secondary detector in 0x60 (FD6818 programming guide, sub-audio settings).
+After bits 11:10 confirm the expected polarity with bit 1 clear, a sustained 134.4 Hz indication on bit 1 can
+close the gate even if 0x0C still reports a code. Retuning or losing the code resets this check. A secondary
+detector that never confirms the code leaves normal tone gating in place. Test both polarities against a
+repeater on each RF revision. This does not measure CTCSS phase.
 
 The C7000 does the FM modulation (two-point, `modem-hrc7000.md`) and makes the TX sub-audio. Receive tones come from
 the FD6818: the speaker switch (PTB15) takes the FD6818's audio away from the C7000's ADC in FM receive, so the C7000's

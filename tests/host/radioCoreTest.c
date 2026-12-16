@@ -2012,6 +2012,70 @@ static void test_squelch_step(void)
 	CHECK(RADIO_SQL_CLOSE_POLLS * RADIO_POLL_MS == RADIO_SQL_CLOSE_MS);
 }
 
+// A board's fm_squelch_min_close_polls (the DM-32UV: 2): one noise spike, even one past the fast close line, doesn't
+// cut FM voice; a real loss still closes on its second poll (DM32-nxdn-p25's fm-rx-continuity)
+static void test_fm_min_close(void)
+{
+	fake_radio.fm_squelch_min_close_polls = 2;
+	setup_codeplug();
+	start();
+	uint8_t thr = radio_squelch_open_below(RADIO_SQUELCH_DEFAULT);
+	rx_signal(thr - 10, true);
+	poll_for(RADIO_POLL_MS);
+	CHECK(sm.view.state == RS_RX && hw.audio);
+	for (int spike = 0; spike < 4; spike++) {
+		rx_signal(UINT8_MAX, true);	// far past the fast close line, for one poll
+		poll_for(RADIO_POLL_MS);
+		CHECK(sm.view.state == RS_RX && hw.audio && sm.close_count == 1);
+		rx_signal(thr - 10, true);
+		poll_for(RADIO_POLL_MS);
+		CHECK(sm.view.state == RS_RX && hw.audio && sm.close_count == 0);
+	}
+	rx_signal(UINT8_MAX, true);		// the carrier goes: the second poll closes
+	poll_for(RADIO_POLL_MS);
+	CHECK(sm.view.state == RS_RX);
+	poll_for(RADIO_POLL_MS);
+	CHECK(sm.view.state == RS_IDLE && !hw.audio);
+	rx_signal(thr - 10, true);		// the ordinary close line: two polls as before
+	poll_for(RADIO_POLL_MS);
+	rx_signal(thr + RADIO_SQL_HYST_DB, true);
+	poll_for(RADIO_POLL_MS);
+	CHECK(sm.view.state == RS_RX);
+	poll_for(RADIO_POLL_MS);
+	CHECK(sm.view.state == RS_IDLE);
+	fake_radio.fm_squelch_min_close_polls = 0;
+}
+
+// A confirmed DCS turn-off tail (radio_status_t.dcs_turnoff) counts twice toward the tone's loss: the tail mutes in
+// half the polls, while one isolated report doesn't (DM32-nxdn-p25's dcs-qualified-release)
+static void test_dcs_turnoff(void)
+{
+	setup_codeplug();
+	start();
+	req(RREQ_ZONE, 2);
+	req(RREQ_CH_STEP, 1);			// RX DCS 754
+	uint8_t thr = radio_squelch_open_below(RADIO_SQUELCH_DEFAULT);
+	rx_signal(thr - 20, true);
+	poll_for(RADIO_POLL_MS * RADIO_TONE_ON_POLLS);
+	CHECK(sm.view.state == RS_RX && sm.view.tone_ok);
+	rx_signal(thr - 20, false);		// one tail report, then the code again: nothing
+	hw.st.dcs_turnoff = true;
+	poll_for(RADIO_POLL_MS);
+	rx_signal(thr - 20, true);
+	hw.st.dcs_turnoff = false;
+	poll_for(RADIO_POLL_MS);
+	CHECK(sm.view.state == RS_RX && sm.view.tone_ok && sm.tone_count == 0);
+	rx_signal(thr - 20, false);		// the tail: half the polls of an ordinary loss
+	hw.st.dcs_turnoff = true;
+	poll_for(RADIO_POLL_MS * (RADIO_TONE_OFF_POLLS / 2 - 1));
+	CHECK(sm.view.tone_ok);
+	poll_for(RADIO_POLL_MS);
+	CHECK(!sm.view.tone_ok);
+	hw.st.dcs_turnoff = false;
+	rx_signal(UINT8_MAX, true);
+	poll_for(RADIO_POLL_MS * 4);
+}
+
 static void test_tone_squelch(void)
 {
 	setup_codeplug();
@@ -14332,6 +14396,8 @@ int main(void)
 	test_no_codeplug();
 	test_codeplug_tones();
 	test_tone_squelch();
+	test_fm_min_close();
+	test_dcs_turnoff();
 	test_rx_save_tone();
 	test_temp_bw_tone();
 	test_split();

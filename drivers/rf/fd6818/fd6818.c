@@ -141,6 +141,7 @@ void fd6818_attach_variant(fd6818_t *dev, rfbus_t *bus, const fd6818_variant_t *
 	dev->gain_normal = 0;
 	dev->r24 = 0;
 	dev->r24_held = false;
+	dev->dcs_tail_armed = false;
 #if CONFIG_AM_RX
 	dev->am = false;
 	dev->am_noise_off = 0;
@@ -339,6 +340,7 @@ void fd6818_set_tx_ctcss(fd6818_t *dev, uint16_t hz_x10)
 
 void fd6818_set_rx_tone(fd6818_t *dev, fd6818_tone_t type, uint16_t value)
 {
+	dev->dcs_tail_armed = false;
 	switch (type) {
 	case FD6818_TONE_CTCSS:
 		fd6818_write(dev, FD6818_REG_CTCSS_FREQ, subaudio_ctcss_word(value, true));
@@ -350,6 +352,7 @@ void fd6818_set_rx_tone(fd6818_t *dev, fd6818_tone_t type, uint16_t value)
 	case FD6818_TONE_DCS_INV: {
 		uint32_t word = subaudio_dcs_word(value);
 		fd6818_write(dev, FD6818_REG_CTCSS_FREQ, DCS_RATE_WORD);	// the rate first
+		fd6818_write(dev, FD6818_REG_CTCSS_FREQ, CTCSS_WORD_ALT | DCS_RATE_WORD);	// 134.4 Hz turn-off
 		fd6818_write(dev, FD6818_REG_DCS_CODE, (uint16_t)(word & 0xFFFu));
 		fd6818_write(dev, FD6818_REG_DCS_CODE, (uint16_t)(DCS_HIGH_HALF | ((word >> 12) & 0xFFFu)));
 		fd6818_write(dev, FD6818_REG_SUBAUDIO,
@@ -394,7 +397,25 @@ bool fd6818_tone_found(uint16_t r0c, fd6818_tone_t type)
 
 bool fd6818_rx_tone_ok(fd6818_t *dev, fd6818_tone_t type)
 {
-	return type == FD6818_TONE_NONE || fd6818_tone_found(fd6818_read(dev, FD6818_REG_CSS_STATUS), type);
+	if (type == FD6818_TONE_NONE)
+		return true;
+	bool found = fd6818_tone_found(fd6818_read(dev, FD6818_REG_CSS_STATUS), type);
+	if (!found || type == FD6818_TONE_CTCSS) {
+		dev->dcs_tail_armed = false;
+		return found;
+	}
+	// Some RF revisions expose only the established 0x0C flags. Trust CTCSS1
+	// only after both status words agreed on the code without a tail.
+	uint16_t status = fd6818_read(dev, FD6818_REG_SUBAUDIO_STATUS);
+	uint16_t code = status & 0x0C00u;
+	uint16_t expected = type == FD6818_TONE_DCS ? 0x0400u : 0x0800u;
+	if (code && code != expected)
+		return true;
+	if (status & 2u)
+		return !dev->dcs_tail_armed;
+	if (code == expected)
+		dev->dcs_tail_armed = true;
+	return true;
 }
 
 static bool last_in(const regval_t *t, uint16_t n, uint8_t reg, uint16_t *val)

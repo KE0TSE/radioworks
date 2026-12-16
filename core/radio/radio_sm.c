@@ -904,7 +904,7 @@ static bool tone_needed(const radio_sm_t *sm)
 	return sm->view.ch.rx_tone.type != TONE_NONE && sm->view.ch.mode == RADIO_MODE_FM;
 }
 
-static void follow_tone(radio_sm_t *sm, bool raw)
+static void follow_tone(radio_sm_t *sm, bool raw, bool dcs_turnoff)
 {
 	bool needed = tone_needed(sm);
 	if (!needed) {
@@ -914,7 +914,9 @@ static void follow_tone(radio_sm_t *sm, bool raw)
 		sm->tone_count = 0;
 		return;
 	}
-	sm->tone_count++;
+	// A confirmed DCS turn-off tail is stronger evidence than a code lost in a fade: it counts twice, so the tail
+	// closes the audio sooner while one isolated report doesn't (DM32-nxdn-p25, GPL-3.0-or-later)
+	sm->tone_count += (!raw && dcs_turnoff) ? 2u : 1u;
 	if (!needed || sm->tone_count >= (raw ? RADIO_TONE_ON_POLLS : RADIO_TONE_OFF_POLLS)) {
 		sm->view.tone_ok = raw;
 		sm->tone_count = 0;
@@ -2080,6 +2082,14 @@ static bool at_zone_top(radio_sm_t *sm)
 }
 
 // Something on the channel by the noise reading, at the squelch level (the default level when the squelch is open)
+// Ordinary FM's minimum failed hold polls before the squelch closes, the fast close too (hal_radio_t's
+// fm_squelch_min_close_polls; 0 elsewhere): one noise spike doesn't cut the voice
+static uint8_t fm_min_close(const radio_sm_t *sm)
+{
+	return sm->view.ch.mode == RADIO_MODE_FM && !sm->view.am && !sm->view.bcast ?
+	       board.radio->fm_squelch_min_close_polls : 0;
+}
+
 static bool carrier_heard(const radio_sm_t *sm, uint8_t noise)
 {
 	uint8_t sq = sm->view.squelch != 0 ? sm->view.squelch : RADIO_SQUELCH_DEFAULT;
@@ -6636,8 +6646,12 @@ static bool dual_wait_service(radio_sm_t *sm, const radio_status_t *st, uint32_t
 		sc->phase_ms = sm->dual_wait_ms;
 		return true;
 	}
-	if (sc->phase != SCAN_PH_RESUME || sm->view.monitor || now_ms - sc->tuned_ms < dwell ||
-	    now_ms - sc->phase_ms < dwell) {
+	// An FM reply whose squelch just opened takes the receive hold before a look can retune it; an open squelch
+	// (level 0) needs a carrier for that, so noise doesn't stop the looks (DM32-nxdn-p25, GPL-3.0-or-later)
+	if (sc->phase != SCAN_PH_RESUME || sm->view.monitor ||
+	    (sm->view.ch.mode == RADIO_MODE_FM && sm->view.state == RS_RX &&
+	     (sm->view.squelch != 0 || carrier_heard(sm, st->noise))) ||
+	    now_ms - sc->tuned_ms < dwell || now_ms - sc->phase_ms < dwell) {
 		return false;
 	}
 	if (now_ms - sc->phase_ms + 2u * dwell > sc->cfg.delay_ms) {
@@ -12783,7 +12797,7 @@ void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms)
 #if CONFIG_PAGER || CONFIG_MDC
 	w2_fm_audio_tick(sm, now_ms);	// W2WFP: the receiver's audio for the pager and MDC decoders
 #endif
-	radio_status_t st;
+	radio_status_t st = { 0 };	// dcs_turnoff and others a board leaves unset read false
 	sm->led_now = now_ms;
 	if (sm->led_timed || sm->deny_led || ptt_line_stuck()) {
 		outputs(sm);	// as in radio_sm_tick: some paths below return before their outputs()
@@ -13045,7 +13059,7 @@ void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms)
 	}
 
 	// Open on carrier (noise below the level's threshold) and the RX tone, both; the monitor overrides (outputs())
-	follow_tone(sm, st.tone_ok);
+	follow_tone(sm, st.tone_ok, st.dcs_turnoff);
 	uint8_t sq = sm->view.squelch;
 	uint8_t open_below = radio_squelch_open_below(sq);
 	radio_squelch_read_t sql = radio_squelch_read(sq, st.noise, sm->view.tone_ok);
@@ -13078,7 +13092,8 @@ void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms)
 		activity(sm, now_ms);
 		sm->close_count = 0;
 		sm->sql_rssi = held_rssi(&st, sq, open_below);
-	} else if (++sm->close_count >= need || (sql.fast && need == RADIO_SQL_CLOSE_POLLS)) {
+	} else if (++sm->close_count >= fm_min_close(sm) &&
+		   (sm->close_count >= need || (sql.fast && need == RADIO_SQL_CLOSE_POLLS))) {
 		bool was_rx = sm->view.state == RS_RX;
 		sm->view.sql_close = sm->close_count;
 		if (sm->view.state == RS_TX_DENIED) {
