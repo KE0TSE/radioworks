@@ -2634,7 +2634,7 @@ static void hear_call(bool group, uint32_t dst, uint32_t src, uint8_t cc, int su
 
 static void dmr_start(bool codec);
 
-// Settings > Talk & listen > DMR alias format reaches the DMR configuration (from DM32-nxdn-p25)
+// Settings > Talk & listen > DMR alias reaches the DMR configuration (from DM32-nxdn-p25)
 static void test_alias_format(void)
 {
 	dmr_start(true);

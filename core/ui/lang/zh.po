@@ -4486,8 +4486,8 @@ msgstr "单频中继 CW ID"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_TA_FORMAT"
-msgid "DMR alias format"
-msgstr "DMR 别名格式"
+msgid "DMR alias"
+msgstr "DMR 别名"
 
 #: core/ui/ui_menus.c
 msgctxt "AUDIO_VALUE_LOW"

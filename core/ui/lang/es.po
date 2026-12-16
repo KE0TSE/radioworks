@@ -4484,8 +4484,8 @@ msgstr "ID CW SFR"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_TA_FORMAT"
-msgid "DMR alias format"
-msgstr "Formato de alias DMR"
+msgid "DMR alias"
+msgstr "Alias DMR"
 
 #: core/ui/ui_menus.c
 msgctxt "AUDIO_VALUE_LOW"

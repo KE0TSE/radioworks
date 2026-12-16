@@ -165,7 +165,7 @@ static void test_toggles(void)
 	// The APRS map: 26, after upstream's three, allowed in builds with the map (aprs-map.md 2)
 	CHECK(KEYFN_APRS_MAP == 26 && keyassign_action(KEYFN_APRS_MAP) == ACT_APRS_MAP);
 	// YSF's Rooms: 27, after the map (upstream's 23: the numbers stored in a radio's codeplug don't move)
-	CHECK(KEYFN_YSF_ROOMS == 27 && keyassign_action(KEYFN_YSF_ROOMS) == ACT_YSF_ROOMS);
+	CHECK(KEYFN_YSF_ROOMS == 27 && keyassign_action(KEYFN_YSF_ROOMS) == (CONFIG_YSF ? ACT_YSF_ROOMS : ACT_NONE));
 	CHECK(keyassign_allowed(KEYFN_APRS_MAP, false) == (bool)CONFIG_APRS_MAP && keyassign_allowed(KEYFN_APRS_MAP, true) == (bool)CONFIG_APRS_MAP);
 	for (unsigned i = 0; i < sizeof t / sizeof t[0]; i++) {
 		uint16_t s[KEYASSIGN_SLOTS] = { 0 };

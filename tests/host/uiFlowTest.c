@@ -213,7 +213,12 @@ static const flow_t flows[] = {
 	{ "E YSF RX DG-ID: typed", "ysf ok 5 ok down down ok down down", "ok 3 5 ok", "focus=RX_DG-ID shows=35", 4, false },
 	// Rooms (ysf.md 9): tile 3 on YSF opens it; the node's status, a typed room ID connected, the room list
 	{ "Q YSF: tile 3 is Rooms", "dlmode:ysf", "quick 3", "screen=rooms shows=Refresh shows=Node hides=DG-ID", 2, false },
-	{ "T YSF: 0 in Tools is Rooms", "dlmode:ysf", "ok 6 0", "screen=rooms shows=Node", 3, false },
+	// (radioworks: 0 in Tools is Frequency search; Rooms is the last tool, or the one before the RSSI graph)
+#if CONFIG_RSSI_GRAPH
+	{ "T YSF: Rooms in Tools, before the RSSI graph", "dlmode:ysf", "ok 6 up up ok", "screen=rooms shows=Node", 5, false },
+#else
+	{ "T YSF: Rooms last in Tools", "dlmode:ysf", "ok 6 up ok", "screen=rooms shows=Node", 4, false },
+#endif
 	{ "H YSF: # on Home is Rooms", "dlmode:ysf", "ctx", "screen=rooms shows=Node", 1, false },
 	// The DG-IDs: quick settings tile 8 (Width's place) sends; tile 2 (the squelch's, which doesn't gate YSF) hears
 	// (00: every DG-ID, so a gateway's answer on another one still plays); a channel's for now. Tiles 5 and 6 are
@@ -668,7 +673,7 @@ static const flow_t flows[] = {
 	{ "W FM radio: not a broadcast frequency", "bcast", "ok 9 1 4 6 ok", "screen=fmradio toast=Not_an_FM_broadcast_frequency",
 	  6, false },
 #if CONFIG_DMR_TALKER_ALIAS
-	{ "DMR alias format is the last Talk & Listen row", "", "ok 7 3 up", "focus=DMR_alias_format", 4,
+	{ "DMR alias is the last Talk & Listen row", "", "ok 7 3 up", "focus=DMR_alias", 4,
 	  false },
 #endif
 #if CONFIG_BCAST_FM

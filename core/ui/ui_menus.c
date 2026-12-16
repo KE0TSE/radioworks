@@ -7415,7 +7415,7 @@ static const set_item_t s_talk[] = {
 		UI_SET_SFR_CWID, v_sfrcwid, n_sfrcwid),
 #endif
 #if CONFIG_DMR_TALKER_ALIAS
-	LIST(TRN(SET_LABEL_TA_FORMAT, "DMR alias format"), "talker alias send unicode encoding", UI_SET_ALIAS_FORMAT,
+	LIST(TRN(SET_LABEL_TA_FORMAT, "DMR alias"), "talker alias send unicode encoding", UI_SET_ALIAS_FORMAT,
 		v_ta, n_ta),
 #endif
 };

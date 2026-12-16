@@ -44,9 +44,7 @@ typedef struct {
 #if CONFIG_DSTAR
 #include "dstar/radio_dstar.h"
 #endif
-#if CONFIG_YSF
 #include "radio/radio_ysf.h"
-#endif
 
 typedef enum {
 	RS_IDLE,	// receiving, squelch closed

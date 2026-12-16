@@ -139,7 +139,8 @@ static void graph_draw(void)
 		gfx_hline(left, bottom, right - left + 1, ui_col.line);
 		gfx_vline(left, top, bottom - top + 1, ui_col.line);
 		draw_value(tick, 0, top, hi, ui_col.dim);
-		draw_value(tick, 0, mid - tick->h / 2, (lo + hi) / 2, ui_col.dim);
+		if (bottom - top >= 3 * tick->h + 2)	// a short graph (128x64) has room for the ends only
+			draw_value(tick, 0, mid - tick->h / 2, (lo + hi) / 2, ui_col.dim);
 		draw_value(tick, 0, bottom - tick->h, lo, ui_col.dim);
 
 		int last_x = -1, last_y = 0;
