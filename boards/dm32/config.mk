@@ -84,3 +84,8 @@ endif
 # W2WFP: upstream's DMR AES-256 voice stays out of RadioWorks' public builds; encryption ships only in the private E
 # line. Turn it on there with CONFIG_DMR_AES=y
 CONFIG_DMR_AES ?= n
+# KE0TSE: room for YSF. Out of this build: DMR Tier III trunking (P25 trunking stays), the Spanish menus and zone and
+# channel sharing. CONFIG_<switch>=y on the make line brings one back
+CONFIG_DMR_TRUNK ?= n
+CONFIG_LANG_ES ?= n
+CONFIG_ZONE_SHARE ?= n
