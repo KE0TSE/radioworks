@@ -546,3 +546,10 @@ DMR trunked and P25 trunked channels, and is off on a new channel.
 - On a trunked channel the radio doesn't register, answer or call while the last control message it took failed its
   checksum. On a system whose messages all fail, it only listens, and PTT is refused.
 - Leave it off on systems the radio hears normally.
+
+### Transmit alias format
+
+When a channel sends your talker alias as text, **Settings > Talk & listen > DMR alias format** picks its encoding:
+ASCII 7-bit (31 characters), ISO 8-bit (27, the default and what older firmware sent), UTF-8 (27 bytes; an accented
+letter takes two) or UTF-16BE (13). This only changes what you send. GPS-only aliases and the aliases you receive are not
+affected. The option comes from DM32-nxdn-p25 (lyra XE1POC, GPL-3.0-or-later).

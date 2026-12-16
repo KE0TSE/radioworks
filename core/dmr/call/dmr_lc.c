@@ -459,22 +459,30 @@ bool dmr_ta_push(dmr_ta_t *ta, const uint8_t lc[DMR_LC_BYTES])
 int dmr_ta_encode(const char *text, uint8_t format, uint8_t lcs[DMR_TA_LC_MAX][DMR_LC_BYTES])
 {
 	uint8_t stream[28];
-	int width = format == DMR_TA_7BIT ? 7 : 8;
-	int at = format == DMR_TA_7BIT ? 0 : 1;
-	int max = format == DMR_TA_7BIT ? DMR_TA_TEXT_MAX : DMR_TA_ISO8_MAX;
-	int len = 0;
-
-	if (format != DMR_TA_7BIT)
+	if (format > DMR_TA_UTF16)
 		format = DMR_TA_ISO8;
+	int width = format == DMR_TA_7BIT ? 7 : (format == DMR_TA_UTF16 ? 16 : 8);
+	int at = format == DMR_TA_7BIT ? 0 : 1;
+	int len = 0;	// the header's length: characters (7-bit), bytes (ISO 8-bit, UTF-8) or 16-bit units (UTF-16BE)
+
 	memset(stream, 0, sizeof(stream));
-	while (text[len] && len < max) {
-		uint8_t c = (uint8_t)text[len];
+	// The radio name is Latin-1, one byte a character. UTF-8 takes two bytes above 0x7F; a character that doesn't fit
+	// whole in the last block is left out (UTF-8, UTF-16 and ISO 8-bit format from DM32-nxdn-p25, GPL-3.0-or-later)
+	for (; *text; ++text) {
+		uint16_t c = (uint8_t)*text;
+		int units = 1;
 
 		if (format == DMR_TA_7BIT && c >= 0x80)
 			c = '?';
-		for (int i = 0; i < width; i++)
-			bit_put(stream, at++, (c >> (width - 1 - i)) & 1);
-		len++;
+		if (format == DMR_TA_UTF8 && c >= 0x80) {
+			c = (uint16_t)(((0xC0u | (c >> 6)) << 8) | 0x80u | (c & 63u));
+			units = 2;
+		}
+		if (at + units * width > TA_HEADER_BITS + 3 * TA_BLOCK_BITS)
+			break;
+		for (int i = units * width - 1; i >= 0; --i)
+			bit_put(stream, at++, (c >> i) & 1);
+		len += units;
 	}
 	if (len == 0)
 		return 0;

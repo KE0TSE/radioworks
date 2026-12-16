@@ -6296,3 +6296,8 @@ msgstr "BAT "
 msgctxt "W2_STYLE_PRESET"
 msgid "PRESET "
 msgstr "PRESET "
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_TA_FORMAT"
+msgid "DMR alias format"
+msgstr "Formato de alias DMR"

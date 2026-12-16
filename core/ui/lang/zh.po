@@ -6298,3 +6298,8 @@ msgstr "电池 "
 msgctxt "W2_STYLE_PRESET"
 msgid "PRESET "
 msgstr "预设 "
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_TA_FORMAT"
+msgid "DMR alias format"
+msgstr "DMR 别名格式"

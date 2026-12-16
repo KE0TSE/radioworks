@@ -264,6 +264,10 @@ static __attribute__((noinline)) int32_t setting_get_flash(uint8_t id)
 		return (SETTINGS_FIELD(sound_flags) & SETTINGS_KNOB_LOCK) == 0;	// stored as the lock, shown as the knob working
 	case UI_SET_HANDSET_SPK:
 		return (SETTINGS_FIELD(sound_flags) & SETTINGS_SOUND_HANDSET_SPK) != 0;
+#if CONFIG_DMR_TALKER_ALIAS
+	case UI_SET_ALIAS_FORMAT:
+		return (int32_t)(((SETTINGS_FIELD(sound_flags) & SETTINGS_TA_FORMAT_MASK) >> SETTINGS_TA_FORMAT_SHIFT) ^ 1u);
+#endif
 	case UI_SET_BRIGHTNESS: {
 		uint8_t brightness = SETTINGS_FIELD(brightness);
 		return brightness >= 10 && brightness <= 100 ? brightness : 100;
@@ -723,6 +727,16 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 							st->sound_flags & ~SETTINGS_KNOB_LOCK);
 		settings_end(hal_millis());
 		return true;
+#if CONFIG_DMR_TALKER_ALIAS
+	case UI_SET_ALIAS_FORMAT:
+		if (value < 0 || value > 3)
+			return false;
+		st = settings_begin();
+		settings_set_ta_format(st, (uint8_t)value);
+		settings_end(hal_millis());
+		radio_req_reload();	// the radio core reads it on reload, for the next DMR configuration
+		return true;
+#endif
 	case UI_SET_HANDSET_SPK:	// ui_svc_apply hands it to radio/speaker_out.h
 		st = settings_begin();
 		st->sound_flags = (uint8_t)(value != 0 ? st->sound_flags | SETTINGS_SOUND_HANDSET_SPK :

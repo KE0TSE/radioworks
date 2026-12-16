@@ -651,6 +651,7 @@ typedef struct {
 	uint8_t win_group_s, win_private_s;	// reply windows in effect (dmr_configure)
 	uint8_t privacy_type;		// dmrPrivacyType_t, 0 = off
 	uint16_t privacy_key;
+	uint8_t alias_format;		// dmr_ta_format_t, Settings > Talk & listen > DMR alias format
 	char radio_name[CODEPLUG_RADIO_NAME_LEN + 1];	// our talker alias text
 	uint16_t group_hang_ms, private_hang_ms;	// codeplug hang times, 0 = the stack's default reply window
 	uint32_t hs_rx_hz, hs_tx_hz;	// hotspot frequencies

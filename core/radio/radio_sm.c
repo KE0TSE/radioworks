@@ -2548,7 +2548,7 @@ static void dmr_configure(radio_sm_t *sm)
 	if (alias) {
 		_Static_assert(CODEPLUG_IDENT_DMR_ALIAS_MAX + 1 <= sizeof cfg.tx_alias, "the alias fits the call's");
 		memcpy(cfg.tx_alias, ta, sizeof ta);
-		cfg.tx_alias_format = DMR_TA_ISO8;
+		cfg.tx_alias_format = sm->alias_format;
 	}
 #endif
 	bool privacy = false;
@@ -9515,6 +9515,9 @@ static void load_own_id(radio_sm_t *sm)
 static void apply_prefs(radio_sm_t *sm, const settings_t *st)
 {
 	master_power = st->master_power;
+#if CONFIG_DMR_TALKER_ALIAS
+	sm->alias_format = settings_ta_format(st);
+#endif
 	sm->vol_step = radio_volume_step(st->volume);
 	if (st->squelch <= RADIO_SQUELCH_MAX && sm->base_squelch != st->squelch) {
 		sm->base_squelch = st->squelch;

@@ -412,10 +412,13 @@ static inline void settings_set_crash_contact(settings_t *s, uint16_t num)
 	s->updown_home = (uint8_t)((s->updown_home & 0x83u) | (((num >> 6) & 0x1Fu) << 2));
 }
 
-// settings_t.sound_flags (bits 2..3 reserved, 0)
+// settings_t.sound_flags
 #define SETTINGS_KNOB_LOCK		0x01u	// the volume knob does nothing while the keys are locked (Settings > Key lock > Knob when locked Off)
 #define SETTINGS_SOUND_HANDSET_SPK	0x02u	// the hand microphone's speaker plays beside the radio's own (Settings > Sound > Hand mic
 						// speaker; 0 = off, as an older record reads). radio_set_speaker_out, SPK_OUT_HANDSET
+// Bits 3:2, the talker alias we send's format (dmr_ta_format_t XOR 1, so 0 in an older record is ISO 8-bit, as before)
+#define SETTINGS_TA_FORMAT_SHIFT	2
+#define SETTINGS_TA_FORMAT_MASK		0x0Cu
 #define SETTINGS_TONES_OFF_SHIFT	4	// radio_settings_t.tones_off, the radio's own copy of the codeplug's tone keys
 #define SETTINGS_TONES_OFF_MASK		0xF0u
 
@@ -429,6 +432,16 @@ static inline void settings_set_tones_off(settings_t *s, uint8_t off)
 {
 	s->sound_flags = (uint8_t)((s->sound_flags & ~SETTINGS_TONES_OFF_MASK) |
 				   ((off << SETTINGS_TONES_OFF_SHIFT) & SETTINGS_TONES_OFF_MASK));
+}
+
+static inline uint8_t settings_ta_format(const settings_t *s)
+{
+	return (uint8_t)(((s->sound_flags & SETTINGS_TA_FORMAT_MASK) >> SETTINGS_TA_FORMAT_SHIFT) ^ 1u);
+}
+static inline void settings_set_ta_format(settings_t *s, uint8_t format)
+{
+	s->sound_flags = (uint8_t)((s->sound_flags & ~SETTINGS_TA_FORMAT_MASK) |
+				   (((format ^ 1u) << SETTINGS_TA_FORMAT_SHIFT) & SETTINGS_TA_FORMAT_MASK));
 }
 
 // settings_t.ui_flags (defaults: hints, message tone, talker alias, PTT when locked and vibrate on)

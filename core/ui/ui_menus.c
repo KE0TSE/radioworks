@@ -7059,6 +7059,12 @@ static const set_item_t s_display[] = {
 	// can't read the English
 	ACTION(TRN(SET_LABEL_LANGUAGE, "Language"), "idioma langue sprache lingua taal jezyk", SA_LANGUAGE),
 };
+#if CONFIG_DMR_TALKER_ALIAS
+// The talker alias we send (dmr_ta_format_t; from DM32-nxdn-p25, GPL-3.0-or-later)
+static const int16_t v_ta[] = { 0, 1, 2, 3 };
+static const tr_id_t n_ta[] = { TRX(TA_ASCII, "ASCII 7-bit"), TRX(TA_ISO8, "ISO 8-bit"), TRX(TA_UTF8, "UTF-8"),
+	TRX(TA_UTF16, "UTF-16BE") };
+#endif
 static const set_item_t s_talk[] = {
 	NUMBER(TRN(SET_LABEL_REPLY_WINDOW, "Reply window"), NULL, UI_SET_REPLY_S, 0, 30, 1, " s"),
 	LIST(TRN(SET_LABEL_TX_TIMEOUT, "TX timeout"), "TOT", UI_SET_TOT_S, v_tot, n_tot),
@@ -7088,6 +7094,10 @@ static const set_item_t s_talk[] = {
 #if CONFIG_SFR_CWID
 	LIST(TRN(SET_LABEL_SFR_CW_ID, "SFR CW ID"), "single frequency repeater morse callsign identify",
 		UI_SET_SFR_CWID, v_sfrcwid, n_sfrcwid),
+#endif
+#if CONFIG_DMR_TALKER_ALIAS
+	LIST(TRN(SET_LABEL_TA_FORMAT, "DMR alias format"), "talker alias send unicode encoding", UI_SET_ALIAS_FORMAT,
+		v_ta, n_ta),
 #endif
 };
 // W2WFP (w2wfp.md 36): the microphone and the speaker. Mic gain, AGC and noise reduction came from Talk & listen

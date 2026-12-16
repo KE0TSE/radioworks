@@ -2561,6 +2561,29 @@ static void hear_call(bool group, uint32_t dst, uint32_t src, uint8_t cc, int su
 	}
 }
 
+static void dmr_start(bool codec);
+
+// Settings > Talk & listen > DMR alias format reaches the DMR configuration (from DM32-nxdn-p25)
+static void test_alias_format(void)
+{
+	dmr_start(true);
+#if CONFIG_DMR_TALKER_ALIAS
+	CHECK(ui_svc_setting_get(UI_SET_ALIAS_FORMAT) == DMR_TA_ISO8);	// an older record: as before
+	CHECK(!ui_svc_setting_set(UI_SET_ALIAS_FORMAT, -1) && !ui_svc_setting_set(UI_SET_ALIAS_FORMAT, 4));
+	for (int fmt = 0; fmt <= 3; fmt++) {
+		CHECK(ui_svc_setting_set(UI_SET_ALIAS_FORMAT, fmt));
+		run(100);
+		CHECK(ui_svc_setting_get(UI_SET_ALIAS_FORMAT) == fmt && sm.alias_format == fmt);
+		// the hand mic speaker and the tones beside it keep their bits
+		settings_t st;
+		settings_read(&st);
+		CHECK((st.sound_flags & (SETTINGS_SOUND_HANDSET_SPK | SETTINGS_KNOB_LOCK | SETTINGS_TONES_OFF_MASK)) == 0);
+	}
+	CHECK(ui_svc_setting_set(UI_SET_ALIAS_FORMAT, DMR_TA_ISO8));
+	run(100);
+#endif
+}
+
 static void dmr_start(bool codec)
 {
 	setup_codeplug();
@@ -14402,6 +14425,7 @@ int main(void)
 	test_temp_bw_tone();
 	test_split();
 	test_tone_lists();
+	test_alias_format();
 	test_dmr_rx();
 	test_dmr_ts_auto();
 	test_dmr_group_scan();

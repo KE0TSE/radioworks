@@ -566,6 +566,10 @@ static const flow_t flows[] = {
 	{ "W FM radio: a station typed", "bcast", "ok 9 9 8 1 ok", "screen=fmradio shows=98.1", 6, false },
 	{ "W FM radio: not a broadcast frequency", "bcast", "ok 9 1 4 6 ok", "screen=fmradio toast=Not_an_FM_broadcast_frequency",
 	  6, false },
+#if CONFIG_DMR_TALKER_ALIAS
+	{ "DMR alias format is the last Talk & Listen row", "", "ok 7 3 up", "focus=DMR_alias_format", 4,
+	  false },
+#endif
 #if CONFIG_BCAST_FM
 	{ "FM radio shows the RDS station name and RadioText", "bcast", "ok 9 9 8 1 ok rds:54A8,KXYZ_FM,Hits_all_day",
 	  "screen=fmradio shows=98.1 shows=KXYZ_FM", 6, false },

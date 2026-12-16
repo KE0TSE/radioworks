@@ -3593,6 +3593,22 @@ static void test_tx_alias(void)
 	CHECK(n == 4 && rx.complete && strcmp(rx.text, "ABCDEFGHIJKLMNOPQRSTUVWXYZ01234") == 0);
 	CHECK(dmr_ta_encode("", DMR_TA_ISO8, ta) == 0);
 
+	// TS 102 361-2 5.4.3 (from DM32-nxdn-p25): UTF-16BE crosses a block boundary in the middle of a unit
+	n = dmr_ta_encode("NB2A1234567890", DMR_TA_UTF16, ta);
+	CHECK(n == 4 && ta[0][2] == 0xda && !memcmp(&ta[0][3], "\0N\0B\0" "2", 6));
+	dmr_ta_reset(&rx);
+	for (int k = 0; k < n; k++)
+		dmr_ta_push(&rx, ta[k]);
+	CHECK(rx.complete && strcmp(rx.text, "NB2A123456789") == 0);
+	n = dmr_ta_encode("Ren\351", DMR_TA_UTF8, ta);
+	CHECK(n == 1 && ta[0][2] == 0x8a && !memcmp(&ta[0][3], "Ren\303\251", 5));
+	// The last character doesn't fit whole: left out, not split
+	n = dmr_ta_encode("ABCDEFGHIJKLMNOPQRSTUVWXYZ\351", DMR_TA_UTF8, ta);
+	CHECK(n == 4 && ta[0][2] == 0xb4 && ta[3][8] == 0);
+	n = dmr_ta_encode("Ren\351", DMR_TA_UTF16, ta);
+	CHECK(n == 2 && ta[0][2] == 0xc8 && ta[1][2] == 0 && ta[1][3] == 0xe9);
+	CHECK(dmr_ta_encode("AB", 9, ta) == 1 && ta[0][2] >> 6 == DMR_TA_ISO8);	// an unknown format sends ISO 8-bit
+
 	// No alias: the voice LC in every superframe
 	c = base_cfg();
 	setup(&c);

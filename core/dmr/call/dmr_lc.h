@@ -135,7 +135,8 @@ void dmr_ta_reset(dmr_ta_t *ta);
 // above 0x7E, UTF-8 multi-byte sequences, UTF-16 above 0x7E and surrogate pairs) show as one '?' each
 bool dmr_ta_push(dmr_ta_t *ta, const uint8_t lc[DMR_LC_BYTES]);
 // The talker alias LCs for text: header (FLCO 4) and as many blocks (FLCO 5-7) as the text needs, FID 0.
-// format DMR_TA_7BIT (up to 31 characters) or DMR_TA_ISO8 (anything else; up to 27). Returns the LC count, 0 for ""
+// format DMR_TA_7BIT (up to 31 characters), DMR_TA_ISO8 or DMR_TA_UTF8 (27 bytes) or DMR_TA_UTF16 (13 units); a
+// Latin-1 text. Returns the LC count, 0 for ""
 int dmr_ta_encode(const char *text, uint8_t format, uint8_t lcs[DMR_TA_LC_MAX][DMR_LC_BYTES]);
 
 // --- GPS Info LC (TS 102 361-2 7.1.1: FLCO 8; the Position Error, Longitude and Latitude elements of 7.2) ---
