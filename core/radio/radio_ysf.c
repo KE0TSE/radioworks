@@ -757,7 +757,7 @@ static bool ysf_tx_failed(void)
 
 const radio_air_ops_t radio_ysf_air = {
 	radio_ysf_running, ysf_no_tx, ysf_tx_prepare, ysf_tx_go, ysf_tx_stop, ysf_tx_abort, ysf_tx_state, ysf_tx_clear,
-	ysf_tx_failed,
+	ysf_tx_failed, NULL,	// no tx_fault: the YSF codec keeps up
 };
 
 void radio_ysf_stats(radio_ysf_stats_t *out)
