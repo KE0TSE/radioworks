@@ -83,6 +83,7 @@ BOARD_NOT_WRITTEN += P25_TRUNK	# with P25 on B
 BOARD_NOT_WRITTEN += P25_PHASE2	# with P25 on B
 BOARD_NOT_WRITTEN += NXDN	# B's receiver can; B's app and the link to A take FM and DMR only so far (A alternates)
 BOARD_UNSUPPORTED += AIR_RAW	# B has no host port, only the link to A (UART3)
+BOARD_NOT_WRITTEN += FREQ_SEARCH	# no board.freq_search (hal_freq_search.h) yet: the RF chip's counter and tone readout aren't wired
 # Every unsupported or not written switch defaults off, read before the platform's defaults (CONFIG_HOSTLINK among them)
 $(foreach f,$(BOARD_UNSUPPORTED) $(BOARD_NOT_WRITTEN),$(eval CONFIG_$(f) ?= n))
 # The receiver is the board: FM always (a configuration without DMR is still a receiver)

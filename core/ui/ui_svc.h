@@ -145,6 +145,12 @@ bool ui_svc_save_talk_target(uint32_t id, bool private_call);
 bool ui_svc_scan(bool on);			// on: the zone (in the VFO: the band); off: stop where it is
 // W2WFP: voice prompts can speak in this build (CONFIG_VOICE_PROMPTS with its pack linked, w2wfp.md 51)
 bool ui_svc_voice_ready(void);
+#if CONFIG_FREQ_SEARCH
+// The frequency search (radio-features.md 2.3; the radio view's fs_* show it): whether this radio has it, and
+// radio_fsearch_cmd_t START / STOP / KEEP
+bool ui_svc_freq_search_available(void);
+void ui_svc_freq_search(uint8_t cmd);
+#endif
 bool ui_svc_scan_skip(void);			// nuisance delete of the channel that stopped the scan
 // The strip's name for the scan list the scan follows (w2wfp.md 18.6), "" for none: the radio view carries the list's
 // number only, so the name is read from the codeplug here, once per list, rather than copied into every view
