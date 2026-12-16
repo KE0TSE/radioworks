@@ -417,6 +417,10 @@ ifneq ($(shell test "0$(PANEL_W)" -ge 220 && echo y),y)
 BOARD_UNSUPPORTED += FONT_BIG	# the 9x18 font is drawn only on panels 220 px and wider
 endif
 
+# Tools > RSSI graph: a time history for the tuned receive frequency.
+CONFIG_RSSI_GRAPH ?= n
+FEATURES += RSSI_GRAPH
+
 # Dependencies
 feature_on = $(filter y,$(CONFIG_$(1)))
 ifneq ($(call feature_on,SUBTONE),)

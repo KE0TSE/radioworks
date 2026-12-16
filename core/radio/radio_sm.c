@@ -1417,6 +1417,9 @@ static void satellite_apply_pending(radio_sm_t *sm, uint32_t now_ms);
 
 static void tune(radio_sm_t *sm, uint32_t now_ms)
 {
+#if CONFIG_RSSI_GRAPH
+	sm->view.rssi_sample_hz = 0;	// the graph's history isn't this frequency's
+#endif
 	#if CONFIG_SATELLITE_TLE
 	if ((sm->satellite_session || (sm->satellite_pending && sm->satellite_restore_config_pending)) &&
 	    !satellite_same_channel(sm)) {
@@ -12791,6 +12794,9 @@ static void w2_fm_audio_tick(radio_sm_t *sm, uint32_t now_ms)
 
 void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms)
 {
+#if CONFIG_RSSI_GRAPH
+	sm->view.rssi_sample_hz = 0;	// set again below when this poll reads the receiver
+#endif
 #if CONFIG_PAGER
 	pager_tick(sm, now_ms);	// W2WFP: the channel's pager, and a page going out
 #endif
@@ -12883,6 +12889,13 @@ void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms)
 	}
 #endif
 	sm->view.rssi_dbm = rssi_held(sm, st.rssi_dbm);
+#if CONFIG_RSSI_GRAPH
+	if (own_rx && !sm->hotspot && !sm->view.scan && sm->view.state != RS_TX && st.rssi_dbm < 0) {
+		sm->view.rssi_sample_hz = sm->view.ch.rx_hz;
+		sm->view.rssi_sample_ms = now_ms;
+		sm->view.rssi_sample_dbm = st.rssi_dbm;
+	}
+#endif
 	sm->view.noise = st.noise;
 #if CONFIG_DMR
 	// The modem may not report a level per burst: then the call's level is the held one while a call is heard. A

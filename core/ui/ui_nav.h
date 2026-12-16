@@ -67,6 +67,9 @@ typedef enum {
 #if CONFIG_RX_EXT
 	SCR_RX_EXT_OK,			// W2WFP: the experimental-receive disclaimer, accepted before RX past bands goes on
 #endif
+#if CONFIG_RSSI_GRAPH
+	SCR_RSSI_GRAPH,			// Tools > RSSI graph (DM32-nxdn-p25)
+#endif
 	SCR_COUNT
 } ui_scr_t;
 
@@ -155,6 +158,11 @@ extern zone_t ui_tmp_zone;
 extern channel_t ui_tmp_ch;
 
 const radio_view_t *ui_view(void);
+#if CONFIG_RSSI_GRAPH
+extern const ui_scr_def_t ui_rssi_graph_screen;
+void ui_rssi_reset(void);
+void ui_rssi_tick(const radio_view_t *v, uint32_t now_ms);
+#endif
 ui_frame_t *ui_frame(void);
 uint8_t ui_depth(void);
 void ui_push(uint8_t scr, uint16_t arg);
