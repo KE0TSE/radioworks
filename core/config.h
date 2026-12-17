@@ -272,7 +272,7 @@
 #define W2_PRODUCT_SHORT	"RadioWorks"
 #endif
 #ifndef W2_SUPPORT_URL
-#define W2_SUPPORT_URL		"ko-fi.com/w2wfp"
+#define W2_SUPPORT_URL		"ko-fi.com/ke0tse"	// KE0TSE: this fork's Ko-fi
 #endif
 // W2WFP display styles Tactical and Modern (docs/spec/w2wfp.md 30): off unless a board's config.mk turns it on
 #ifndef CONFIG_W2_STYLE_STANDARD
