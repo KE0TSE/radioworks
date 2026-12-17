@@ -145,6 +145,8 @@ uint32_t hrc7000_air_tx_fit(const air_profile_t *p);
 // Pure: RF_MOD_BIAS for a profile from the board's DMR value: both modulation bytes scaled by dev_outer_hz /
 // HRC7000_AIR_DMR_DEV_HZ (deviation is linear in them, 10.2), the bias bits kept
 uint32_t hrc7000_air_mod_bias(const air_profile_t *p, uint32_t dmr_mod_bias);
+// D-STAR's FM deviation coefficient (FM_DEV_COEF) with its transmit byte scaled by air_tx_dev_pct[AIR_TUNE_DSTAR]
+uint32_t hrc7000_air_gmsk_dev_coef(uint32_t coef);
 
 // buf and sm: memory the board lends while the chip is held (the slot engine's queues); tap_desc: the board's
 // description of the copy's path (NULL: flat)

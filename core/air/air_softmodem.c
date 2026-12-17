@@ -51,7 +51,9 @@ _Static_assert((EQ_MAX & (EQ_MAX - 1)) == 0, "the equalizer's ring is a power of
 #define LVL_MIN_TRACKED	(LVL_NOM / 4)		// the tracked level sits low after noise: the fit corrects it
 #define OFF_MAX		(LINE_LVL * 3 / 2 * 256)	// half the outer level
 #define TRACK_SHIFT_MIN	4
-#define TRACK_SHIFT_MAX	10
+// The slowest time constant (2^n samples): KE0TSE digital tuning's level tracking (air_softmodem.h air_rx_track_max)
+#define TRACK_SHIFT_MAX	(air_rx_track_max < AIR_RX_TRACK_MIN || air_rx_track_max > AIR_RX_TRACK_MAX ? \
+			 AIR_RX_TRACK_DEFAULT : air_rx_track_max)
 #define HOLE_US		2000			// input time off by more: samples were lost
 #define GAIN_MAX	(1u << 20)		// 16 line units per summed count
 // A slope tap: the leak's range (the sum stays in 32 bits: 2^16 x 2^LEAK_MAX), the offset average ahead of the

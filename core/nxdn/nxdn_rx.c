@@ -179,6 +179,7 @@ static void rx_lost(void *ctx)
 // head hook stands in for the second FSW
 #define NXDN_SYNCS \
 	.idle = 0x5F,			/* +3 +3 -3 -3: the reference deviation pattern (3.6) */ \
+	.tune = AIR_TUNE_NXDN,		/* KE0TSE digital tuning (hal_air.h) */ \
 	.nsyncs = 2, \
 	.sync = { \
 		{ .id = 0, .nsyms = 10, .max_errs = 2, .frame_at = 0, .syms = { 0xCD, 0xF5, 0x90 } }, \

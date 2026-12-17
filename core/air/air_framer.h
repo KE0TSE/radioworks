@@ -97,6 +97,8 @@ typedef struct {
 
 // hard: the frame buffer, (buf_syms + 3) / 4 bytes; soft: buf_syms bytes or NULL (frames then carry no soft values).
 // buf_syms: the mode's longest unit, or less when it takes long units in pieces; never under 2 x AIR_SYNC_SYMS_MAX
+// A mode's lost_frames with the owner's receive adjustment (KE0TSE digital tuning, hal_air.h air_rx_hold_adj)
+uint8_t air_mode_lost_frames(const air_mode_t *m);
 void air_framer_init(air_framer_t *fr, const air_mode_t *mode, void *ctx, uint8_t *hard, int8_t *soft,
 		     uint16_t buf_syms);
 // Back to searching with nothing remembered (a retune, the start of a session). Never calls rx_lost

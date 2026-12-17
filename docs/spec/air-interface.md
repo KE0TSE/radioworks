@@ -299,6 +299,25 @@ nothing (P25, NXDN) gets the plain receiver, symbol for symbol.
 
 Every standard tone is found as itself at 0.2 and at 0.4 of a level. A tone at 0.02 of a level on a clean signal is not picked. With only a CTCSS tone, no DCS code is reported; with only a DCS code and no signal under it, none either.
 
+### 6.4 Digital tuning (KE0TSE)
+
+Settings > Digital tuning lets the user trim the software-decoded modes for one radio, without a rebuild. Every
+control's default is the mode's own value, so a radio never set behaves exactly as before.
+
+| Control | Range | What it moves |
+|---|---|---|
+| TX deviation, per mode (P25, NXDN, YSF, D-STAR) | 80-130 %, step 2 | 4FSK modes: the HR_C7000 modulation bytes (`hrc7000_air_mod_bias`, by the profile's `tune`); D-STAR: the transmit byte of `FM_DEV_COEF` its GMSK samples go out through (`hrc7000_air_gmsk_dev_coef`) |
+| Sync errors, per mode | -2..+2 | Added to each sync's `max_errs`, held within 0 and a quarter of the sync's symbols (never under what the mode allows when it allows more) |
+| Fade hold, per mode | -2..+6 | Added to the mode's `lost_frames`, at least 1 (`air_mode_lost_frames`) |
+| Level tracking | Fastest..Slowest (8-12) | The level and offset tracking's slowest time constant, `TRACK_SHIFT_MAX` (`air_rx_track_max`); Normal is the built-in 10 |
+| Equalizer, CTCSS/DCS removal | On / Off | The adaptive options of 6.3, through `air_softmodem_adapt_off`, for the modes that ask for them |
+
+A profile names its mode in `air_profile_t.tune` (`AIR_TUNE_*`, `hal_air.h`); an untagged profile (0) takes no
+trim, except one shaped like P25 (4800 Bd, 4 levels, 1800 Hz), which keeps `air_p25_tx_dev_pct` as before. A value
+out of range, as an unset setting reads, is the default. DMR's own detection in the HR_C7000 is not adjustable: its
+`THRESHOLD_VALUE` register's fields are not documented, so the chip keeps its default. Transmit stays limited to
+the radio's bands. Stored in `settings_t` (settings-store.md 3); "Reset to defaults" sets them all back.
+
 ## 7. The session
 
 `air_session` runs one mode on one provider. Two tasks use it:

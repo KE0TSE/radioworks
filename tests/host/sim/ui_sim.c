@@ -2998,6 +2998,16 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
 	gfx_night(0);		// night mode is RAM only: off at power up, so off at each reset
 	// The W2WFP keys live in RAM, from the codeplug (w2_ui_keys): absent at each reset
 	(void)ui_svc_setting_set(UI_SET_W2_HOME, 0);
+	// KE0TSE digital tuning: the firmware's defaults (ui_svc_storage.c), each mode's own behavior
+	(void)ui_svc_setting_set(UI_SET_P25_TX_DEV, 100);
+	(void)ui_svc_setting_set(UI_SET_TX_DEV_NXDN, 100);
+	(void)ui_svc_setting_set(UI_SET_TX_DEV_YSF, 100);
+	(void)ui_svc_setting_set(UI_SET_TX_DEV_DSTAR, 100);
+	for (uint8_t id = UI_SET_RX_SYNC_P25; id <= UI_SET_RX_HOLD_DSTAR; id++)
+		(void)ui_svc_setting_set(id, 0);
+	(void)ui_svc_setting_set(UI_SET_RX_TRACK, 10);
+	(void)ui_svc_setting_set(UI_SET_RX_EQ, 1);
+	(void)ui_svc_setting_set(UI_SET_RX_TONE_REMOVAL, 1);
 #if CONFIG_W2_STYLES
 	(void)ui_svc_setting_set(UI_SET_W2_STYLE, 0);
 	(void)ui_svc_setting_set(UI_SET_W2_UTC_OFF, 0);

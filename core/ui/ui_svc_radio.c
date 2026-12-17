@@ -42,6 +42,10 @@
 #include "radio/radio_p25.h"
 #include "hal_air.h"	// air_p25_tx_dev_pct
 #endif
+#if CONFIG_AIR
+#include "hal_air.h"	// KE0TSE digital tuning
+#include "air/air_softmodem.h"
+#endif
 
 
 uint32_t ui_svc_feat_voice(void)
@@ -622,6 +626,45 @@ void ui_svc_apply(uint8_t id, int32_t value)
 	case UI_SET_P25_TX_DEV:
 #if CONFIG_P25
 		air_p25_tx_dev_pct = (uint8_t)(value < 80 ? 80 : value > 130 ? 130 : value);
+#endif
+		return;
+	// KE0TSE digital tuning (hal_air.h, air_softmodem.h): the values stored are already in range (ui_svc_storage.c)
+	case UI_SET_TX_DEV_NXDN:
+	case UI_SET_TX_DEV_YSF:
+	case UI_SET_TX_DEV_DSTAR:
+#if CONFIG_AIR
+		air_tx_dev_pct[id == UI_SET_TX_DEV_NXDN ? AIR_TUNE_NXDN : id == UI_SET_TX_DEV_YSF ? AIR_TUNE_YSF : AIR_TUNE_DSTAR] =
+			(uint8_t)value;
+#endif
+		return;
+	case UI_SET_RX_SYNC_P25:
+	case UI_SET_RX_SYNC_NXDN:
+	case UI_SET_RX_SYNC_YSF:
+	case UI_SET_RX_SYNC_DSTAR:
+#if CONFIG_AIR
+		air_rx_sync_adj[AIR_TUNE_P25 + (id - UI_SET_RX_SYNC_P25)] = (int8_t)value;
+#endif
+		return;
+	case UI_SET_RX_HOLD_P25:
+	case UI_SET_RX_HOLD_NXDN:
+	case UI_SET_RX_HOLD_YSF:
+	case UI_SET_RX_HOLD_DSTAR:
+#if CONFIG_AIR
+		air_rx_hold_adj[AIR_TUNE_P25 + (id - UI_SET_RX_HOLD_P25)] = (int8_t)value;
+#endif
+		return;
+	case UI_SET_RX_TRACK:
+#if CONFIG_AIR
+		air_rx_track_max = (uint8_t)value;
+#endif
+		return;
+	case UI_SET_RX_EQ:
+	case UI_SET_RX_TONE_REMOVAL:
+#if CONFIG_AIR_RX_ADAPT
+	{
+		uint8_t bits = id == UI_SET_RX_EQ ? AIR_RX_EQ : (AIR_RX_TONE | AIR_RX_DCS);
+		air_softmodem_adapt_off = (uint8_t)(value ? air_softmodem_adapt_off & ~bits : air_softmodem_adapt_off | bits);
+	}
 #endif
 		return;
 	// W2WFP audio (w2wfp.md 36)

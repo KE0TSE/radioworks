@@ -8,6 +8,8 @@
 #include "board.h"
 #include "ui_nav.h"
 #include "ui_svc.h"
+#include "hal_air.h"		// KE0TSE digital tuning
+#include "air/air_softmodem.h"
 #include "ui_svc_aprs.h"
 #include "ui_screens.h"
 #include "aprs/aprs_fmt.h"
@@ -7022,7 +7024,8 @@ static const ui_scr_def_t tools_screen = {
 typedef enum { ST_TOGGLE, ST_LIST, ST_NUMBER, ST_ACTION } set_type_t;
 enum { SA_DIAG, SA_FIRMWARE, SA_CODEPLUG, SA_RESET, SA_MY_RADIO, SA_CRASH, SA_LANGUAGE, SA_HARDWARE, SA_FIXED_POS,
 	SA_SAVE_GPS_POS, SA_DATA_SERVICES, SA_BL_TEST, SA_SIG_BEGIN, SA_SIG_END, SA_SIG_IDLE,	// signaling tone steps, by sig_event_t
-	SA_DSTAR_RX, SA_DSTAR_MESSAGE, SA_DSTAR_SUFFIX };	// D-STAR: the last caller, the text and the suffix sent
+	SA_DSTAR_RX, SA_DSTAR_MESSAGE, SA_DSTAR_SUFFIX,	// D-STAR: the last caller, the text and the suffix sent
+	SA_DIG_RESET };	// KE0TSE digital tuning: every row back to the mode's own
 
 typedef struct {
 	tr_id_t name;			// TRN; TR_NONE for a key's row (set_name)
@@ -7457,12 +7460,6 @@ static const set_item_t s_audio[] = {
 	LIST(TRN(AUDIO_LABEL_RX_SENSITIVITY, "Receive sensitivity"), "weak signals squelch RSSI local distant",
 		UI_SET_W2_RX_SENS, v_rx_sens, n_rx_sens),
 #endif
-#if CONFIG_P25
-	// W2WFP: P25's transmit deviation, percent of nominal: a radio whose P25 a hotspot or repeater decodes with errors
-	// (its BER) is set until they drop. Last, so the rows above keep their places
-	NUMBER(TRN(SET_LABEL_P25_TX_DEV, "P25 TX deviation %"), "modulation level deviation BER digital transmit",
-	       UI_SET_P25_TX_DEV, 80, 130, 2, NULL),
-#endif
 };
 
 // The key lock's rules: when it locks by itself and what still works while locked
@@ -7677,6 +7674,68 @@ static const set_item_t s_advanced[] = {
 #endif
 };
 
+#if CONFIG_AIR
+// KE0TSE digital tuning (hal_air.h, docs/spec/air-interface.md 6.4): the software-decoded modes' transmit deviation and
+// receive. Each row's default is the mode's own behavior; Reset to defaults puts every row back
+static const int16_t v_track[] = { AIR_RX_TRACK_MIN, 9, AIR_RX_TRACK_DEFAULT, 11, AIR_RX_TRACK_MAX };
+static const tr_id_t n_track[] = { TRN(TUNE_VALUE_FASTEST, "Fastest"), TRN(TUNE_VALUE_FAST, "Fast"),
+	TRN(AUDIO_VALUE_NORMAL, "Normal"), TRN(TUNE_VALUE_SLOW, "Slow"), TRN(TUNE_VALUE_SLOWEST, "Slowest") };
+static const set_item_t s_digital[] = {
+	// W2WFP: P25's transmit deviation, percent of nominal: a radio whose P25 a hotspot or repeater decodes with errors
+	// (its BER) is set until they drop. The same for the other modes
+#if CONFIG_P25
+	NUMBER(TRN(SET_LABEL_P25_TX_DEV, "P25 TX deviation %"), "modulation level deviation BER digital transmit",
+	       UI_SET_P25_TX_DEV, AIR_TX_DEV_MIN, AIR_TX_DEV_MAX, 2, NULL),
+#endif
+#if CONFIG_NXDN
+	NUMBER(TRN(TUNE_LABEL_NXDN_TX_DEV, "NXDN TX deviation %"), "modulation level deviation BER digital transmit",
+	       UI_SET_TX_DEV_NXDN, AIR_TX_DEV_MIN, AIR_TX_DEV_MAX, 2, NULL),
+#endif
+#if CONFIG_YSF
+	NUMBER(TRN(TUNE_LABEL_YSF_TX_DEV, "YSF TX deviation %"), "modulation level deviation BER digital transmit fusion",
+	       UI_SET_TX_DEV_YSF, AIR_TX_DEV_MIN, AIR_TX_DEV_MAX, 2, NULL),
+#endif
+#if CONFIG_DSTAR
+	NUMBER(TRN(TUNE_LABEL_DSTAR_TX_DEV, "D-STAR TX deviation %"), "modulation level deviation BER digital transmit",
+	       UI_SET_TX_DEV_DSTAR, AIR_TX_DEV_MIN, AIR_TX_DEV_MAX, 2, NULL),
+#endif
+	// Receive: the sync errors a frame may have (more locks weaker signals, and noise) and the frames held through a
+	// fade before the call ends (more rides deeper fades, and holds a call open longer after it ends)
+#if CONFIG_P25
+	NUMBER(TRN(TUNE_LABEL_P25_SYNC, "P25 sync errors"), "detection tolerance weak signal digital receive",
+	       UI_SET_RX_SYNC_P25, AIR_RX_SYNC_ADJ_MIN, AIR_RX_SYNC_ADJ_MAX, 1, NULL),
+	NUMBER(TRN(TUNE_LABEL_P25_HOLD, "P25 fade hold"), "dropout frames lost signal digital receive",
+	       UI_SET_RX_HOLD_P25, AIR_RX_HOLD_ADJ_MIN, AIR_RX_HOLD_ADJ_MAX, 1, NULL),
+#endif
+#if CONFIG_NXDN
+	NUMBER(TRN(TUNE_LABEL_NXDN_SYNC, "NXDN sync errors"), "detection tolerance weak signal digital receive",
+	       UI_SET_RX_SYNC_NXDN, AIR_RX_SYNC_ADJ_MIN, AIR_RX_SYNC_ADJ_MAX, 1, NULL),
+	NUMBER(TRN(TUNE_LABEL_NXDN_HOLD, "NXDN fade hold"), "dropout frames lost signal digital receive",
+	       UI_SET_RX_HOLD_NXDN, AIR_RX_HOLD_ADJ_MIN, AIR_RX_HOLD_ADJ_MAX, 1, NULL),
+#endif
+#if CONFIG_YSF
+	NUMBER(TRN(TUNE_LABEL_YSF_SYNC, "YSF sync errors"), "detection tolerance weak signal digital receive fusion",
+	       UI_SET_RX_SYNC_YSF, AIR_RX_SYNC_ADJ_MIN, AIR_RX_SYNC_ADJ_MAX, 1, NULL),
+	NUMBER(TRN(TUNE_LABEL_YSF_HOLD, "YSF fade hold"), "dropout frames lost signal digital receive fusion",
+	       UI_SET_RX_HOLD_YSF, AIR_RX_HOLD_ADJ_MIN, AIR_RX_HOLD_ADJ_MAX, 1, NULL),
+#endif
+#if CONFIG_DSTAR
+	NUMBER(TRN(TUNE_LABEL_DSTAR_SYNC, "D-STAR sync errors"), "detection tolerance weak signal digital receive",
+	       UI_SET_RX_SYNC_DSTAR, AIR_RX_SYNC_ADJ_MIN, AIR_RX_SYNC_ADJ_MAX, 1, NULL),
+	NUMBER(TRN(TUNE_LABEL_DSTAR_HOLD, "D-STAR fade hold"), "dropout frames lost signal digital receive",
+	       UI_SET_RX_HOLD_DSTAR, AIR_RX_HOLD_ADJ_MIN, AIR_RX_HOLD_ADJ_MAX, 1, NULL),
+#endif
+	LIST(TRN(TUNE_LABEL_LEVEL_TRACKING, "Level tracking"), "receive level fading average digital",
+	     UI_SET_RX_TRACK, v_track, n_track),
+#if CONFIG_AIR_RX_ADAPT
+	TOGGLE(TRN(TUNE_LABEL_EQUALIZER, "Equalizer"), "receive repeater multipath digital", UI_SET_RX_EQ),
+	TOGGLE(TRN(TUNE_LABEL_TONE_REMOVAL, "CTCSS/DCS removal"), "receive subaudible tone notch digital",
+	       UI_SET_RX_TONE_REMOVAL),
+#endif
+	ACTION(TRN(TUNE_ROW_RESET, "Reset to defaults"), "digital tuning defaults", SA_DIG_RESET),
+};
+#endif
+
 #define GROUP(nm, a)		{ nm, nm, a, sizeof a / sizeof a[0] }
 #define GROUP_T(nm, t, a)	{ nm, t, a, sizeof a / sizeof a[0] }
 static const set_group_t groups[] = {
@@ -7693,6 +7752,11 @@ static const set_group_t groups[] = {
 #if CONFIG_DSTAR
 	// KE0TSE radioworks: past the number keys, so the groups before it keep theirs, and the last three stay last
 	GROUP(TRN(SET_ROW_DSTAR, "D-STAR"), s_dstar),
+#endif
+#if CONFIG_AIR
+	// KE0TSE digital tuning: after D-STAR (whose place the flows count from the top), before the groups they count
+	// from the end
+	GROUP(TRN(SET_ROW_DIGITAL_TUNING, "Digital tuning"), s_digital),
 #endif
 #if CONFIG_SIG_TONES
 	GROUP_T(TRN(SET_ROW_SIGNALING_TONES, "Signaling tones"), TRN(SET_TITLE_SIGNALING_TONES, "Signaling Tones"),
@@ -8369,6 +8433,24 @@ static void group_select(uint16_t i, bool hold)
 		case SA_DSTAR_SUFFIX: dstar_text_open((uint8_t)s->id); break;
 #endif
 		case SA_RESET: ui_push(SCR_CONFIRM, 0); break;
+#if CONFIG_AIR
+		case SA_DIG_RESET: {
+			static const uint8_t ids[] = { UI_SET_P25_TX_DEV, UI_SET_TX_DEV_NXDN, UI_SET_TX_DEV_YSF,
+				UI_SET_TX_DEV_DSTAR, UI_SET_RX_SYNC_P25, UI_SET_RX_SYNC_NXDN, UI_SET_RX_SYNC_YSF,
+				UI_SET_RX_SYNC_DSTAR, UI_SET_RX_HOLD_P25, UI_SET_RX_HOLD_NXDN, UI_SET_RX_HOLD_YSF,
+				UI_SET_RX_HOLD_DSTAR, UI_SET_RX_TRACK, UI_SET_RX_EQ, UI_SET_RX_TONE_REMOVAL };
+			for (unsigned k = 0; k < sizeof ids; k++) {
+				uint8_t sid = ids[k];
+				int32_t def = sid == UI_SET_P25_TX_DEV || (sid >= UI_SET_TX_DEV_NXDN && sid <= UI_SET_TX_DEV_DSTAR) ?
+					      100 : sid == UI_SET_RX_TRACK ? (int32_t)AIR_RX_TRACK_DEFAULT :
+					      sid == UI_SET_RX_EQ || sid == UI_SET_RX_TONE_REMOVAL ? 1 : 0;
+				if (ui_svc_setting_set(sid, def))
+					ui_svc_apply(sid, def);
+			}
+			ui_toast(TR(TUNE_TOAST_RESET, "Digital tuning set to defaults"));
+			break;
+		}
+#endif
 		case SA_LANGUAGE: ui_push(SCR_LANGUAGE, 0); break;
 #if CONFIG_SIG_TONES
 		case SA_SIG_BEGIN ... SA_SIG_IDLE: ui_push(SCR_SIG_CHAIN, (uint16_t)(s->id - SA_SIG_BEGIN)); break;

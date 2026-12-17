@@ -275,7 +275,19 @@ typedef struct {
 	// DMR AES: the end of the MI positions reserved for our overs (dmrAesSeq_t, dmr-voice.md 5.1; appended: an older
 	// record reads 0, no position yet). A restart starts here, past every position sent
 	uint32_t aes_mi_res;
+	// KE0TSE digital tuning (Settings > Digital tuning; hal_air.h), appended: an older record reads SETTINGS_UNSET8,
+	// every mode's own behavior. tx_dev_*: transmit deviation, percent (AIR_TX_DEV_MIN..MAX; unset 100). rx_sync[] and
+	// rx_hold[] for P25, NXDN, YSF and D-STAR (AIR_TUNE_* - 1): the adjustment plus SETTINGS_TUNE_BIAS (unset 0).
+	// rx_track: the level's slowest time constant (AIR_RX_TRACK_MIN..MAX; unset AIR_RX_TRACK_DEFAULT). rx_adapt_off:
+	// the AIR_RX_* bits turned off (unset 0)
+	uint8_t tx_dev_nxdn, tx_dev_ysf, tx_dev_dstar;
+	uint8_t rx_sync[4];
+	uint8_t rx_hold[4];
+	uint8_t rx_track;
+	uint8_t rx_adapt_off;
+	uint8_t reserved_tune[3];
 } settings_t;
+#define SETTINGS_TUNE_BIAS	8	// rx_sync / rx_hold: stored as the adjustment + 8
 
 // Pages: settings_t is stored as records of SETTINGS_PAGE_BYTES each (settings-store.md 2.1). Only the pages its size
 // needs are written, each with its own length, so settings_t grows by appending fields; the record's page field

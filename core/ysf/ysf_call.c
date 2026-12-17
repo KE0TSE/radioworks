@@ -401,9 +401,9 @@ static void on_frame(const ysf_rx_frame_t *f, void *ctx)
 	// that turns into test frames ends as one whose signal went, after as many as the framer's loss takes
 	// (ysf.md 4.3)
 	if (f->fich.fi == YSF_FI_TEST) {
-		if (c->tests < ysf_air_mode.lost_frames)
+		if (c->tests < air_mode_lost_frames(&ysf_air_mode))
 			c->tests++;
-		if (c->tests >= ysf_air_mode.lost_frames)
+		if (c->tests >= air_mode_lost_frames(&ysf_air_mode))
 			call_end(c);
 		return;
 	}

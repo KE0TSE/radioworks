@@ -15,7 +15,7 @@ const air_mode_t dstar_air_mode = {
 		// 6.25 kHz DV channel raster; bw is the supported board RF filter, not the raster.
 		.dev_outer_hz = 1200, .timing = AIR_TIMING_CONTINUOUS, .bw = RADIO_BW_12K5,
 		.sync_every_syms = DSTAR_FRAME_BITS * DSTAR_SUPERFRAME_FRAMES,
-		.idle = DSTAR_IDLE_DIBITS, .nsyncs = 4,
+		.idle = DSTAR_IDLE_DIBITS, .tune = AIR_TUNE_DSTAR, .nsyncs = 4,
 		.sync = {
 			{ .id = 0, .nsyms = 24, .max_errs = 1, .flags = AIR_SYNC_START_ONLY,
 			  .syms = {0xdd, 0xdd, 0xd5, 0xd7, 0xdd, 0xff} },

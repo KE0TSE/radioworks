@@ -4,6 +4,7 @@
 #include "air_session.h"
 
 volatile uint8_t air_p25_tx_dev_pct = 100u;	// hal_air.h
+volatile uint8_t air_tx_dev_pct[AIR_TUNE_COUNT] = { 100u, 100u, 100u, 100u, 100u };	// hal_air.h
 
 #include <string.h>
 

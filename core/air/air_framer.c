@@ -11,10 +11,43 @@
 // each pattern is looked for where it belongs and nowhere else, unless the last one was missed.
 
 #include "air_framer.h"
+#include "air_softmodem.h"	// AIR_RX_TRACK_DEFAULT
 
 #include <string.h>
 
 #include "air_syms.h"
+
+// KE0TSE digital tuning (hal_air.h): 0 = each mode's own sync allowance and lost_frames
+volatile int8_t air_rx_sync_adj[AIR_TUNE_COUNT];
+volatile int8_t air_rx_hold_adj[AIR_TUNE_COUNT];
+volatile uint8_t air_rx_track_max = AIR_RX_TRACK_DEFAULT;	// air_softmodem.h
+
+// A sync's allowance with the owner's adjustment, never below 0 nor past half the pattern (noise matches a
+// pattern on half its symbols)
+static inline uint8_t max_errs(const air_framer_t *fr, const air_sync_t *s)
+{
+	uint8_t t = fr->mode->profile.tune;
+	int v = s->max_errs + (t < AIR_TUNE_COUNT ? air_rx_sync_adj[t] : 0);
+	int top = s->nsyms / 4;	// a quarter of the pattern at most: twice the widest table entry (3 of 19)
+
+	if (top < s->max_errs)
+		top = s->max_errs;
+	return (uint8_t)(v < 0 ? 0 : v > top ? top : v);
+}
+
+// The mode's lost_frames with the owner's adjustment, at least 1 (air_framer.h)
+uint8_t air_mode_lost_frames(const air_mode_t *m)
+{
+	uint8_t t = m->profile.tune;
+	int v = m->lost_frames + (t < AIR_TUNE_COUNT ? air_rx_hold_adj[t] : 0);
+
+	return (uint8_t)(v < 1 ? 1 : v > 255 ? 255 : v);
+}
+
+static inline uint8_t lost_frames(const air_framer_t *fr)
+{
+	return air_mode_lost_frames(fr->mode);
+}
 
 enum { ST_SEARCH, ST_LOCKED };
 
@@ -156,9 +189,9 @@ __attribute__((hot)) static bool sync_match(air_framer_t *fr, const air_sync_t *
 		return false;
 	if (!fr->soft_in) {
 		*errs = pop64((x | (x >> 1)) & REG_LOW);
-		return *errs <= s->max_errs;
+		return *errs <= max_errs(fr, s);
 	}
-	if (pop64(x & REG_SIGN) > s->max_errs || !sync_fit(fr, s, &lvl, &off))
+	if (pop64(x & REG_SIGN) > max_errs(fr, s) || !sync_fit(fr, s, &lvl, &off))
 		return false;
 	if (track) {
 		lvl = (int16_t)(lvl0 + (lvl - lvl0) / 4);
@@ -167,7 +200,7 @@ __attribute__((hot)) static bool sync_match(air_framer_t *fr, const air_sync_t *
 	fr->lvl = lvl;
 	fr->off = off;
 	*errs = sync_soft_errs(fr, s);
-	if (*errs <= s->max_errs)
+	if (*errs <= max_errs(fr, s))
 		return true;
 	fr->lvl = lvl0;
 	fr->off = off0;
@@ -410,7 +443,7 @@ __attribute__((hot)) static void rx_sym(air_framer_t *fr, uint8_t d, int8_t soft
 	}
 	if (fr->upos == due && !fr->sync_seen) {
 		fr->stats.misses++;
-		if (++fr->misses >= fr->mode->lost_frames) {
+		if (++fr->misses >= lost_frames(fr)) {
 			drop(fr);
 			fr->run = fr->run > AIR_SYNC_SYMS_MAX ? AIR_SYNC_SYMS_MAX : fr->run;
 			return;

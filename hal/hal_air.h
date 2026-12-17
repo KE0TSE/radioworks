@@ -64,9 +64,33 @@ typedef struct {
 	// What a soft modem receiving the profile adds (AIR_RX_*): a mode's own choice, 0 for the plain receiver. Only
 	// where the build has them (CONFIG_AIR_RX_ADAPT) and the session lent their memory (air_softmodem_lend)
 	uint8_t rx_opts;
+	// KE0TSE digital tuning: whose adjustments the profile takes (AIR_TUNE_*), the owner's per-mode transmit deviation
+	// and receive tuning; 0 (AIR_TUNE_NONE) takes none
+	uint8_t tune;
 	uint8_t nsyncs;
 	air_sync_t sync[AIR_SYNCS_MAX];
 } air_profile_t;
+
+// KE0TSE digital tuning (Settings > Digital tuning; docs/spec/air-interface.md 6.4). Set at task level, read at the
+// start of a transmission (deviation) or at each sync (receive). Every default is the mode's own behavior
+#define AIR_TUNE_NONE		0u
+#define AIR_TUNE_P25		1u
+#define AIR_TUNE_NXDN		2u
+#define AIR_TUNE_YSF		3u
+#define AIR_TUNE_DSTAR		4u
+#define AIR_TUNE_COUNT		5u
+// Transmit deviation, percent of the profile's, for NXDN, YSF and D-STAR (P25's is air_p25_tx_dev_pct, below); 100 =
+// as asked. Defined in core/air/air_session.c
+extern volatile uint8_t air_tx_dev_pct[AIR_TUNE_COUNT];
+// Receive: added to each sync's max_errs (AIR_RX_SYNC_ADJ_MIN..MAX; more lets weaker signals lock, and noise too) and
+// to the mode's lost_frames (AIR_RX_HOLD_ADJ_MIN..MAX; more rides through longer fades, and holds a call open longer
+// after it ends). Defined in core/air/air_framer.c
+#define AIR_RX_SYNC_ADJ_MIN	(-2)
+#define AIR_RX_SYNC_ADJ_MAX	2
+#define AIR_RX_HOLD_ADJ_MIN	(-2)
+#define AIR_RX_HOLD_ADJ_MAX	6
+extern volatile int8_t air_rx_sync_adj[AIR_TUNE_COUNT];
+extern volatile int8_t air_rx_hold_adj[AIR_TUNE_COUNT];
 
 // W2WFP: P25's transmit deviation as a percentage of the profile's (Settings > Audio, P25 TX deviation; 100 = as
 // asked), for a provider whose modulation scaling comes out low on some radios (the HR_C7000's, modem-hrc7000.md
@@ -74,6 +98,9 @@ typedef struct {
 #define AIR_P25_TX_DEV_MIN	80u
 #define AIR_P25_TX_DEV_MAX	130u
 extern volatile uint8_t air_p25_tx_dev_pct;
+// The same range for air_tx_dev_pct
+#define AIR_TX_DEV_MIN		AIR_P25_TX_DEV_MIN
+#define AIR_TX_DEV_MAX		AIR_P25_TX_DEV_MAX
 // air_profile_t.rx_opts (docs/spec/air-interface.md 6.3)
 #define AIR_RX_EQ		0x01	// an adaptive equalizer on the symbols: inter-symbol interference a repeater adds
 #define AIR_RX_TONE		0x02	// a CTCSS tone found under the signal and notched out of the samples

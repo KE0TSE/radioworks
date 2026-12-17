@@ -4598,11 +4598,6 @@ msgid "Receive sensitivity"
 msgstr "Sensibilidad RX"
 
 #: core/ui/ui_menus.c
-msgctxt "SET_LABEL_P25_TX_DEV"
-msgid "P25 TX deviation %"
-msgstr "Desviación TX P25 %"
-
-#: core/ui/ui_menus.c
 msgctxt "SET_LABEL_AUTO_LOCK"
 msgid "Auto lock"
 msgstr "Bloqueo auto"
@@ -4808,6 +4803,106 @@ msgid "Freq trim"
 msgstr "Ajuste frec"
 
 #: core/ui/ui_menus.c
+msgctxt "TUNE_VALUE_FASTEST"
+msgid "Fastest"
+msgstr "Muy rápido"
+
+#: core/ui/ui_menus.c
+msgctxt "TUNE_VALUE_FAST"
+msgid "Fast"
+msgstr "Rápido"
+
+#: core/ui/ui_menus.c
+msgctxt "TUNE_VALUE_SLOW"
+msgid "Slow"
+msgstr "Lento"
+
+#: core/ui/ui_menus.c
+msgctxt "TUNE_VALUE_SLOWEST"
+msgid "Slowest"
+msgstr "Muy lento"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_P25_TX_DEV"
+msgid "P25 TX deviation %"
+msgstr "Desviación TX P25 %"
+
+#: core/ui/ui_menus.c
+msgctxt "TUNE_LABEL_NXDN_TX_DEV"
+msgid "NXDN TX deviation %"
+msgstr "Desviación TX NXDN %"
+
+#: core/ui/ui_menus.c
+msgctxt "TUNE_LABEL_YSF_TX_DEV"
+msgid "YSF TX deviation %"
+msgstr "Desviación TX YSF %"
+
+#: core/ui/ui_menus.c
+msgctxt "TUNE_LABEL_DSTAR_TX_DEV"
+msgid "D-STAR TX deviation %"
+msgstr "Desviación TX D-STAR %"
+
+#: core/ui/ui_menus.c
+msgctxt "TUNE_LABEL_P25_SYNC"
+msgid "P25 sync errors"
+msgstr "Errores sinc. P25"
+
+#: core/ui/ui_menus.c
+msgctxt "TUNE_LABEL_P25_HOLD"
+msgid "P25 fade hold"
+msgstr "Retención P25"
+
+#: core/ui/ui_menus.c
+msgctxt "TUNE_LABEL_NXDN_SYNC"
+msgid "NXDN sync errors"
+msgstr "Errores sinc. NXDN"
+
+#: core/ui/ui_menus.c
+msgctxt "TUNE_LABEL_NXDN_HOLD"
+msgid "NXDN fade hold"
+msgstr "Retención NXDN"
+
+#: core/ui/ui_menus.c
+msgctxt "TUNE_LABEL_YSF_SYNC"
+msgid "YSF sync errors"
+msgstr "Errores sinc. YSF"
+
+#: core/ui/ui_menus.c
+msgctxt "TUNE_LABEL_YSF_HOLD"
+msgid "YSF fade hold"
+msgstr "Retención YSF"
+
+#: core/ui/ui_menus.c
+msgctxt "TUNE_LABEL_DSTAR_SYNC"
+msgid "D-STAR sync errors"
+msgstr "Errores sinc. D-STAR"
+
+#: core/ui/ui_menus.c
+msgctxt "TUNE_LABEL_DSTAR_HOLD"
+msgid "D-STAR fade hold"
+msgstr "Retención D-STAR"
+
+#: core/ui/ui_menus.c
+msgctxt "TUNE_LABEL_LEVEL_TRACKING"
+msgid "Level tracking"
+msgstr "Seguimiento de nivel"
+
+#: core/ui/ui_menus.c
+msgctxt "TUNE_LABEL_EQUALIZER"
+msgid "Equalizer"
+msgstr "Ecualizador"
+
+#: core/ui/ui_menus.c
+msgctxt "TUNE_LABEL_TONE_REMOVAL"
+msgid "CTCSS/DCS removal"
+msgstr "Quitar CTCSS/DCS"
+
+#: core/ui/ui_menus.c
+msgctxt "TUNE_ROW_RESET"
+msgid "Reset to defaults"
+msgstr "Valores predeterminados"
+
+#: core/ui/ui_menus.c
 msgctxt "SET_ROW_SOUND"
 msgid "Sound"
 msgstr "Sonido"
@@ -4866,6 +4961,11 @@ msgstr "Mi radio"
 msgctxt "SET_ROW_DSTAR"
 msgid "D-STAR"
 msgstr "D-STAR"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_ROW_DIGITAL_TUNING"
+msgid "Digital tuning"
+msgstr "Ajuste digital"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_ROW_SIGNALING_TONES"
@@ -5051,6 +5151,11 @@ msgstr "Posición DMR: no disponible"
 msgctxt "WHY_DIAGNOSTICS_NOT_IN_BUILD"
 msgid "Diagnostics: not in this build"
 msgstr "Diagnóstico: no disponible"
+
+#: core/ui/ui_menus.c
+msgctxt "TUNE_TOAST_RESET"
+msgid "Digital tuning set to defaults"
+msgstr "Ajuste digital restablecido"
 
 #: core/ui/ui_menus.c
 msgctxt "GPS_POSITION_SAVED"

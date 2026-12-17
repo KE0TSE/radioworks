@@ -577,6 +577,15 @@ typedef enum {
 	// Our position sent in YSF DN calls 0 / 1 (Settings > Location and quick settings, CONFIG_YSF; the position
 	// service's, as UI_SET_POS_DMR_CALLS)
 	UI_SET_POS_YSF_CALLS,
+	// KE0TSE digital tuning (Settings > Digital tuning; hal_air.h, settings_t.tx_dev_* / rx_*): NXDN's, YSF's and
+	// D-STAR's transmit deviation in percent (AIR_TX_DEV_MIN..MAX, 100 nominal); per mode (P25, NXDN, YSF, D-STAR, in
+	// that order) the sync error allowance (AIR_RX_SYNC_ADJ_MIN..MAX) and the frames held through a fade
+	// (AIR_RX_HOLD_ADJ_MIN..MAX), both added to the mode's own (0); the level's tracking (AIR_RX_TRACK_MIN..MAX); the
+	// receiver's equalizer and its CTCSS/DCS removal, 1 on (the default) 0 off
+	UI_SET_TX_DEV_NXDN, UI_SET_TX_DEV_YSF, UI_SET_TX_DEV_DSTAR,
+	UI_SET_RX_SYNC_P25, UI_SET_RX_SYNC_NXDN, UI_SET_RX_SYNC_YSF, UI_SET_RX_SYNC_DSTAR,
+	UI_SET_RX_HOLD_P25, UI_SET_RX_HOLD_NXDN, UI_SET_RX_HOLD_YSF, UI_SET_RX_HOLD_DSTAR,
+	UI_SET_RX_TRACK, UI_SET_RX_EQ, UI_SET_RX_TONE_REMOVAL,
 	UI_SET_COUNT
 } ui_setting_t;
 

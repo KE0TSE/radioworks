@@ -30,6 +30,14 @@
 #include "../../hal/hal_air.h"
 #include "../../hal/hal_baseband.h"
 
+// KE0TSE digital tuning: how slowly the receive level settles, the slowest average's time constant as 2^n samples.
+// Lower follows a fading signal faster and rides noise more; higher holds a steady one steadier. Set at task level;
+// defined in core/air/air_framer.c, which every soft-decoded mode links
+#define AIR_RX_TRACK_MIN	8u
+#define AIR_RX_TRACK_DEFAULT	10u
+#define AIR_RX_TRACK_MAX	12u
+extern volatile uint8_t air_rx_track_max;
+
 #define AIR_SOFTMODEM_SPS	5			// filtered samples per symbol
 #define AIR_SOFTMODEM_CHUNK	48			// symbols per chunk handed out, at most
 #define AIR_SOFTMODEM_LINE	((AIR_SYNC_SYMS_MAX + 4) * AIR_SOFTMODEM_SPS)	// the delay line: a sync and some

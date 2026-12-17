@@ -13,6 +13,7 @@
 #include "fuzz.h"
 
 volatile uint8_t air_p25_tx_dev_pct = 100u;	// core/air/air_session.c's (hal_air.h)
+volatile uint8_t air_tx_dev_pct[AIR_TUNE_COUNT] = { 100u, 100u, 100u, 100u, 100u };	// the same file's
 
 static int failures, checks;
 
@@ -345,6 +346,32 @@ static void test_pure(void)
 	p.dev_outer_hz = 1050;	// NXDN: 0x4A * 1050 / 1820 = 42.7 -> 43
 	CHECK(hrc7000_air_mod_bias(&p, DMR_MOD_BIAS) == 0x01E92B2Bu);
 	air_p25_tx_dev_pct = 100;
+
+	// KE0TSE digital tuning: a tagged profile takes its own mode's trim, never P25's
+	p.tune = AIR_TUNE_NXDN;	// 120 % of 1050 Hz is 1260 Hz, 0x4A * 1260 / 1820 = 51.2 -> 51
+	air_p25_tx_dev_pct = 80;
+	air_tx_dev_pct[AIR_TUNE_NXDN] = 120;
+	CHECK(hrc7000_air_mod_bias(&p, DMR_MOD_BIAS) == 0x01E93333u);
+	p.tune = AIR_TUNE_YSF;	// YSF's own trim untouched: as asked
+	CHECK(hrc7000_air_mod_bias(&p, DMR_MOD_BIAS) == 0x01E92B2Bu);
+	air_tx_dev_pct[AIR_TUNE_YSF] = 90;	// 945 Hz: 38.4 -> 38
+	CHECK(hrc7000_air_mod_bias(&p, DMR_MOD_BIAS) == 0x01E92626u);
+	air_tx_dev_pct[AIR_TUNE_YSF] = 0;	// unset: as asked
+	CHECK(hrc7000_air_mod_bias(&p, DMR_MOD_BIAS) == 0x01E92B2Bu);
+	p.tune = AIR_TUNE_P25;	// tagged P25 takes P25's trim at any rate: 80 % of 1050 Hz is 840 Hz, 34.2 -> 34
+	CHECK(hrc7000_air_mod_bias(&p, DMR_MOD_BIAS) == 0x01E92222u);
+	p.tune = AIR_TUNE_NONE;
+	air_p25_tx_dev_pct = 100;
+	air_tx_dev_pct[AIR_TUNE_NXDN] = air_tx_dev_pct[AIR_TUNE_YSF] = 100;
+
+	// D-STAR scales FM_DEV_COEF's transmit byte, the rest of the register kept
+	CHECK(hrc7000_air_gmsk_dev_coef(0xF0A25u) == 0xF0A25u);
+	air_tx_dev_pct[AIR_TUNE_DSTAR] = 120;	// 0x25 * 1.2 = 44.4 -> 44
+	CHECK(hrc7000_air_gmsk_dev_coef(0xF0A25u) == 0xF0A2Cu);
+	CHECK(hrc7000_air_gmsk_dev_coef(0xF0AF0u) == 0xF0AFFu);	// 288: held at 255
+	air_tx_dev_pct[AIR_TUNE_DSTAR] = 140;	// out of range: as asked
+	CHECK(hrc7000_air_gmsk_dev_coef(0xF0A25u) == 0xF0A25u);
+	air_tx_dev_pct[AIR_TUNE_DSTAR] = 100;
 }
 
 static void test_tap(void)

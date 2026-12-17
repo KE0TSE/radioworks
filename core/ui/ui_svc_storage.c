@@ -29,6 +29,8 @@
 #include "radio/radio_keys.h"
 #include "dmr/dmr_emergency.h"	// the emergency tone (Settings > Sound); stubs without CONFIG_DMR_EMERGENCY
 #include "hal_time.h"
+#include "hal_air.h"		// KE0TSE digital tuning
+#include "air/air_softmodem.h"
 #include "config.h"
 #if CONFIG_HOSTLINK
 #include "hostlink/hostlink.h"
@@ -84,6 +86,12 @@ _Static_assert(CODEPLUG_CONTACTS_MAX <= 0x7FF, "the crash report's target doesn'
 uint32_t ui_svc_feat_storage(void)
 {
 	return UI_FEAT_SAVE_CHANNEL | UI_FEAT_FACTORY_RESET;
+}
+
+// A signed setting's clamp (KE0TSE digital tuning's adjustments)
+static int32_t clamp_signed(int32_t v, int32_t lo, int32_t hi)
+{
+	return v < lo ? lo : v > hi ? hi : v;
 }
 
 static uint16_t clamp16(int32_t v, int32_t lo, int32_t hi)
@@ -312,6 +320,39 @@ static __attribute__((noinline)) int32_t setting_get_flash(uint8_t id)
 	case UI_SET_P25_TX_DEV: {
 		uint8_t pct = SETTINGS_FIELD(p25_tx_dev);
 		return pct >= 80 && pct <= 130 ? pct : 100;
+	}
+	// KE0TSE digital tuning (settings.h): anything out of range, 0 and SETTINGS_UNSET8 included, reads as the default
+	case UI_SET_TX_DEV_NXDN:
+	case UI_SET_TX_DEV_YSF:
+	case UI_SET_TX_DEV_DSTAR: {
+		uint8_t pct = id == UI_SET_TX_DEV_NXDN ? SETTINGS_FIELD(tx_dev_nxdn) :
+			      id == UI_SET_TX_DEV_YSF ? SETTINGS_FIELD(tx_dev_ysf) : SETTINGS_FIELD(tx_dev_dstar);
+		return pct >= AIR_TX_DEV_MIN && pct <= AIR_TX_DEV_MAX ? pct : 100;
+	}
+	case UI_SET_RX_SYNC_P25:
+	case UI_SET_RX_SYNC_NXDN:
+	case UI_SET_RX_SYNC_YSF:
+	case UI_SET_RX_SYNC_DSTAR: {
+		int v = (int)SETTINGS_FIELD(rx_sync[id - UI_SET_RX_SYNC_P25]) - SETTINGS_TUNE_BIAS;
+		return v >= AIR_RX_SYNC_ADJ_MIN && v <= AIR_RX_SYNC_ADJ_MAX ? v : 0;
+	}
+	case UI_SET_RX_HOLD_P25:
+	case UI_SET_RX_HOLD_NXDN:
+	case UI_SET_RX_HOLD_YSF:
+	case UI_SET_RX_HOLD_DSTAR: {
+		int v = (int)SETTINGS_FIELD(rx_hold[id - UI_SET_RX_HOLD_P25]) - SETTINGS_TUNE_BIAS;
+		return v >= AIR_RX_HOLD_ADJ_MIN && v <= AIR_RX_HOLD_ADJ_MAX ? v : 0;
+	}
+	case UI_SET_RX_TRACK: {
+		uint8_t t = SETTINGS_FIELD(rx_track);
+		return t >= AIR_RX_TRACK_MIN && t <= AIR_RX_TRACK_MAX ? t : AIR_RX_TRACK_DEFAULT;
+	}
+	case UI_SET_RX_EQ:
+	case UI_SET_RX_TONE_REMOVAL: {
+		uint8_t off = SETTINGS_FIELD(rx_adapt_off);
+		if (off == SETTINGS_UNSET8)
+			off = 0;
+		return id == UI_SET_RX_EQ ? !(off & AIR_RX_EQ) : !(off & (AIR_RX_TONE | AIR_RX_DCS));
 	}
 #if CONFIG_DSTAR
 	case UI_SET_DSTAR_TX_EQ:
@@ -682,6 +723,54 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 		st->p25_tx_dev = (uint8_t)clamp16(value, 80, 130);
 		settings_end(hal_millis());
 		return true;
+	// KE0TSE digital tuning
+	case UI_SET_TX_DEV_NXDN:
+	case UI_SET_TX_DEV_YSF:
+	case UI_SET_TX_DEV_DSTAR: {
+		uint8_t pct = (uint8_t)clamp16(value, AIR_TX_DEV_MIN, AIR_TX_DEV_MAX);
+		st = settings_begin();
+		if (id == UI_SET_TX_DEV_NXDN)
+			st->tx_dev_nxdn = pct;
+		else if (id == UI_SET_TX_DEV_YSF)
+			st->tx_dev_ysf = pct;
+		else
+			st->tx_dev_dstar = pct;
+		settings_end(hal_millis());
+		return true;
+	}
+	case UI_SET_RX_SYNC_P25:
+	case UI_SET_RX_SYNC_NXDN:
+	case UI_SET_RX_SYNC_YSF:
+	case UI_SET_RX_SYNC_DSTAR:
+		st = settings_begin();
+		st->rx_sync[id - UI_SET_RX_SYNC_P25] =
+			(uint8_t)(clamp_signed(value, AIR_RX_SYNC_ADJ_MIN, AIR_RX_SYNC_ADJ_MAX) + SETTINGS_TUNE_BIAS);
+		settings_end(hal_millis());
+		return true;
+	case UI_SET_RX_HOLD_P25:
+	case UI_SET_RX_HOLD_NXDN:
+	case UI_SET_RX_HOLD_YSF:
+	case UI_SET_RX_HOLD_DSTAR:
+		st = settings_begin();
+		st->rx_hold[id - UI_SET_RX_HOLD_P25] =
+			(uint8_t)(clamp_signed(value, AIR_RX_HOLD_ADJ_MIN, AIR_RX_HOLD_ADJ_MAX) + SETTINGS_TUNE_BIAS);
+		settings_end(hal_millis());
+		return true;
+	case UI_SET_RX_TRACK:
+		st = settings_begin();
+		st->rx_track = (uint8_t)clamp16(value, AIR_RX_TRACK_MIN, AIR_RX_TRACK_MAX);
+		settings_end(hal_millis());
+		return true;
+	case UI_SET_RX_EQ:
+	case UI_SET_RX_TONE_REMOVAL: {
+		uint8_t bits = id == UI_SET_RX_EQ ? AIR_RX_EQ : (AIR_RX_TONE | AIR_RX_DCS);
+		st = settings_begin();
+		if (st->rx_adapt_off == SETTINGS_UNSET8)
+			st->rx_adapt_off = 0;
+		st->rx_adapt_off = (uint8_t)(value ? st->rx_adapt_off & ~bits : st->rx_adapt_off | bits);
+		settings_end(hal_millis());
+		return true;
+	}
 #if CONFIG_DSTAR
 	case UI_SET_DSTAR_TX_EQ:
 		st = settings_begin();

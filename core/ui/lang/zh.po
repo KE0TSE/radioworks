@@ -4600,11 +4600,6 @@ msgid "Receive sensitivity"
 msgstr "接收灵敏度"
 
 #: core/ui/ui_menus.c
-msgctxt "SET_LABEL_P25_TX_DEV"
-msgid "P25 TX deviation %"
-msgstr "P25 发射频偏 %"
-
-#: core/ui/ui_menus.c
 msgctxt "SET_LABEL_AUTO_LOCK"
 msgid "Auto lock"
 msgstr "自动锁键"
@@ -4810,6 +4805,106 @@ msgid "Freq trim"
 msgstr "频率微调"
 
 #: core/ui/ui_menus.c
+msgctxt "TUNE_VALUE_FASTEST"
+msgid "Fastest"
+msgstr "最快"
+
+#: core/ui/ui_menus.c
+msgctxt "TUNE_VALUE_FAST"
+msgid "Fast"
+msgstr "快"
+
+#: core/ui/ui_menus.c
+msgctxt "TUNE_VALUE_SLOW"
+msgid "Slow"
+msgstr "低速"
+
+#: core/ui/ui_menus.c
+msgctxt "TUNE_VALUE_SLOWEST"
+msgid "Slowest"
+msgstr "最低速"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_P25_TX_DEV"
+msgid "P25 TX deviation %"
+msgstr "P25 发射频偏 %"
+
+#: core/ui/ui_menus.c
+msgctxt "TUNE_LABEL_NXDN_TX_DEV"
+msgid "NXDN TX deviation %"
+msgstr "NXDN 发射频偏 %"
+
+#: core/ui/ui_menus.c
+msgctxt "TUNE_LABEL_YSF_TX_DEV"
+msgid "YSF TX deviation %"
+msgstr "YSF 发射频偏 %"
+
+#: core/ui/ui_menus.c
+msgctxt "TUNE_LABEL_DSTAR_TX_DEV"
+msgid "D-STAR TX deviation %"
+msgstr "D-STAR 发射频偏 %"
+
+#: core/ui/ui_menus.c
+msgctxt "TUNE_LABEL_P25_SYNC"
+msgid "P25 sync errors"
+msgstr "P25 同步容差"
+
+#: core/ui/ui_menus.c
+msgctxt "TUNE_LABEL_P25_HOLD"
+msgid "P25 fade hold"
+msgstr "P25 中断保持"
+
+#: core/ui/ui_menus.c
+msgctxt "TUNE_LABEL_NXDN_SYNC"
+msgid "NXDN sync errors"
+msgstr "NXDN 同步容差"
+
+#: core/ui/ui_menus.c
+msgctxt "TUNE_LABEL_NXDN_HOLD"
+msgid "NXDN fade hold"
+msgstr "NXDN 中断保持"
+
+#: core/ui/ui_menus.c
+msgctxt "TUNE_LABEL_YSF_SYNC"
+msgid "YSF sync errors"
+msgstr "YSF 同步容差"
+
+#: core/ui/ui_menus.c
+msgctxt "TUNE_LABEL_YSF_HOLD"
+msgid "YSF fade hold"
+msgstr "YSF 中断保持"
+
+#: core/ui/ui_menus.c
+msgctxt "TUNE_LABEL_DSTAR_SYNC"
+msgid "D-STAR sync errors"
+msgstr "D-STAR 同步容差"
+
+#: core/ui/ui_menus.c
+msgctxt "TUNE_LABEL_DSTAR_HOLD"
+msgid "D-STAR fade hold"
+msgstr "D-STAR 中断保持"
+
+#: core/ui/ui_menus.c
+msgctxt "TUNE_LABEL_LEVEL_TRACKING"
+msgid "Level tracking"
+msgstr "电平跟踪"
+
+#: core/ui/ui_menus.c
+msgctxt "TUNE_LABEL_EQUALIZER"
+msgid "Equalizer"
+msgstr "均衡器"
+
+#: core/ui/ui_menus.c
+msgctxt "TUNE_LABEL_TONE_REMOVAL"
+msgid "CTCSS/DCS removal"
+msgstr "消除 CTCSS/DCS"
+
+#: core/ui/ui_menus.c
+msgctxt "TUNE_ROW_RESET"
+msgid "Reset to defaults"
+msgstr "恢复默认值"
+
+#: core/ui/ui_menus.c
 msgctxt "SET_ROW_SOUND"
 msgid "Sound"
 msgstr "声音"
@@ -4868,6 +4963,11 @@ msgstr "我的电台"
 msgctxt "SET_ROW_DSTAR"
 msgid "D-STAR"
 msgstr "D-STAR"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_ROW_DIGITAL_TUNING"
+msgid "Digital tuning"
+msgstr "数字调校"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_ROW_SIGNALING_TONES"
@@ -5053,6 +5153,11 @@ msgstr "DMR 定位：本版本无"
 msgctxt "WHY_DIAGNOSTICS_NOT_IN_BUILD"
 msgid "Diagnostics: not in this build"
 msgstr "诊断：本版本无"
+
+#: core/ui/ui_menus.c
+msgctxt "TUNE_TOAST_RESET"
+msgid "Digital tuning set to defaults"
+msgstr "数字调校已恢复默认"
 
 #: core/ui/ui_menus.c
 msgctxt "GPS_POSITION_SAVED"

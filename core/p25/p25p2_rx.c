@@ -312,6 +312,7 @@ const air_mode_t p25p2_air_mode = {
 		.timing = AIR_TIMING_CONTINUOUS,
 		.bw = RADIO_BW_12K5,
 		.sync_any_syms = 3 * P25P2_BURST_SYMS,	// S-ISCHs are at most three bursts apart
+		.tune = AIR_TUNE_P25,		// KE0TSE digital tuning (hal_air.h): receive only
 		.nsyncs = 2,
 		.sync = {
 			{

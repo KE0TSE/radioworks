@@ -436,6 +436,13 @@ static const flow_t flows[] = {
 	{ "D-STAR last heard: nobody yet", "dstar ok 7 0 back down ok", "ok", "screen=dstar-rx shows=--", 1, false },
 	{ "D-STAR home: the caller and the message", "dstar dlmode:dstar", "dstarcall:N0CALL,Hello_from_Denver",
 	  "screen=home mode=dstar shows=N0CALL shows=Hello_from_Denver hides=No_tone", 0, false },
+#if CONFIG_AIR
+	// KE0TSE Settings > Digital tuning, after D-STAR: each mode's TX deviation and receive tuning, and a reset
+	{ "Digital tuning open", "dstar", "ok 7 0 back down down ok",
+	  "screen=group shows=P25_TX_deviation_% shows=NXDN_TX_deviation_% shows=100", 7, false },
+	{ "Digital tuning reset", "dstar ok 7 0 back down down ok", "up ok",
+	  "screen=group toast=Digital_tuning_set_to_defaults", 2, true },
+#endif
 #endif
 	// An own ID typed in P25 past NXDN's range is kept when the Mode row makes the channel NXDN: Save refuses it
 	{ "E Mode: NXDN with an ID past 65519 not saved",
@@ -1919,8 +1926,11 @@ static const flow_t flows_f[] = {
 	  "writes=1 toast=Saved_channel_3", 1, true },
 #endif
 	// No programmable keys: the Keys group ends at its three general rows (ui.md 3.1)
-	// Settings > Keys counted up from the bottom: one row more where the build has the D-STAR group
-#if CONFIG_DSTAR
+	// Settings > Keys counted up from the bottom: one row more where the build has the D-STAR group, and one for Digital
+	// tuning (KE0TSE) where it has a software-decoded mode
+#if CONFIG_DSTAR && CONFIG_AIR
+#define FEW_KEYS_UP	"up up up up up up up up"
+#elif CONFIG_DSTAR || CONFIG_AIR
 #define FEW_KEYS_UP	"up up up up up up up"
 #else
 #define FEW_KEYS_UP	"up up up up up up"

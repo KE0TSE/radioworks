@@ -679,6 +679,53 @@ static void testTx(void)
 		}
 }
 
+
+// KE0TSE digital tuning: a mode's sync errors (air_rx_sync_adj) move the errors a sync may carry, within 0 and a
+// quarter of its symbols; its fade hold (air_rx_hold_adj) the frames lock holds without one, at least 1
+static uint16_t tuned_frames(uint8_t sync_errs, int8_t adj)
+{
+	mode_p25ish();
+	mode.profile.tune = AIR_TUNE_NXDN;
+	st_reset();
+	st_random(80);
+	uint32_t at = st_frames(4, 200);
+	for (uint16_t f = 0; f < 4; f++)
+		for (uint8_t e = 0; e < sync_errs; e++)
+			st_sym[at + 200u * f + 3u * e] ^= 2;	// the sign of symbols 0, 3, 6...
+	st_random(100);
+	air_rx_sync_adj[AIR_TUNE_NXDN] = adj;
+	begin(200, true);
+	feed(0, st_n, 0, &HARD);
+	air_rx_sync_adj[AIR_TUNE_NXDN] = 0;
+	return nseen;
+}
+
+static void testTuning(void)
+{
+	CHECK(tuned_frames(4, 0) == 4, "4 errors at 4: %u", tuned_frames(4, 0));
+	CHECK(tuned_frames(5, 0) == 0, "5 errors at 4: %u", tuned_frames(5, 0));
+	CHECK(tuned_frames(5, 2) == 4, "5 errors at 6: %u", tuned_frames(5, 2));
+	CHECK(tuned_frames(6, 2) == 4, "6 errors at 6: %u", tuned_frames(6, 2));
+	CHECK(tuned_frames(7, 2) == 0, "7 errors at 6: %u", tuned_frames(7, 2));
+	CHECK(tuned_frames(3, -2) == 0, "3 errors at 2: %u", tuned_frames(3, -2));
+	CHECK(tuned_frames(2, -2) == 4, "2 errors at 2: %u", tuned_frames(2, -2));
+	air_rx_sync_adj[AIR_TUNE_P25] = 2;	// another mode's: no change
+	CHECK(tuned_frames(5, 0) == 0, "P25's adjustment on NXDN");
+	air_rx_sync_adj[AIR_TUNE_P25] = 0;
+
+	mode_p25ish();
+	mode.lost_frames = 2;
+	mode.profile.tune = AIR_TUNE_YSF;
+	CHECK(air_mode_lost_frames(&mode) == 2, "hold as built");
+	air_rx_hold_adj[AIR_TUNE_YSF] = 6;
+	CHECK(air_mode_lost_frames(&mode) == 8, "hold +6");
+	air_rx_hold_adj[AIR_TUNE_YSF] = -2;
+	CHECK(air_mode_lost_frames(&mode) == 1, "hold held at 1");
+	mode.profile.tune = AIR_TUNE_NONE;
+	CHECK(air_mode_lost_frames(&mode) == 2, "untagged: as built");
+	air_rx_hold_adj[AIR_TUNE_YSF] = 0;
+}
+
 int main(void)
 {
 	testFixedFrames();
@@ -695,6 +742,7 @@ int main(void)
 	testNoise();
 	testFuzz();
 	testTx();
+	testTuning();
 	printf("airFramerTest: %d checks, %d failed\n", checks, failures);
 	return failures ? 1 : 0;
 }
