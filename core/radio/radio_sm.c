@@ -43,6 +43,7 @@
 #include "radio/spk_aux.h"
 #include "radio/sigtone.h"
 #include "radio/vibe.h"	// vibe_t (vibe_play only with CONFIG_VIBRATE)
+#include "radio/scope.h"	// KE0TSE the spectrum scope
 #include "radio/tx_limit.h"	// the test TX limit (radio-features.md 3.1)
 #if CONFIG_PAGER || CONFIG_MDC
 #include "radio/fm_audio.h"	// the FM receiver's audio for the pager and the MDC decoder (paging.md 2.2)
@@ -1350,6 +1351,9 @@ static void end_reception(radio_sm_t *sm, uint32_t now_ms)
 static void dmr_begin(radio_sm_t *sm);
 #if CONFIG_FREQ_SEARCH
 static void fsearch_request(radio_sm_t *sm, const radio_req_t *req, bool busy, uint32_t now_ms);
+#if CONFIG_SPECTRUM_SCOPE
+static void scope_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms);
+#endif
 #endif
 static void dmr_end(radio_sm_t *sm);
 #if CONFIG_AIR
@@ -11915,6 +11919,9 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 #if CONFIG_FREQ_SEARCH
 	case RREQ_FREQ_SEARCH: fsearch_request(sm, req, busy, now_ms); break;
 #endif
+#if CONFIG_SPECTRUM_SCOPE
+	case RREQ_SCOPE: scope_request(sm, req, now_ms); break;
+#endif
 #if CONFIG_DMR
 	case RREQ_REPLY_CANCEL:
 		dmr_call_reply_cancel();
@@ -12247,6 +12254,11 @@ static bool save_allowed(const radio_sm_t *sm, uint32_t now_ms)
 #if CONFIG_VOX
 	if (sm->set.vox != RADIO_VOX_OFF) {
 		return false;	// VOX listens to the microphone; keep the radio fully awake
+	}
+#endif
+#if CONFIG_SPECTRUM_SCOPE
+	if (sm->scope_on) {
+		return false;	// the scope sweeps the receiver
 	}
 #endif
 	return now_ms - sm->activity_ms >= (uint32_t)sm->set.rx_save_idle_s * 1000u;
@@ -13255,6 +13267,81 @@ static void fsearch_service(radio_sm_t *sm, uint32_t now_ms)
 }
 #endif
 
+#if CONFIG_SPECTRUM_SCOPE
+// ---- KE0TSE the spectrum scope (radio/scope.h, radio-features.md 2.4) ----
+
+// The receiver back on its channel after a batch of points
+static void scope_home(radio_sm_t *sm, uint32_t now_ms)
+{
+	if (sm->scope_away) {
+		board.radio->scope_end();
+		sm->scope_away = false;
+		sm->scope_back_ms = now_ms;
+		sm->scope_listened = false;
+	}
+}
+
+static void scope_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
+{
+	if (req->arg != 0 && board.radio->scope_rssi != NULL && board.radio->scope_end != NULL) {
+		scope_cfg_t want = radio_scope_want;
+		scope_begin(&radio_scope, &want);
+		sm->scope_on = true;
+		sm->scope_listened = false;
+		sm->scope_back_ms = now_ms - SCAN_SETTLE_MS;
+	} else {
+		scope_home(sm, now_ms);
+		sm->scope_on = false;
+	}
+}
+
+// The scope's part of a poll. True: it had the receiver this poll (a batch of points, or the readings after one still
+// settling), so the squelch, scan and the rest skip it. It sweeps only an idle receiver: a signal heard, PTT, a scan,
+// dual watch, the frequency search, a hotspot or broadcast FM pause it on the channel. Listen: one poll back on the
+// channel between batches, so a signal there opens the squelch and pauses the sweep
+static bool scope_poll(radio_sm_t *sm, bool own_rx, uint32_t now_ms)
+{
+	if (!sm->scope_on) {
+		return false;
+	}
+	bool idle = own_rx && !sm->ptt && !sm->hotspot && !BENCH_HELD(sm) && sm->view.state == RS_IDLE && !sm->view.monitor &&
+		    !sm->view.bcast && !dual_running(sm);
+#if CONFIG_SCAN
+	idle = idle && !scan_on(&sm->scan);
+#endif
+#if CONFIG_FREQ_SEARCH
+	idle = idle && sm->fsearch.state == FS_OFF;
+#endif
+	if (!idle || scope_point_hz(&radio_scope) == 0) {
+		scope_home(sm, now_ms);
+		return false;
+	}
+	if (radio_scope.cfg.listen && !sm->scope_away) {
+		if (now_ms - sm->scope_back_ms < SCAN_SETTLE_MS) {
+			return true;	// back on the channel: its readings settle first
+		}
+		if (!sm->scope_listened) {
+			sm->scope_listened = true;
+			return false;	// one poll on the channel: the squelch can open
+		}
+	}
+	scope_cfg_t want = radio_scope_want;
+	for (uint8_t n = scope_batch(&radio_scope.cfg); n > 0; n--) {
+		uint32_t hz = scope_point_hz(&radio_scope);
+		int16_t dbm = board_in_band(hz, false) ? board.radio->scope_rssi(hz, radio_scope.cfg.dwell_us) : INT16_MIN;
+		sm->scope_away = true;
+		if (scope_put(&radio_scope, dbm, &want)) {
+			break;		// a sweep ended: the next may be another band
+		}
+	}
+	radio_scope.seq++;
+	if (radio_scope.cfg.listen) {
+		scope_home(sm, now_ms);
+	}
+	return true;
+}
+#endif
+
 void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms)
 {
 #if CONFIG_RSSI_GRAPH
@@ -13338,6 +13425,12 @@ void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms)
 	if (sm->air_bench) {
 		outputs(sm);
 		return;		// the bench has the modem: no squelch, scan or time-out here (bench_tick caps a keying)
+	}
+#endif
+#if CONFIG_SPECTRUM_SCOPE
+	if (scope_poll(sm, own_rx, now_ms)) {
+		outputs(sm);
+		return;		// the scope has the receiver: no squelch, scan or time-out here
 	}
 #endif
 #if CONFIG_BCAST_FM

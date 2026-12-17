@@ -74,6 +74,9 @@ typedef enum {
 #if CONFIG_RSSI_GRAPH
 	SCR_RSSI_GRAPH,			// Tools > RSSI graph (DM32-nxdn-p25)
 #endif
+#if CONFIG_SPECTRUM_SCOPE
+	SCR_SCOPE,			// KE0TSE Tools > Spectrum scope
+#endif
 	SCR_COUNT
 } ui_scr_t;
 
@@ -143,7 +146,8 @@ typedef struct {
 	bool (*key)(const input_event_t *ev);		// screen keys before the list's own (true: used)
 	void (*draw)(void);				// own drawing instead of the list
 	void (*enter)(void);				// on push
-#if CONFIG_BACKLIGHT_TEST || CONFIG_SATELLITE_TLE || CONFIG_BCAST_FM || CONFIG_APRS_MAP || CONFIG_FREQ_SEARCH
+#if CONFIG_BACKLIGHT_TEST || CONFIG_SATELLITE_TLE || CONFIG_BCAST_FM || CONFIG_APRS_MAP || CONFIG_FREQ_SEARCH || \
+    CONFIG_SPECTRUM_SCOPE
 	void (*leave)(void);				// on leaving the stack (BACK, Home, replaced)
 #endif
 	const ui_filter_def_t *filter;			// SF_FILTER: the rows before filtering (NULL: not a filtered list)
@@ -174,6 +178,11 @@ const radio_view_t *ui_view(void);
 extern const ui_scr_def_t ui_rssi_graph_screen;
 void ui_rssi_reset(void);
 void ui_rssi_tick(const radio_view_t *v, uint32_t now_ms);
+#endif
+#if CONFIG_SPECTRUM_SCOPE
+extern const ui_scr_def_t ui_scope_screen;
+void ui_scope_reset(void);
+void ui_scope_tick(const radio_view_t *v);
 #endif
 ui_frame_t *ui_frame(void);
 uint8_t ui_depth(void);

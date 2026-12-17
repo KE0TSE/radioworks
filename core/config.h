@@ -493,6 +493,10 @@
 #ifndef CONFIG_RSSI_GRAPH
 #define CONFIG_RSSI_GRAPH		0
 #endif
+// KE0TSE Tools > Spectrum scope (core/radio/scope.c, core/ui/ui_scope.c)
+#ifndef CONFIG_SPECTRUM_SCOPE
+#define CONFIG_SPECTRUM_SCOPE		0
+#endif
 #ifndef CONFIG_NET_KISS
 #define CONFIG_NET_KISS			(CONFIG_NET_TCP && CONFIG_APRS_AFSK)
 #endif

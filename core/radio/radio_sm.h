@@ -235,6 +235,9 @@ typedef enum {
 #if CONFIG_FREQ_SEARCH
 	RREQ_FREQ_SEARCH,	// the frequency search: arg radio_fsearch_cmd_t (radio.h)
 #endif
+#if CONFIG_SPECTRUM_SCOPE
+	RREQ_SCOPE,		// KE0TSE the spectrum scope: arg 1 start (from radio_scope_want), 0 stop
+#endif
 	// New request types go above
 
 	RREQ_COUNT		// KEEP LAST: sizes req_flags[] (radio_sm.c)
@@ -532,6 +535,14 @@ typedef struct {
 	bool fs_origin_vfo;
 	uint16_t fs_origin_pos;
 	channel_t fs_origin_vfo_ch;
+#endif
+#if CONFIG_SPECTRUM_SCOPE
+	// KE0TSE the spectrum scope (radio/scope.h): on, the receiver away on a swept point, when it came back to the
+	// channel (listen: the readings settle before the squelch is read), and whether a poll has listened since
+	bool scope_on;
+	bool scope_away;
+	bool scope_listened;
+	uint32_t scope_back_ms;
 #endif
 	batt_t batt;
 	uint32_t batt_ms;		// last battery reading

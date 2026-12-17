@@ -4012,6 +4012,11 @@ msgctxt "TOOLS_ROW_SHARES_RECEIVED"
 msgid "Zones/Chs Received"
 msgstr "Zone/Can. ricevuti"
 
+#: core/ui/ui_menus.c core/ui/ui_scope.c
+msgctxt "SCOPE_TITLE"
+msgid "Spectrum scope"
+msgstr "Analizzatore di spettro"
+
 #: core/ui/ui_menus.c core/ui/ui_rooms.c
 msgctxt "WX_TITLE"
 msgid "Rooms"
@@ -4036,6 +4041,11 @@ msgstr "Rete"
 msgctxt "TOOLS_VALUE_USB_SERIAL"
 msgid "Serial"
 msgstr "Seriale"
+
+#: core/ui/ui_menus.c
+msgctxt "SCOPE_TOAST_NONE"
+msgid "This radio doesn't have the spectrum scope"
+msgstr "Questa radio non ha l'analizzatore di spettro"
 
 #: core/ui/ui_menus.c
 msgctxt "WHY_FSEARCH_NOT_HERE"
@@ -5641,6 +5651,31 @@ msgstr "Tracciamento non fermato"
 msgctxt "SATELLITE_TOAST_STOPPED"
 msgid "Tracking stopped"
 msgstr "Tracciamento fermato"
+
+#: core/ui/ui_scope.c
+msgctxt "SCOPE_VALUE_HOLD"
+msgid "Hold"
+msgstr "Picchi"
+
+#: core/ui/ui_scope.c
+msgctxt "SCOPE_VALUE_LISTEN"
+msgid "Listen"
+msgstr "Ascolto"
+
+#: core/ui/ui_scope.c
+msgctxt "SCOPE_HINT"
+msgid "Up/Dn Zoom  OK Hold"
+msgstr "Su/Giù Zoom  OK Picchi"
+
+#: core/ui/ui_scope.c
+msgctxt "SCOPE_TOAST_LISTEN_ON"
+msgid "The scope pauses when the channel is busy"
+msgstr "L'analizzatore si ferma quando il canale è occupato"
+
+#: core/ui/ui_scope.c
+msgctxt "SCOPE_TOAST_LISTEN_OFF"
+msgid "The scope sweeps without listening"
+msgstr "L'analizzatore scansiona senza ascoltare il canale"
 
 #: core/ui/ui_screens.c
 msgctxt "TOP_CHIP_REPEAT"

@@ -170,6 +170,9 @@ static uint8_t vol_step = RADIO_VOLUME_DEFAULT;
 static bool vol_muted;
 #endif
 static bool asleep;		// the receiver is powered down between listen windows (rx_sleep)
+#if CONFIG_SPECTRUM_SCOPE
+static bool scoped;		// KE0TSE: the synthesizer is on a spectrum scope point, not rx_hz (scope_rssi)
+#endif
 static bool aprs_listen;	// APRS takes the HR_C7000's FM audio (aprs_listen_route)
 static bool afsk_tx;		// APRS tones play through the prompt FIFO into the modulator (afsk_tx_route)
 
@@ -691,6 +694,10 @@ static bool rx_tune(uint32_t hz, radio_bw_t bw, const subtone_t *tone, bool am, 
 	}
 	dmr_disarm();	// a retune ends DMR TX (the hotspot's rx() disarms too)
 	bool back = keep && mode == RADIO_MODE_DMR && have_rx && hz == rx_hz && !asleep;
+#if CONFIG_SPECTRUM_SCOPE
+	back = back && !scoped;	// a scope point left the synthesizer elsewhere: tune in full
+	scoped = false;
+#endif
 	wake();
 	fm_key_down();
 	pa_off();
@@ -1011,6 +1018,41 @@ static bool tx_dtmf(char digit)
 }
 #endif
 
+#if CONFIG_SPECTRUM_SCOPE
+// KE0TSE the spectrum scope (hal_radio_t.scope_rssi, radio/scope.h): the synthesizer alone to the point, the receive
+// state again (fd6818_set_freq leaves the chip idle) and the LNA of the point's band, the level read after the settle
+// as status() reads it. The filter, tone, audio path and squelch stay as rx() set them; the speaker is off (the core
+// sweeps only with the squelch closed). Never while transmitting or asleep
+static int16_t scope_rssi(uint32_t hz, uint16_t settle_us)
+{
+	if (transmitting || asleep || !have_rx || !board_in_band(hz, false)) {
+		return INT16_MIN;
+	}
+	dmr_disarm();
+	scoped = true;
+	lna(hz, true);
+	fd6818_set_freq(&fd, synth_hz(hz));
+	fd6818_set_gain_full(&fd, hz >= GAIN_FULL_FROM_HZ);
+	fd6818_set_state(&fd, FD6818_STATE_RX);
+	hal_delay_us(settle_us);
+	uint16_t r67 = fd6818_read(&fd, FD_REG_RSSI);
+	int16_t dbm = fd6818_rssi_dbm(r67);
+	if (fd.gain_full) {
+		dbm -= GAIN_FULL_DB;
+	}
+	return dbm;
+}
+
+// Back on the channel: a full tune (rx_tune clears scoped). While transmitting the TX path owns the synthesizer, and
+// the tune at its end is a full one while scoped is set
+static void scope_end(void)
+{
+	if (scoped && !transmitting) {
+		retune(false);
+	}
+}
+#endif
+
 static void status(radio_status_t *st)
 {
 	uint16_t r67 = fd6818_read(&fd, FD_REG_RSSI);
@@ -1309,6 +1351,10 @@ const hal_radio_t dm32_radio = {
 	.tx_drive_top = tx_drive_top,
 	.tx_drive_now = tx_drive_now,
 	.fm_squelch_min_close_polls = 2,	// one FD6818 noise spike doesn't cut FM voice (DM32-nxdn-p25)
+#if CONFIG_SPECTRUM_SCOPE
+	.scope_rssi = scope_rssi,
+	.scope_end = scope_end,
+#endif
 };
 
 // The shared PTT line's gate trusts no new press while this is set (drivers/input/sharedptt)

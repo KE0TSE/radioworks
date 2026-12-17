@@ -87,6 +87,19 @@ static const flow_t flows[] = {
 	  "screen=fsearch fsearch=1 dual=0", 4, false },
 	{ "Frequency search: dual watch back after it", "quick 7", "ok 6 0 wait:3000 back wait:1500", "fsearch=0 dual=1", 6, false },
 #endif
+#if CONFIG_SPECTRUM_SCOPE
+	// KE0TSE Tools > Spectrum scope, before Rooms and the RSSI graph: the sweep's peak, zoom, peak hold, listen
+	{ "Spectrum scope from Tools", "rssi:-61", "ok 6 up up up ok", "screen=scope shows=12.5k shows=-61 shows=-130", 6,
+	  false },
+	{ "Spectrum scope zooms out with Up", "rssi:-61 ok 6 up up up ok", "up up", "screen=scope shows=50k hides=12.5k", 2,
+	  false },
+	{ "Spectrum scope reference level with 2 and 8", "rssi:-61 ok 6 up up up ok", "2 2 8", "screen=scope shows=-30", 3,
+	  false },
+	{ "Spectrum scope peak hold with OK", "rssi:-61 ok 6 up up up ok", "ok", "screen=scope shows=Hold", 1, false },
+	{ "Spectrum scope listen with 0", "rssi:-61 ok 6 up up up ok", "0 expect:toast=The_scope_pauses_when_the_channel_is_busy wait:5000",
+	  "screen=scope shows=Listen", 1, false },
+	{ "Spectrum scope exits with Back", "ok 6 up up up ok", "back", "screen=tools", 1, false },
+#endif
 #if CONFIG_SATELLITE_TLE
 #if CONFIG_RSSI_GRAPH
 	{ "RSSI graph from Tools", "", "ok 6 up ok rssi:-113 expect:screen=rssi-graph expect:shows=-113 up ok rssi:-72",

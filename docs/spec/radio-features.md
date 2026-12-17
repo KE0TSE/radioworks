@@ -269,6 +269,39 @@ tone squelch locking 0.27 s after the tone was set.
 - Carriers at the band edges and on 12.5 kHz channels; a handheld keyed briefly; DMR and other digital carriers.
 - Each other board: whether its chip has a counter and a tone readout, or only the sweep levels.
 
+### 2.4 Spectrum scope (CONFIG_SPECTRUM_SCOPE)
+
+Tools > Spectrum scope shows the receiver's level across the frequencies around a center, one column a frequency
+step. Receive only. Which radios have it: [feature-matrix.md](../feature-matrix.md).
+
+**What a board provides.** Two optional calls in `hal_radio_t` (NULL: no scope, and Tools shows the row dimmed):
+
+| Call | What it does |
+|---|---|
+| `scope_rssi(hz, settle_us)` | Moves the receiver's synthesizer alone to `hz` (no filter, tone or audio change), waits `settle_us` and returns the level in dBm as `status()` reads it; `INT16_MIN` for a frequency the receiver can't tune. Refused while transmitting or asleep |
+| `scope_end()` | Puts the receiver back where `rx()` left it. While transmitting it does nothing, and the board's next tune after the transmission is a full one |
+
+**The sweep** (`core/radio/scope.c`). The UI writes what it wants into `radio_scope_want` (center, step, bins, dwell,
+listen) and sends `RREQ_SCOPE`. Each sweep starts from a copy of it, so a change counts from the next sweep; a new
+center, step or bin count clears the levels. `radio_scope.level[]` holds dBm + 160 for each bin (0: no reading) and
+`seq` moves on each batch.
+
+| | |
+|---|---|
+| Bins | 16-128 (one a pixel column of the graph) |
+| Step | 1 kHz - 1 MHz |
+| Dwell | 0.3-10 ms a point; a poll sweeps about 12 ms of points (`SCOPE_BATCH_US`), at least one |
+| When | Only an idle receiver: squelch closed, no PTT, monitor, scan, dual watch, frequency search, hotspot or broadcast FM. Otherwise the receiver goes back to its channel and the sweep waits |
+| Listen off | The poll belongs to the scope: no squelch, scan or time-out reading. The receiver stays on swept points between polls |
+| Listen on | The receiver goes back to the channel after each batch, its readings settle (`SCAN_SETTLE_MS`), and one poll reads the squelch. A signal there opens it and pauses the sweep |
+| Battery saving | Off while the scope runs |
+
+The UI (`core/ui/ui_scope.c`) follows the channel's frequency unless the user moves the center, keeps a peak hold of its
+own, and draws the reference level and range the user picks. Leaving the screen stops the scope.
+
+**Open points, for the bench.** The shortest dwell that still gives a settled level on each chip; whether DMR receive
+must wait longer after the scope ends; the level's accuracy at the band edges.
+
 ## 3. FM transmit extras
 
 ### 3.1 Busy channel lockout and TX inhibit

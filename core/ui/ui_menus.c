@@ -6822,8 +6822,9 @@ static const ui_scr_def_t fs_screen = {
 // tenth row is 0. A zone offer waiting is 0 and comes first, as before the frequency search: it is there only for a
 // while, and its banner and the gallery's tools_zone_offer open it. The frequency search is 0 otherwise, and after the
 // offer, with no key, while one waits (tools_num)
-enum { T_SCAN, T_POSITION, T_HOTSPOT, T_USB_NET, T_SFR, T_ROAM, T_DIAG, T_APRS, T_SATELLITE, T_ZONE_OFFER, T_FREQ_SEARCH, T_ROOMS,
-       T_RSSI_GRAPH, T_COUNT };	// Rooms (YSF) and the RSSI graph: past the tenth row, no number key
+enum { T_SCAN, T_POSITION, T_HOTSPOT, T_USB_NET, T_SFR, T_ROAM, T_DIAG, T_APRS, T_SATELLITE, T_ZONE_OFFER, T_FREQ_SEARCH,
+       T_SCOPE, T_ROOMS, T_RSSI_GRAPH, T_COUNT };	// the spectrum scope, Rooms (YSF) and the RSSI graph: past the tenth row,
+							// no number key
 
 // A tool this build doesn't have is left out of the list
 static bool tool_shown(uint16_t i)
@@ -6834,6 +6835,7 @@ static bool tool_shown(uint16_t i)
 #endif
 	return (i != T_DIAG || CONFIG_DIAG) && i != T_ZONE_OFFER && (i != T_SATELLITE || CONFIG_SATELLITE_TLE) &&
 	       (i != T_FREQ_SEARCH || CONFIG_FREQ_SEARCH) && (i != T_RSSI_GRAPH || CONFIG_RSSI_GRAPH) &&
+	       (i != T_SCOPE || CONFIG_SPECTRUM_SCOPE) &&
 	       (i != T_ROOMS || CONFIG_YSF);
 }
 
@@ -6889,7 +6891,8 @@ static void tools_item(uint16_t row, ui_item_t *it)
 					 TRN(TOOLS_ROW_USB_NETWORK, "USB network"), TRN(TOOLS_ROW_SFR, "Single-freq repeater"),
 					 TRN(TITLE_ROAMING, "Roaming"), TRN(TITLE_DIAGNOSTICS, "Diagnostics"), TRX(WORD_APRS, "APRS"),
 					 TRN(SATELLITE_2, "Satellite"), TRN(TOOLS_ROW_SHARES_RECEIVED, "Zones/Chs Received"),
-					 TRN(TITLE_FREQ_SEARCH, "Frequency search"), TRN(WX_TITLE, "Rooms"),
+					 TRN(TITLE_FREQ_SEARCH, "Frequency search"), TRN(SCOPE_TITLE, "Spectrum scope"),
+					 TRN(WX_TITLE, "Rooms"),
 					 TRN(RSSI_GRAPH_TITLE, "RSSI graph") };
 	uint16_t i = tools_row(row);
 	if (i >= T_COUNT)
@@ -6950,6 +6953,12 @@ static void tools_item(uint16_t row, ui_item_t *it)
 			it->flags |= UI_ITEM_DIM;
 		break;
 #endif
+#if CONFIG_SPECTRUM_SCOPE
+	case T_SCOPE:
+		if (!ui_svc_scope_available())
+			it->flags |= UI_ITEM_DIM;
+		break;
+#endif
 #if CONFIG_YSF
 	case T_ROOMS:
 		if (ui_view()->ch.mode != RADIO_MODE_YSF)
@@ -6987,6 +6996,14 @@ static void tools_select(uint16_t row, bool hold)
 	case T_POSITION: ui_push(CONFIG_GPS_SKY ? SCR_GPS : SCR_INFO, INFO_POSITION); break;
 #if CONFIG_RSSI_GRAPH
 	case T_RSSI_GRAPH: ui_push(SCR_RSSI_GRAPH, 0); break;
+#endif
+#if CONFIG_SPECTRUM_SCOPE
+	case T_SCOPE:
+		if (ui_svc_scope_available())
+			ui_push(SCR_SCOPE, 0);
+		else
+			ui_toast(TR(SCOPE_TOAST_NONE, "This radio doesn't have the spectrum scope"));
+		break;
 #endif
 	case T_HOTSPOT: ui_push(SCR_INFO, INFO_HOTSPOT); break;
 	case T_USB_NET: ui_push(SCR_INFO, INFO_USB_NET); break;
@@ -9181,6 +9198,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
 	[SCR_GPS] = &ui_gps_screen,
 #if CONFIG_RSSI_GRAPH
 	[SCR_RSSI_GRAPH] = &ui_rssi_graph_screen,
+#endif
+#if CONFIG_SPECTRUM_SCOPE
+	[SCR_SCOPE] = &ui_scope_screen,
 #endif
 #endif
 #if CONFIG_SATELLITE_TLE

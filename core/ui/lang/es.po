@@ -4012,6 +4012,11 @@ msgctxt "TOOLS_ROW_SHARES_RECEIVED"
 msgid "Zones/Chs Received"
 msgstr "Zonas/Can recibidos"
 
+#: core/ui/ui_menus.c core/ui/ui_scope.c
+msgctxt "SCOPE_TITLE"
+msgid "Spectrum scope"
+msgstr "Analizador de espectro"
+
 #: core/ui/ui_menus.c core/ui/ui_rooms.c
 msgctxt "WX_TITLE"
 msgid "Rooms"
@@ -4036,6 +4041,11 @@ msgstr "Red"
 msgctxt "TOOLS_VALUE_USB_SERIAL"
 msgid "Serial"
 msgstr "Serie"
+
+#: core/ui/ui_menus.c
+msgctxt "SCOPE_TOAST_NONE"
+msgid "This radio doesn't have the spectrum scope"
+msgstr "Esta radio no tiene analizador de espectro"
 
 #: core/ui/ui_menus.c
 msgctxt "WHY_FSEARCH_NOT_HERE"
@@ -5641,6 +5651,31 @@ msgstr "Seguimiento no detenido"
 msgctxt "SATELLITE_TOAST_STOPPED"
 msgid "Tracking stopped"
 msgstr "Seguimiento detenido"
+
+#: core/ui/ui_scope.c
+msgctxt "SCOPE_VALUE_HOLD"
+msgid "Hold"
+msgstr "Retener"
+
+#: core/ui/ui_scope.c
+msgctxt "SCOPE_VALUE_LISTEN"
+msgid "Listen"
+msgstr "Escuchar"
+
+#: core/ui/ui_scope.c
+msgctxt "SCOPE_HINT"
+msgid "Up/Dn Zoom  OK Hold"
+msgstr "Arr/Ab Zoom  OK Retener"
+
+#: core/ui/ui_scope.c
+msgctxt "SCOPE_TOAST_LISTEN_ON"
+msgid "The scope pauses when the channel is busy"
+msgstr "El analizador se detiene cuando el canal está ocupado"
+
+#: core/ui/ui_scope.c
+msgctxt "SCOPE_TOAST_LISTEN_OFF"
+msgid "The scope sweeps without listening"
+msgstr "El analizador barre sin escuchar el canal"
 
 #: core/ui/ui_screens.c
 msgctxt "TOP_CHIP_REPEAT"

@@ -346,6 +346,13 @@ void ui_svc_freq_search(uint8_t cmd)
 }
 #endif
 
+#if CONFIG_SPECTRUM_SCOPE
+bool ui_svc_scope_available(void) { return board.radio->scope_rssi != NULL && board.radio->scope_end != NULL; }
+void ui_svc_scope(bool on) { radio_req_scope(on); }
+volatile scope_cfg_t *ui_svc_scope_want(void) { return &radio_scope_want; }
+const scope_t *ui_svc_scope_data(void) { return &radio_scope; }
+#endif
+
 #if CONFIG_SCAN
 // The UI only asks for "on" when its copy of view.scan says the radio isn't scanning, so TOGGLE starts the zone
 // scan (or the VFO band scan in the VFO) the way the radio core chooses

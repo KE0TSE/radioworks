@@ -192,6 +192,12 @@ typedef struct {
 	// its fast close too, so one noise spike doesn't cut the voice. Not AM or broadcast FM. From DM32-nxdn-p25
 	// (lyra XE1POC, GPL-3.0-or-later)
 	uint8_t fm_squelch_min_close_polls;
+	// Optional (NULL: no spectrum scope; KE0TSE, radio/scope.h): scope_rssi moves the receiver's synthesizer alone to
+	// hz (no filter, tone or audio change), waits settle_us and returns the level there in dBm, as status() would read
+	// it; INT16_MIN when hz is not a frequency the receiver tunes. scope_end puts the receiver back where rx() left it.
+	// Radio task, receiver idle (squelch closed), never while transmitting
+	int16_t (*scope_rssi)(uint32_t hz, uint16_t settle_us);
+	void (*scope_end)(void);
 } hal_radio_t;
 
 #endif

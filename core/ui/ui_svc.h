@@ -176,6 +176,15 @@ bool ui_svc_voice_ready(void);
 bool ui_svc_freq_search_available(void);
 void ui_svc_freq_search(uint8_t cmd);
 #endif
+#if CONFIG_SPECTRUM_SCOPE
+#include "radio/scope.h"
+// KE0TSE the spectrum scope (radio/scope.h): whether this radio has it; on (sweeps from *ui_svc_scope_want(), changes
+// counting from the next sweep) or off; the levels swept so far
+bool ui_svc_scope_available(void);
+void ui_svc_scope(bool on);
+volatile scope_cfg_t *ui_svc_scope_want(void);
+const scope_t *ui_svc_scope_data(void);
+#endif
 bool ui_svc_scan_skip(void);			// nuisance delete of the channel that stopped the scan
 // The strip's name for the scan list the scan follows (w2wfp.md 18.6), "" for none: the radio view carries the list's
 // number only, so the name is read from the codeplug here, once per list, rather than copied into every view

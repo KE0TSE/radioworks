@@ -953,6 +953,10 @@ void radio_req_scan_dual(uint16_t pos) { post_pair(RREQ_SCAN, RSCAN_DUAL, pos, 0
 #if CONFIG_FREQ_SEARCH
 void radio_req_freq_search(uint8_t cmd) { post(RREQ_FREQ_SEARCH, cmd, 0); }
 #endif
+#if CONFIG_SPECTRUM_SCOPE
+void radio_req_scope(bool on) { post(RREQ_SCOPE, on ? 1 : 0, pdMS_TO_TICKS(50)); }	// a stop must not be lost: the
+// receiver would stay on swept points
+#endif
 bool radio_dtmf_ready(void)
 {
 	return dtmf_ready;

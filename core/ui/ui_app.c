@@ -161,7 +161,8 @@ static void update_focus_target(void)
 		ui_svc_focus_target(0, false);
 }
 
-#if CONFIG_BACKLIGHT_TEST || CONFIG_SATELLITE_TLE || CONFIG_BCAST_FM || CONFIG_APRS_MAP || CONFIG_FREQ_SEARCH
+#if CONFIG_BACKLIGHT_TEST || CONFIG_SATELLITE_TLE || CONFIG_BCAST_FM || CONFIG_APRS_MAP || CONFIG_FREQ_SEARCH || \
+    CONFIG_SPECTRUM_SCOPE
 // Screens from the top down to stack level `from` leave the stack: each runs its leave hook (the backlight tests give
 // the light back)
 static void left(uint8_t from)
@@ -2221,6 +2222,9 @@ void ui_app_init(void)
 #if CONFIG_RSSI_GRAPH
 	ui_rssi_reset();
 #endif
+#if CONFIG_SPECTRUM_SCOPE
+	ui_scope_reset();
+#endif
 #if CONFIG_DMR_ROAMING
 	roams_known = false;
 #endif
@@ -2910,6 +2914,10 @@ __attribute__((noinline)) bool ui_app_tick(const radio_view_t *v, uint32_t now_m
 #if CONFIG_RSSI_GRAPH
 	if (ui_app_rssi_graph_open())
 		ui_rssi_tick(v, now_ms);
+#endif
+#if CONFIG_SPECTRUM_SCOPE
+	if (stack[sp].scr == SCR_SCOPE)
+		ui_scope_tick(v);
 #endif
 #if CONFIG_VOLUME_BAR
 	knob_tick(v);

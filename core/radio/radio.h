@@ -870,6 +870,11 @@ void radio_req_scan_dual(uint16_t pos);		// the current channel (selected) and z
 typedef enum { RFS_STOP, RFS_START, RFS_KEEP } radio_fsearch_cmd_t;
 void radio_req_freq_search(uint8_t cmd);
 #endif
+#if CONFIG_SPECTRUM_SCOPE
+// KE0TSE the spectrum scope (radio/scope.h): on (sweeps from radio_scope_want, whose changes count from the next sweep)
+// or off (the receiver back on its channel)
+void radio_req_scope(bool on);
+#endif
 // Dual watch (CONFIG_DUAL_WATCH; docs/spec/radio-features.md 2.1): the receiver alternates between two channels, each
 // a channel of any zone or the VFO (its own settings). ref[sel] is the selected one: PTT retunes to it, transmits,
 // and the watch goes on after. Asking again with the same pair only changes the selection. NULL: stop on the

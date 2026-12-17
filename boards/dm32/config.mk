@@ -41,6 +41,8 @@ CONFIG_NET_USRP ?= n
 CONFIG_VOX ?= n
 # Tools > RSSI graph (DM32-nxdn-p25)
 CONFIG_RSSI_GRAPH ?= y
+# KE0TSE Tools > Spectrum scope (the FD6818 swept by its synthesizer alone, radio_dm32.c scope_rssi)
+CONFIG_SPECTRUM_SCOPE ?= y
 # The platform's three TCP connections; a fourth costs about 1.4 KB of main RAM. ci's maximal configuration has
 # every switch but USB and USB_NETWORK (platform/hrc7000/config.mk), and NAND_STORAGE (below), and keeps about
 # 520 B free
