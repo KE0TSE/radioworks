@@ -17,6 +17,13 @@ for Windows and macOS.
 <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license">
 </p>
 
+> **MM ComTech build (KE0TSE).** This fork adds D-STAR, YSF, the spectrum scope, the RSSI graph, digital tuning and
+> 700/800 MHz receive for the Baofeng DM-32UV, plus a DM-36UV image in bring-up. It is GPL-3.0 because of its D-STAR
+> code. Install it from the [MM ComTech web installer](https://ke0tse.github.io/RadioFoundry/).
+>
+> 📻 **Put a radio on the test bench.** Every radio gifted from my [Throne wishlist](https://throne.com/ke0tse) becomes
+> the next one this firmware supports. Yours could be next. ☕ Or [buy me a coffee](https://ko-fi.com/ke0tse).
+
 <p align="center">
 <img src="docs/w2wfp/img/modern-dark-rx.png" width="160" alt="Modern style, receiving a P25 call">
 <img src="docs/w2wfp/img/modern-light.png" width="160" alt="Modern style, Bright mode">
