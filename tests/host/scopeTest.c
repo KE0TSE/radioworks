@@ -87,8 +87,23 @@ static void testBatch(void)
 	CHECK(scope_batch(&c) == 16, "never past a sweep");
 }
 
+static void testDisplay(void)
+{
+	scope_cfg_t c = { .center_hz = 146520000u, .step_hz = 12500u, .bins = 64 };
+	CHECK(scope_matches(&c, c.center_hz, c.step_hz, 64), "same grid");
+	CHECK(!scope_matches(&c, c.center_hz + 1, c.step_hz, 64), "pending pan");
+	CHECK(!scope_matches(&c, c.center_hz, 25000u, 64), "pending zoom");
+	CHECK(!scope_matches(&c, c.center_hz, c.step_hz, 63), "pending resize");
+	for (unsigned n = SCOPE_BINS_MIN; n <= SCOPE_BINS_MAX; n++) {
+		c.bins = (uint8_t)n;
+		CHECK(scope_span_hz(c.bins, c.step_hz, false) == c.center_hz - scope_bin_hz(&c, 0), "low %u", n);
+		CHECK(scope_span_hz(c.bins, c.step_hz, true) == scope_bin_hz(&c, c.bins - 1) - c.center_hz, "high %u", n);
+	}
+}
+
 int main(void)
 {
+	testDisplay();
 	testBins();
 	testFixed();
 	testSweep();

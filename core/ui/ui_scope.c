@@ -148,7 +148,10 @@ static void scope_draw(void)
 	gfx_text(font, 0, y, text, center_hz != 0 ? ui_col.fg : ui_col.rx);	// the channel's color while it follows it
 	int cw = gfx_text_width(font, text);
 
-	bool have = s->cfg.center_hz != 0 && s->sweeps + s->next > 0;
+	uint8_t bins = graph_bins();
+	uint32_t step_hz = steps_hz[step_i];
+	bool current = scope_matches(&s->cfg, c, step_hz, bins);
+	bool have = current && (s->sweeps || s->next);
 	uint8_t pk = scope_peak_bin(s);
 	sb_init(&b, text, sizeof text);
 	if (have && s->level[pk] != 0) {
@@ -183,12 +186,11 @@ static void scope_draw(void)
 			draw_value(tick, 0, mid - tick->h / 2, (lo + hi) / 2, ui_col.dim);
 		draw_value(tick, 0, bottom - tick->h, lo, ui_col.dim);
 
-		uint8_t bins = s->cfg.bins;
 		int ppb = graph_ppb();
 		int cx = left + 1 + (int)(bins / 2u) * ppb + ppb / 2;
-		if (c == s->cfg.center_hz && cx <= right)
+		if (cx <= right)
 			gfx_vline(cx, top, bottom - top + 1, ui_col.line);	// the center
-		for (uint8_t i = 0; i < bins && left + 1 + (i + 1) * ppb - 1 <= right; i++) {
+		for (uint8_t i = 0; current && i < bins && left + 1 + (i + 1) * ppb - 1 <= right; i++) {
 			int x = left + 1 + i * ppb;
 			if (hold && s->level[i] > peak[i])
 				peak[i] = s->level[i];
@@ -204,14 +206,13 @@ static void scope_draw(void)
 			}
 		}
 		// The span's ends against the center
-		uint32_t half = (uint32_t)(s->cfg.bins / 2u) * s->cfg.step_hz;
 		char lo_text[12], on_text[24];
 		sb_init(&b, lo_text, sizeof lo_text);
 		sb_chr(&b, '-');
-		sb_khz(&b, half);
+		sb_khz(&b, scope_span_hz(bins, step_hz, false));
 		sb_init(&b, text, sizeof text);
 		sb_chr(&b, '+');
-		sb_khz(&b, half);
+		sb_khz(&b, scope_span_hz(bins, step_hz, true));
 		int gap_hi = w - gfx_text_width(tick, text);
 		gfx_text(tick, gap_hi, bottom + 1, text, ui_col.dim);
 		// What is on (peak hold, listen): between the span's labels, or in place of the lower one where it doesn't fit

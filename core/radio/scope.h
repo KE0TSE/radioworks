@@ -48,6 +48,19 @@ extern volatile scope_cfg_t radio_scope_want;	// the UI's: copied at each sweep'
 
 // want made valid: bins, step and dwell held to their ranges, a center of 0 left 0 (no sweep)
 scope_cfg_t scope_cfg_fixed(scope_cfg_t want);
+// Only display samples from the requested frequency grid.
+static inline bool scope_matches(const scope_cfg_t *c, uint32_t center, uint32_t step, uint8_t bins)
+{
+	return center != 0 && c->center_hz == center && c->step_hz == step && c->bins == bins;
+}
+
+// Distances from the center bin to the first and last samples.
+static inline uint32_t scope_span_hz(uint8_t bins, uint32_t step, bool upper)
+{
+	unsigned mid = bins / 2u;
+	return bins == 0 ? 0 : (upper ? bins - 1u - mid : mid) * step;
+}
+
 // Bin i's frequency (0 below the bottom of the scale)
 uint32_t scope_bin_hz(const scope_cfg_t *c, uint8_t i);
 // A new scope: every bin cleared, the first sweep from want
