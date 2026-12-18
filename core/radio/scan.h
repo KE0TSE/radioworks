@@ -79,6 +79,7 @@ typedef struct {
 	uint16_t back_pos;	// ... and its index in the set the scan visits (a zone position or a list entry)
 	uint32_t lookback_ms;	// how often the priority channels are checked, and
 	uint32_t lookback2_ms;	// ... how often while the scan holds a signal (0: never while holding)
+	uint16_t dwell_credit_ms; // listening time already spent on the interrupted stop
 	uint32_t lookback_at;	// when the last check started
 	uint8_t list;		// the scan list in use (0: the zone's own channels)
 	uint8_t list_n;		// its entries
@@ -114,6 +115,8 @@ static inline bool scan_on(const scan_t *s) { return s->kind != SCAN_OFF; }
 
 // The radio core tuned a new stop
 void scan_tuned(scan_t *s, uint32_t now_ms);
+// Back on the interrupted stop: settle again, then finish its remaining dwell.
+void scan_priority_return(scan_t *s, uint32_t now_ms);
 // Every poll while scanning (not while paused). active: a signal worth stopping for (FM: the squelch is open with
 // the right tone; DMR: a call that passes the filters is playing). carrier: something on the frequency. sync: a
 // signal of the channel's own kind (DMR: bursts with its color code; it counts as a carrier too)

@@ -43,6 +43,8 @@ void scan_end(scan_t *s)
 
 void scan_tuned(scan_t *s, uint32_t now_ms)
 {
+	if (!s->pri_check)
+		s->dwell_credit_ms = 0;
 	if (s->stop_min_ok) {
 		s->floor_dbm[s->floor_at] = s->stop_min_dbm;
 		s->floor_at = (uint8_t)((s->floor_at + 1u) % SCAN_FLOOR_STOPS);
@@ -56,6 +58,14 @@ void scan_tuned(scan_t *s, uint32_t now_ms)
 	s->synced = false;
 	s->steps++;
 	phase(s, SCAN_PH_LISTEN, now_ms);
+}
+
+void scan_priority_return(scan_t *s, uint32_t now_ms)
+{
+	uint16_t credit = s->dwell_credit_ms;
+	scan_tuned(s, now_ms);
+	s->dwell_credit_ms = credit;
+	s->lookback_at = now_ms;
 }
 
 void scan_level(scan_t *s, uint32_t now_ms, int16_t dbm)
@@ -139,7 +149,8 @@ scan_act_t scan_poll(scan_t *s, uint32_t now_ms, bool active, bool carrier, bool
 		// A look-back check is a short listen for a carrier, not a stop: nothing there and the scan goes back at once,
 		// with no probe to wait for a tone or a call on a channel that is quiet (w2wfp.md 18.4). A carrier it does
 		// hear takes the usual path, probe included
-		if (since_tune >= (s->pri_check ? SCAN_PRI_LISTEN_MS : s->cfg.dwell_ms)) {
+		if (s->pri_check ? since_tune >= SCAN_PRI_LISTEN_MS :
+		    since_tune + s->dwell_credit_ms >= s->cfg.dwell_ms) {
 			if (heard && s->cfg.probe_ms != 0) {
 				s->probes++;
 				phase(s, SCAN_PH_PROBE, now_ms);
@@ -294,6 +305,11 @@ uint16_t scan_priority_due(scan_t *s, uint16_t stop_ch, uint32_t now_ms)
 
 void scan_priority_mark(scan_t *s, uint16_t ch, uint16_t back_ch, uint16_t back_pos, uint32_t now_ms)
 {
+	// Count time on the original channel only. A long call or probe gets a fresh listen on return.
+	uint32_t elapsed = now_ms - s->tuned_ms;
+	uint32_t left = s->cfg.dwell_ms > s->dwell_credit_ms ? s->cfg.dwell_ms - s->dwell_credit_ms : 0;
+	s->dwell_credit_ms = s->phase != SCAN_PH_LISTEN ? 0 :
+			     elapsed >= left ? s->cfg.dwell_ms : (uint16_t)(s->dwell_credit_ms + elapsed);
 	s->pri_check = 1;
 	s->pri_ch = ch;
 	s->back_ch = back_ch;

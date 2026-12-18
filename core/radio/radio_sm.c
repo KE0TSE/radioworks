@@ -6234,11 +6234,8 @@ static bool scan_step(radio_sm_t *sm, uint32_t now_ms)
 		// The stop gets back the time the check took, so it goes on with its dwell where it left off; the next
 		// interval runs from the return, a check not being time the scan spends searching. Without both a look-back
 		// no longer than the dwell would take the same stop again and again, and the sweep would stop moving
-		uint32_t away = now_ms - sc->lookback_at;
 		sm->scan_pos = back_pos;
-		scan_tuned(sc, now_ms);
-		sc->tuned_ms = now_ms > away ? now_ms - away : 0;
-		sc->lookback_at = now_ms;
+		scan_priority_return(sc, now_ms);
 		scan_publish(sm);
 		return true;
 	}

@@ -620,6 +620,26 @@ static bool all_usable(uint16_t pos, void *ctx) { (void)ctx; return pos != 3; }
 
 static void test_scan_engine(void)
 {
+	// Two short priority visits interrupt one dwell across the millisecond counter wrap.
+	scan_t interrupted = { 0 };
+	scan_cfg_t timing = { .dwell_ms = 500 };
+	uint32_t start = UINT32_MAX - 250u;
+	scan_begin(&interrupted, SCAN_ZONE, &timing, start);
+	for (unsigned i = 0; i < 2; i++) {
+		uint32_t at = start + 200u + i * 300u;
+		scan_priority_mark(&interrupted, 7, 5, 1, at);
+		scan_tuned(&interrupted, at);
+		CHECK(scan_poll(&interrupted, at + 100u, false, false, false) == SCAN_ACT_NEXT);
+		CHECK(scan_priority_end(&interrupted) == 5);
+		scan_priority_return(&interrupted, at + 100u);
+		CHECK(scan_poll(&interrupted, at + 110u, true, true, false) == SCAN_ACT_NONE);
+		CHECK(interrupted.phase == SCAN_PH_LISTEN);
+	}
+	CHECK(scan_poll(&interrupted, start + 699u, false, false, false) == SCAN_ACT_NONE);
+	CHECK(scan_poll(&interrupted, start + 700u, false, false, false) == SCAN_ACT_NEXT);
+	scan_tuned(&interrupted, start + 700u);
+	CHECK(scan_poll(&interrupted, start + 850u, false, false, false) == SCAN_ACT_NONE);
+
 	scan_t s;
 	memset(&s, 0, sizeof(s));
 	scan_cfg_t cfg = { .dwell_ms = 150, .probe_ms = 300, .hold_ms = 5000, .delay_ms = 2000,
@@ -797,6 +817,17 @@ static void test_battery_module(void)
 	}
 
 	// Backlight
+	// Two low readings cannot count towards a critical warning. Cross tick zero on the third critical sample.
+	batt_init(&b);
+	batt_update(&b, 6300, 6400, 6000, UINT32_MAX - 3u);
+	batt_update(&b, 6300, 6400, 6000, UINT32_MAX - 2u);
+	CHECK(batt_update(&b, 5900, 6400, 6000, UINT32_MAX - 1u) == BATT_EV_LOW);
+	CHECK(batt_update(&b, 5900, 6400, 6000, UINT32_MAX) == BATT_EV_NONE);
+	CHECK(batt_update(&b, 5900, 6400, 6000, 0) == BATT_EV_CRITICAL);
+	CHECK(batt_critical_for(&b, 0) == 0 && batt_critical_for(&b, 100) == 100);
+	CHECK(batt_update(&b, 5900, 6400, 6000, 100) == BATT_EV_NONE);
+	CHECK(batt_update(&b, 5900, 6400, 6000, BATT_CRIT_REPEAT_MS) == BATT_EV_CRITICAL);
+
 	CHECK(batt_backlight_pct(80, 30, 120, 0, BATT_OK) == 80);
 	CHECK(batt_backlight_pct(80, 30, 120, 30000, BATT_OK) == 16);
 	CHECK(batt_backlight_pct(10, 30, 120, 30000, BATT_OK) == 5);
@@ -1712,6 +1743,10 @@ static void test_scan_list(void)
 		waited += 10;
 	}
 	CHECK(sm.scan.pri_check == 0 && waited <= 250);	// well inside the dwell, so not a stop
+	// The interrupted 500 ms dwell had 200 ms left. Finish before the next priority visit.
+	CHECK(sm.view.channel_number == 2);
+	run(240);
+	CHECK(sm.view.channel_number == 5 && !sm.scan.pri_check);
 
 	// A list that names a priority channel and no look-back: the usual 2000 ms
 	kv_scanlist(2, two, 2, 1, 7, 0, 0, SCAN_REVERT_SELECTED, 150, 0, 0, 0, "Blank");
