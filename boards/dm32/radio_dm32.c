@@ -171,7 +171,7 @@ static bool vol_muted;
 #endif
 static bool asleep;		// the receiver is powered down between listen windows (rx_sleep)
 #if CONFIG_SPECTRUM_SCOPE
-static bool scoped;		// KE0TSE: the synthesizer is on a spectrum scope point, not rx_hz (scope_rssi)
+static bool scoped;		// KE0TSE: the synthesizer is on a spectrum scope point, not rx_hz (scope_tune)
 #endif
 static bool aprs_listen;	// APRS takes the HR_C7000's FM audio (aprs_listen_route)
 static bool afsk_tx;		// APRS tones play through the prompt FIFO into the modulator (afsk_tx_route)
@@ -1046,14 +1046,15 @@ static bool tx_dtmf(char digit)
 #endif
 
 #if CONFIG_SPECTRUM_SCOPE
-// KE0TSE the spectrum scope (hal_radio_t.scope_rssi, radio/scope.h): the synthesizer alone to the point, the receive
-// state again (fd6818_set_freq leaves the chip idle) and the LNA of the point's band, the level read after the settle
-// as status() reads it. The filter, tone, audio path and squelch stay as rx() set them; the speaker is off (the core
-// sweeps only with the squelch closed). Never while transmitting or asleep
-static int16_t scope_rssi(uint32_t hz, uint16_t settle_us)
+// KE0TSE the spectrum scope (hal_radio_t.scope_tune / scope_level, radio/scope.h): the synthesizer alone to the
+// point, the receive state again (fd6818_set_freq leaves the chip idle) and the LNA of the point's band. The core reads
+// the level a dwell later, as status() reads it: 0x67 takes 35-50 ms to follow a tune (hardware-dm32.md 8.4), so a read
+// straight after the tune gives the old level. The filter, tone, audio path and squelch stay as rx() set them; the
+// speaker is off (the core sweeps only with the squelch closed). Never while transmitting or asleep
+static bool scope_tune(uint32_t hz)
 {
 	if (transmitting || asleep || !have_rx || !board_in_band(hz, false)) {
-		return INT16_MIN;
+		return false;
 	}
 	dmr_disarm();
 	scoped = true;
@@ -1061,7 +1062,14 @@ static int16_t scope_rssi(uint32_t hz, uint16_t settle_us)
 	fd6818_set_freq(&fd, synth_hz(hz));
 	fd6818_set_gain_full(&fd, hz >= GAIN_FULL_FROM_HZ);
 	fd6818_set_state(&fd, FD6818_STATE_RX);
-	hal_delay_us(settle_us);
+	return true;
+}
+
+static int16_t scope_level(void)
+{
+	if (!scoped || transmitting || asleep) {
+		return INT16_MIN;
+	}
 	uint16_t r67 = fd6818_read(&fd, FD_REG_RSSI);
 	int16_t dbm = fd6818_rssi_dbm(r67);
 	if (fd.gain_full) {
@@ -1379,7 +1387,8 @@ const hal_radio_t dm32_radio = {
 	.tx_drive_now = tx_drive_now,
 	.fm_squelch_min_close_polls = 2,	// one FD6818 noise spike doesn't cut FM voice (DM32-nxdn-p25)
 #if CONFIG_SPECTRUM_SCOPE
-	.scope_rssi = scope_rssi,
+	.scope_tune = scope_tune,
+	.scope_level = scope_level,
 	.scope_end = scope_end,
 #endif
 };

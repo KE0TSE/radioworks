@@ -12,7 +12,7 @@ static int checks, failures;
 
 static void testBins(void)
 {
-	scope_cfg_t c = { .center_hz = 146520000u, .step_hz = 12500u, .dwell_us = 1000u, .bins = 128u, .listen = 0 };
+	scope_cfg_t c = { .center_hz = 146520000u, .step_hz = 12500u, .dwell_ms = 50u, .bins = 128u, .listen = 0 };
 	CHECK(scope_bin_hz(&c, 64) == 146520000u, "the middle bin is the center");
 	CHECK(scope_bin_hz(&c, 0) == 146520000u - 64u * 12500u, "the first bin");
 	CHECK(scope_bin_hz(&c, 127) == 146520000u + 63u * 12500u, "the last bin");
@@ -26,22 +26,22 @@ static void testBins(void)
 
 static void testFixed(void)
 {
-	scope_cfg_t w = { .center_hz = 446000000u, .step_hz = 1u, .dwell_us = 1u, .bins = 2u, .listen = 7 };
+	scope_cfg_t w = { .center_hz = 446000000u, .step_hz = 1u, .dwell_ms = 1u, .bins = 2u, .listen = 7 };
 	scope_cfg_t c = scope_cfg_fixed(w);
-	CHECK(c.step_hz == SCOPE_STEP_MIN_HZ && c.dwell_us == SCOPE_DWELL_MIN_US && c.bins == SCOPE_BINS_MIN && c.listen == 1,
+	CHECK(c.step_hz == SCOPE_STEP_MIN_HZ && c.dwell_ms == SCOPE_DWELL_MIN_MS && c.bins == SCOPE_BINS_MIN && c.listen == 1,
 	      "held at the bottom");
 	w.step_hz = 50000000u;
-	w.dwell_us = 60000u;
+	w.dwell_ms = 60000u;
 	w.bins = 255u;
 	c = scope_cfg_fixed(w);
-	CHECK(c.step_hz == SCOPE_STEP_MAX_HZ && c.dwell_us == SCOPE_DWELL_MAX_US && c.bins == SCOPE_BINS_MAX, "held at the top");
+	CHECK(c.step_hz == SCOPE_STEP_MAX_HZ && c.dwell_ms == SCOPE_DWELL_MAX_MS && c.bins == SCOPE_BINS_MAX, "held at the top");
 	CHECK(c.center_hz == 446000000u, "the center kept");
 }
 
 static void testSweep(void)
 {
 	scope_t s;
-	scope_cfg_t w = { .center_hz = 446000000u, .step_hz = 12500u, .dwell_us = 1000u, .bins = 16u, .listen = 0 };
+	scope_cfg_t w = { .center_hz = 446000000u, .step_hz = 12500u, .dwell_ms = 50u, .bins = 16u, .listen = 0 };
 	scope_begin(&s, &w);
 	CHECK(s.next == 0 && s.sweeps == 0 && scope_point_hz(&s) == 446000000u - 8u * 12500u, "a sweep starts at the bottom");
 	for (uint8_t i = 0; i < 16; i++) {
@@ -67,22 +67,22 @@ static void testSweep(void)
 	CHECK(s.cfg.center_hz == 145000000u && s.level[0] == 0 && s.level[8] == 0, "the next sweep is the new band, cleared");
 	// A dwell change only: the levels stay
 	s.level[5] = 77;
-	w.dwell_us = 4000u;
+	w.dwell_ms = 120u;
 	for (uint8_t i = 0; i < 16; i++)
 		scope_put(&s, INT16_MIN, &w);
 	w.center_hz = 0;
-	CHECK(s.cfg.dwell_us == 4000u, "the new dwell");
+	CHECK(s.cfg.dwell_ms == 120u, "the new dwell");
 	scope_begin(&s, &w);
 	CHECK(scope_point_hz(&s) == 0, "no center: nothing to sweep");
 }
 
 static void testBatch(void)
 {
-	scope_cfg_t c = { .center_hz = 1, .step_hz = 12500u, .dwell_us = 1000u, .bins = 128u };
-	CHECK(scope_batch(&c) == SCOPE_BATCH_US / (1000u + SCOPE_POINT_US), "1 ms: %u", scope_batch(&c));
-	c.dwell_us = SCOPE_DWELL_MAX_US;
-	CHECK(scope_batch(&c) == 1, "a long dwell: one a poll");
-	c.dwell_us = 0;
+	scope_cfg_t c = { .center_hz = 1, .step_hz = 12500u, .dwell_ms = 50u, .bins = 128u };
+	CHECK(scope_batch(&c) == SCOPE_BATCH_MS / 50u, "50 ms: %u", scope_batch(&c));
+	c.dwell_ms = 1000u;
+	CHECK(scope_batch(&c) == 1, "a long dwell: one point between returns");
+	c.dwell_ms = 0;
 	c.bins = 16;
 	CHECK(scope_batch(&c) == 16, "never past a sweep");
 }

@@ -541,6 +541,9 @@ typedef struct {
 	// channel (listen: the readings settle before the squelch is read), and whether a poll has listened since
 	bool scope_on;
 	bool scope_away;
+	bool scope_tuned;	// the board is on the next point since scope_tune_ms; its level is read a dwell later
+	uint8_t scope_left;	// listening: points before the next return to the channel
+	uint32_t scope_tune_ms;
 	bool scope_listened;
 	uint32_t scope_back_ms;
 #endif

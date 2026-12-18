@@ -17,7 +17,7 @@ scope_cfg_t scope_cfg_fixed(scope_cfg_t want)
 	scope_cfg_t c = want;
 	c.bins = (uint8_t)clamp_u32(want.bins, SCOPE_BINS_MIN, SCOPE_BINS_MAX);
 	c.step_hz = clamp_u32(want.step_hz, SCOPE_STEP_MIN_HZ, SCOPE_STEP_MAX_HZ);
-	c.dwell_us = (uint16_t)clamp_u32(want.dwell_us, SCOPE_DWELL_MIN_US, SCOPE_DWELL_MAX_US);
+	c.dwell_ms = (uint16_t)clamp_u32(want.dwell_ms, SCOPE_DWELL_MIN_MS, SCOPE_DWELL_MAX_MS);
 	c.listen = want.listen != 0;
 	return c;
 }
@@ -71,7 +71,7 @@ bool scope_put(scope_t *s, int16_t dbm, const scope_cfg_t *want)
 
 uint8_t scope_batch(const scope_cfg_t *c)
 {
-	uint32_t n = SCOPE_BATCH_US / ((uint32_t)c->dwell_us + SCOPE_POINT_US);
+	uint32_t n = c->dwell_ms != 0 ? SCOPE_BATCH_MS / c->dwell_ms : c->bins;
 	return (uint8_t)(n < 1u ? 1u : n > c->bins ? c->bins : n);
 }
 

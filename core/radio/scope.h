@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 KE0TSE
 // The spectrum scope (Tools > Spectrum scope, docs/spec/radio-features.md 2.4): the receiver's level across a band of
-// frequencies around a center, swept a few points at a time by the radio core while the receiver is idle. No hardware
-// here: the radio core (radio_sm.c) asks the board for each level (hal_radio_t.scope_rssi) and puts it in.
+// frequencies around a center, swept one point at a time by the radio core while the receiver is idle. No hardware
+// here: the radio core (radio_sm.c) tunes the board to each point (hal_radio_t.scope_tune), reads its level a dwell
+// later (scope_level) and puts it in.
 //
 // The UI writes what it wants into radio_scope_want and starts the scope (radio_req_scope); each sweep starts from a
 // copy of it, so a change takes effect at the next sweep. radio_scope holds the last level of every bin; seq moves on
@@ -17,19 +18,19 @@
 #define SCOPE_BINS_MAX		128u
 #define SCOPE_STEP_MIN_HZ	1000u
 #define SCOPE_STEP_MAX_HZ	1000000u
-#define SCOPE_DWELL_MIN_US	300u
-#define SCOPE_DWELL_MAX_US	10000u
-#define SCOPE_DWELL_DEFAULT_US	1000u
+// The receiver's level (FD6818 0x67) takes 35-50 ms to follow a retune (hardware-dm32.md 8.4): a point is read at
+// least this long after its tune. The radio task tunes, goes on with its polls, and reads once the dwell has passed
+#define SCOPE_DWELL_MIN_MS	40u
+#define SCOPE_DWELL_MAX_MS	250u
+#define SCOPE_DWELL_DEFAULT_MS	50u
 #define SCOPE_DBM_OFFSET	160	// level[]: dBm + this (1..255), 0 = no reading (a frequency the receiver can't tune)
-// The radio task spends about this long sweeping in one poll; a point costs its dwell and about SCOPE_POINT_US of bus
-// writes and reads
-#define SCOPE_BATCH_US		12000u
-#define SCOPE_POINT_US		400u
+// Listen (and dual watch): the receiver goes back to its channel after about this long of points
+#define SCOPE_BATCH_MS		400u
 
 typedef struct {
 	uint32_t center_hz;	// the frequency at bin bins / 2
 	uint32_t step_hz;	// between bins
-	uint16_t dwell_us;	// the receiver settles this long at a point before its level is read
+	uint16_t dwell_ms;	// the receiver settles this long at a point before its level is read
 	uint8_t bins;
 	uint8_t listen;		// 1: back on the channel between batches, and the sweep pauses while it is heard
 } scope_cfg_t;
@@ -56,7 +57,7 @@ uint32_t scope_point_hz(const scope_t *s);
 // The level read at that point (INT16_MIN: not tunable): stored, and on to the next. At the end of a sweep the next
 // starts from want (NULL: the same). True when a sweep ended
 bool scope_put(scope_t *s, int16_t dbm, const scope_cfg_t *want);
-// How many points one poll sweeps with this dwell (at least 1, at most a sweep)
+// How many points between returns to the channel when listening (at least 1, at most a sweep)
 uint8_t scope_batch(const scope_cfg_t *c);
 // The strongest bin (0 when none read)
 uint8_t scope_peak_bin(const scope_t *s);

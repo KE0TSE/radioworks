@@ -274,26 +274,27 @@ tone squelch locking 0.27 s after the tone was set.
 Tools > Spectrum scope shows the receiver's level across the frequencies around a center, one column a frequency
 step. Receive only. Which radios have it: [feature-matrix.md](../feature-matrix.md).
 
-**What a board provides.** Two optional calls in `hal_radio_t` (NULL: no scope, and Tools shows the row dimmed):
+**What a board provides.** Three optional calls in `hal_radio_t` (NULL: no scope, and Tools shows the row dimmed):
 
 | Call | What it does |
 |---|---|
-| `scope_rssi(hz, settle_us)` | Moves the receiver's synthesizer alone to `hz` (no filter, tone or audio change), waits `settle_us` and returns the level in dBm as `status()` reads it; `INT16_MIN` for a frequency the receiver can't tune. Refused while transmitting or asleep |
+| `scope_tune(hz)` | Moves the receiver's synthesizer alone to `hz` (no filter, tone or audio change) and returns at once; false for a frequency the receiver can't tune. Refused while transmitting or asleep |
+| `scope_level()` | The level in dBm at the tuned point, as `status()` reads it; `INT16_MIN` for no reading. The core calls it a dwell after the tune |
 | `scope_end()` | Puts the receiver back where `rx()` left it. While transmitting it does nothing, and the board's next tune after the transmission is a full one |
 
 **The sweep** (`core/radio/scope.c`). The UI writes what it wants into `radio_scope_want` (center, step, bins, dwell,
 listen) and sends `RREQ_SCOPE`. Each sweep starts from a copy of it, so a change counts from the next sweep; a new
 center, step or bin count clears the levels. `radio_scope.level[]` holds dBm + 160 for each bin (0: no reading) and
-`seq` moves on each batch.
+`seq` moves on each point.
 
 | | |
 |---|---|
-| Bins | 16-128 (one a pixel column of the graph) |
+| Bins | 16-128 (the UI uses at most 64, one or more pixel columns each) |
 | Step | 1 kHz - 1 MHz |
-| Dwell | 0.3-10 ms a point; a poll sweeps about 12 ms of points (`SCOPE_BATCH_US`), at least one |
-| When | Only an idle receiver: squelch closed, no PTT, monitor, scan, dual watch, frequency search, hotspot or broadcast FM. Otherwise the receiver goes back to its channel and the sweep waits |
+| Dwell | 40-250 ms a point (default 50). A receiver's level can take tens of milliseconds to follow a retune, so the core tunes a point, lets its other polls run, and reads the level once the dwell has passed. It never waits inside a poll |
+| When | Only an idle receiver: squelch closed, no PTT, monitor, scan, frequency search, hotspot or broadcast FM. Otherwise the receiver goes back to its channel and the sweep waits. Dual watch keeps running: the sweep goes on between its stops, as with listen on, and waits while dual watch looks at the other channel after a signal |
 | Listen off | The poll belongs to the scope: no squelch, scan or time-out reading. The receiver stays on swept points between polls |
-| Listen on | The receiver goes back to the channel after each batch, its readings settle (`SCAN_SETTLE_MS`), and one poll reads the squelch. A signal there opens it and pauses the sweep |
+| Listen on | The receiver goes back to the channel after about `SCOPE_BATCH_MS` of points, its readings settle (`SCAN_SETTLE_MS`), and one poll reads the squelch. A signal there opens it and pauses the sweep |
 | Battery saving | Off while the scope runs |
 
 The UI (`core/ui/ui_scope.c`) follows the channel's frequency unless the user moves the center, keeps a peak hold of its

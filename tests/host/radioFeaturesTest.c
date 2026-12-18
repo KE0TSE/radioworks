@@ -3925,15 +3925,24 @@ static void test_rx_open(void)
 
 #if CONFIG_SPECTRUM_SCOPE
 // KE0TSE the spectrum scope (radio/scope.h): the board's synthesizer on a point, and back on the channel
-static struct { uint32_t points, ends, during_tx; bool away; } scope_hw;
-static int16_t r_scope_rssi(uint32_t hz, uint16_t settle_us)
+static struct { uint32_t points, tunes, ends, during_tx, early; bool away; uint32_t hz, tuned_ms; } scope_hw;
+static bool r_scope_tune(uint32_t hz)
 {
-	(void)settle_us;
-	scope_hw.points++;
+	scope_hw.tunes++;
 	scope_hw.away = true;
+	scope_hw.hz = hz;
+	scope_hw.tuned_ms = now;
+	scope_hw.during_tx += sm.view.state == RS_TX;
+	return true;
+}
+// The level is read a dwell after the tune: an early read is the old point's on the radio
+static int16_t r_scope_level(void)
+{
+	scope_hw.points++;
+	scope_hw.early += now - scope_hw.tuned_ms < radio_scope.cfg.dwell_ms;
 	scope_hw.during_tx += sm.view.state == RS_TX;
 	for (int i = 0; i < MAX_SIG; i++)
-		if (hw.sig[i].hz != 0 && hw.sig[i].hz == hz)
+		if (hw.sig[i].hz != 0 && hw.sig[i].hz == scope_hw.hz)
 			return -60;
 	return -125;
 }
@@ -3943,16 +3952,18 @@ static void r_scope_end(void) { scope_hw.ends++; scope_hw.away = false; }
 static void test_scope(void)
 {
 	hal_radio_t scope_radio = fake_radio;
-	scope_radio.scope_rssi = r_scope_rssi;
+	scope_radio.scope_tune = r_scope_tune;
+	scope_radio.scope_level = r_scope_level;
 	scope_radio.scope_end = r_scope_end;
 	board.radio = &scope_radio;
 	start();
 	memset(&scope_hw, 0, sizeof scope_hw);
-	radio_scope_want = (scope_cfg_t){ .center_hz = 146520000u, .step_hz = 12500u, .dwell_us = 1000u, .bins = 32u };
+	radio_scope_want = (scope_cfg_t){ .center_hz = 146520000u, .step_hz = 12500u, .dwell_ms = 50u, .bins = 32u };
 	signal_on(1, 146545000u, 30, no_tone);	// a station two bins above the channel
 	req(RREQ_SCOPE, 1);
-	run(500);
+	run(4000);
 	CHECK(radio_scope.sweeps >= 2 && scope_hw.points >= 64u);
+	CHECK(scope_hw.early == 0);	// every level read a dwell after its tune
 	CHECK(scope_peak_bin(&radio_scope) == 18 && radio_scope.level[18] == (uint8_t)(-60 + SCOPE_DBM_OFFSET));
 	CHECK(radio_scope.level[0] == (uint8_t)(-125 + SCOPE_DBM_OFFSET));
 	CHECK(sm.view.state == RS_IDLE && scope_hw.away);	// listen off: it stays away between polls
@@ -3972,7 +3983,7 @@ static void test_scope(void)
 	radio_scope_want.listen = 1;
 	run(1000);
 	uint32_t ends = scope_hw.ends;
-	run(500);
+	run(3000);
 	CHECK(scope_hw.ends > ends + 3);	// a return after every batch
 	signal_on(0, 146520000u, 30, no_tone);
 	run(500);
@@ -3996,6 +4007,27 @@ static void test_scope(void)
 	run(500);
 	CHECK(scope_hw.points == points);
 	hw.sig[1].hz = 0;
+
+	// Dual watch on: the scope still sweeps, and dual watch still looks at the other channel between batches
+	req(RREQ_ZONE_POS, 0);
+	req2(RREQ_SCAN, RSCAN_DUAL, 6);
+	CHECK(sm.view.scan == SCAN_DUAL);
+	req(RREQ_SCOPE, 1);
+	points = scope_hw.points;
+	uint32_t switches = 0;
+	uint8_t at = sm.dual_at;
+	for (int i = 0; i < 200; i++) {
+		run(25);
+		switches += sm.dual_at != at;
+		at = sm.dual_at;
+	}
+	CHECK(scope_hw.points > points + 40u);	// sweeping, not stopped by dual watch
+	CHECK(switches >= 2);			// dual watch kept moving between its channels
+	CHECK(scope_hw.early == 0);
+	req(RREQ_SCOPE, 0);
+	req(RREQ_SCAN, RSCAN_STOP);
+	run(200);
+	CHECK(!scope_hw.away);
 
 	// A board without it: the request does nothing
 	board.radio = &fake_radio;
@@ -4866,6 +4898,24 @@ static void test_rssi_sample(void)
 	req(RREQ_VFO_SET, 145500000);
 	run(100);
 	CHECK(sm.view.rssi_sample_hz == 145500000 && sm.view.rssi_sample_dbm == -120);
+
+	// Dual watch on: samples go on while the receiver is on the selected channel, none while it is on the other one
+	start();
+	hw.floor_dbm = -118;
+	req(RREQ_ZONE_POS, 0);
+	req2(RREQ_SCAN, RSCAN_DUAL, 6);
+	CHECK(sm.view.scan == SCAN_DUAL);
+	uint32_t own = 0, wrong = 0;
+	for (int i = 0; i < 200; i++) {
+		uint32_t before = sm.view.rssi_sample_ms;
+		run(10);
+		bool fresh = sm.view.rssi_sample_hz != 0 && sm.view.rssi_sample_ms != before;
+		own += fresh && !sm.dual_peek && sm.view.rssi_sample_hz == sm.view.ch.rx_hz;
+		wrong += fresh && hw.rx_hz != sm.view.rssi_sample_hz;
+	}
+	CHECK(own > 20);	// sampled whenever the receiver is on the selected channel
+	CHECK(wrong == 0);	// never a reading taken on the other channel's frequency
+	req(RREQ_SCAN, RSCAN_STOP);
 }
 #endif
 

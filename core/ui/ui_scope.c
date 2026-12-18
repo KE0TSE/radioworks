@@ -20,8 +20,11 @@
 static const uint32_t steps_hz[] = { 1000, 2500, 5000, 6250, 10000, 12500, 25000, 50000, 100000, 250000, 500000,
 				     1000000 };
 #define STEP_DEFAULT	5u	// 12.5 kHz
-static const uint16_t dwells_us[] = { 300, 500, 1000, 2000, 4000, 8000 };
-#define DWELL_DEFAULT	2u	// SCOPE_DWELL_DEFAULT_US
+// The receiver's level needs about 50 ms to settle at each point (scope.h): shorter dwells read the last point's level
+static const uint16_t dwells_ms[] = { 40, 50, 80, 120, 200 };
+#define DWELL_DEFAULT	1u	// SCOPE_DWELL_DEFAULT_MS
+// At most this many columns of frequencies, so a sweep at the default dwell takes about 3 s
+#define GRAPH_BINS_MAX	64
 static const uint8_t ranges_db[] = { 30, 50, 70, 90, 110 };
 #define RANGE_DEFAULT	3u	// 90 dB: -40 down to -130, the receiver's floor on screen
 #define REF_MAX		(-20)
@@ -47,13 +50,13 @@ static void graph_box(int y, int *left, int *right, int *top, int *bottom)
 	*bottom = ui_layout.hint_y - tick->h - 3;
 }
 
-// Pixel columns a bin: one, or more on a panel wider than SCOPE_BINS_MAX columns, so the bins fill the width
+// Pixel columns a bin: one, or more on a panel wider than GRAPH_BINS_MAX columns, so the bins fill the width
 static int graph_ppb(void)
 {
 	int left, right, top, bottom;
 	graph_box(0, &left, &right, &top, &bottom);
 	int cols = right - left;
-	return cols > (int)SCOPE_BINS_MAX ? (cols + (int)SCOPE_BINS_MAX - 1) / (int)SCOPE_BINS_MAX : 1;
+	return cols > GRAPH_BINS_MAX ? (cols + GRAPH_BINS_MAX - 1) / GRAPH_BINS_MAX : 1;
 }
 
 static uint8_t graph_bins(void)
@@ -61,7 +64,7 @@ static uint8_t graph_bins(void)
 	int left, right, top, bottom;
 	graph_box(0, &left, &right, &top, &bottom);
 	int n = (right - left) / graph_ppb();
-	return (uint8_t)(n < (int)SCOPE_BINS_MIN ? (int)SCOPE_BINS_MIN : n > (int)SCOPE_BINS_MAX ? (int)SCOPE_BINS_MAX : n);
+	return (uint8_t)(n < (int)SCOPE_BINS_MIN ? (int)SCOPE_BINS_MIN : n > GRAPH_BINS_MAX ? GRAPH_BINS_MAX : n);
 }
 
 // What the radio core is to sweep from its next sweep on; a new band clears the peaks
@@ -74,7 +77,7 @@ static void want_update(void)
 	w->center_hz = c;
 	w->step_hz = steps_hz[step_i];
 	w->bins = graph_bins();
-	w->dwell_us = dwells_us[dwell_i];
+	w->dwell_ms = dwells_ms[dwell_i];
 	w->listen = listen ? 1u : 0u;
 }
 
@@ -263,8 +266,8 @@ static bool scope_key(const input_event_t *ev)
 	case ACT_DIGIT_8: ref_dbm = (int16_t)(ref_dbm - 10 < REF_MIN ? REF_MIN : ref_dbm - 10); break;
 	case ACT_DIGIT_1: step(&range_i, N_OF(ranges_db), false); break;
 	case ACT_DIGIT_3: step(&range_i, N_OF(ranges_db), true); break;
-	case ACT_DIGIT_7: step(&dwell_i, N_OF(dwells_us), false); break;
-	case ACT_DIGIT_9: step(&dwell_i, N_OF(dwells_us), true); break;
+	case ACT_DIGIT_7: step(&dwell_i, N_OF(dwells_ms), false); break;
+	case ACT_DIGIT_9: step(&dwell_i, N_OF(dwells_ms), true); break;
 	case ACT_DIGIT_0:
 		if (ev->gesture != GESTURE_PRESS)
 			return true;

@@ -35,8 +35,13 @@ static uint8_t sample_at(unsigned age)
 
 void ui_rssi_tick(const radio_view_t *v, uint32_t now_ms)
 {
-	if (frequency != v->ch.rx_hz) {
-		frequency = v->ch.rx_hz;
+	// Dual watch moves the receiver between its two channels: the graph follows the selected one, whose frequency is
+	// the samples' own, and keeps its history while the receiver is on the other
+	bool dual = v->scan == 3 /* SCAN_DUAL */;
+	bool fresh = v->rssi_sample_hz != 0 && now_ms - v->rssi_sample_ms < SAMPLE_MS;
+	uint32_t f = !dual ? v->ch.rx_hz : fresh ? v->rssi_sample_hz : frequency;
+	if (frequency != f) {
+		frequency = f;
 		count = next = 0;
 	}
 	unsigned elapsed = count ? (now_ms - last_ms) / SAMPLE_MS : 1u;
@@ -53,9 +58,11 @@ void ui_rssi_tick(const radio_view_t *v, uint32_t now_ms)
 
 	uint8_t sample = 0;
 	if (frequency && v->rssi_sample_hz == frequency && now_ms - v->rssi_sample_ms < SAMPLE_MS &&
-	    v->state != RS_TX && !v->rx_sleeping && !v->scan && v->rssi_sample_dbm < 0) {
+	    v->state != RS_TX && !v->rx_sleeping && (v->scan == 0 || dual) && v->rssi_sample_dbm < 0) {
 		int encoded = v->rssi_sample_dbm + RSSI_OFFSET;
 		sample = encoded > 0 ? (uint8_t)encoded : 1u;
+	} else if (dual && count && v->state != RS_TX) {
+		sample = sample_at(0);	// the receiver is on the other channel: the line holds its last level
 	}
 	append(sample);
 	ui_dirty();

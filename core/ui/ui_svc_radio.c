@@ -347,7 +347,7 @@ void ui_svc_freq_search(uint8_t cmd)
 #endif
 
 #if CONFIG_SPECTRUM_SCOPE
-bool ui_svc_scope_available(void) { return board.radio->scope_rssi != NULL && board.radio->scope_end != NULL; }
+bool ui_svc_scope_available(void) { return board.radio->scope_tune != NULL && board.radio->scope_level != NULL && board.radio->scope_end != NULL; }
 void ui_svc_scope(bool on) { radio_req_scope(on); }
 volatile scope_cfg_t *ui_svc_scope_want(void) { return &radio_scope_want; }
 const scope_t *ui_svc_scope_data(void) { return &radio_scope; }
