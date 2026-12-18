@@ -3,6 +3,13 @@
 # USRP's 8 kHz 16-bit PCM (128 kbit/s plus headers) doesn't fit the 115200 baud host port, the radio's only IP link
 # (PPP, ppp.md 6): on the bench 81 of 180 frames of a call got out
 CONFIG_NET_USRP ?= n
+# KE0TSE: main RAM. The DM-36 keeps the cold state (RFOUNDRY_COLD_RAM: the 4 KB storage sector buffer and the 2 KB CPS
+# request, 6,144 B) in main RAM until its modem SRAM is checked (memory.ld), where the shared board config expects it in
+# modem SRAM. Its smaller RTOS heap gives back 3,456 B (freertos_board.h), so with the shared features on it needs about
+# 2.5 KB more main RAM, and the shared config has little to spare. Two TCP connections (about 1.5 KB) and no satellite tracking (about
+# 1.3 KB: no GPS here for its passes) make that room. If the link still runs out of RAM, the next to go is SNMP
+CONFIG_SATELLITE_TLE ?= n
+TCP_CONNS ?= 2
 include boards/dm32/config.mk
 CONFIG_VIBRATE ?= n
 BOARD_NOT_WRITTEN += VIBRATE # the motor is held off at boot

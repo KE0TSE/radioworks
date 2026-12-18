@@ -41,6 +41,7 @@ const hal_flash_map_t board_flash_map = {
 
 const board_t board = {
 	.name = "Baofeng DM-36",
+#define BOARD_RX_EXT_COUNT DM36_RX_EXT_COUNT	// bands.h: with 700 / 800 MHz
 #include "../dm32/board_fields.h"
 #if CONFIG_AIR
 	.baseband = &hrc_baseband,
