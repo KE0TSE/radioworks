@@ -1,0 +1,31 @@
+name: DM36 screen checks
+on:
+  push:
+    branches: [diagnostics/dm36-screen-check]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [host, dm36, dm32]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: c39319a763d1aac2846ddabfe400fa7eba2e0812
+          submodules: recursive
+          fetch-depth: 0
+          persist-credentials: false
+      - if: matrix.target == 'host'
+        run: |
+          make -C tests/host uiNoGpsTest
+          (cd tests/host && ./uiNoGpsTest)
+          git restore --source=7367ba28 -- core/ui/ui_menus.c core/ui/ui_app.c
+          make -B -C tests/host uiNoGpsTest
+          if (cd tests/host && ./uiNoGpsTest); then exit 1; fi
+      - if: matrix.target != 'host'
+        run: |
+          tools/docker/csky-toolchain/run.sh make BOARD=${{ matrix.target }}
+          tools/docker/csky-toolchain/run.sh sh -ec 'csky-elf-nm -S build/*/*.elf | grep -E "ui_scope_screen|ui_rssi_graph_screen| ui_scr$"'
