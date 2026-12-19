@@ -33,8 +33,14 @@ static void pro_text(const font_t *f, int x, int y, int w, int h, const char *s,
 	for (unsigned i = 0; i < sizeof sizes / sizeof sizes[0] && gfx_text_width(f, s) > w; i++)
 		if (sizes[i]->h <= h && sizes[i]->w < f->w)
 			f = sizes[i];
+#ifdef DM36_UI_LOW_STACK
+	// Classic's row scratch is idle while the UI task draws Pro or a card.
+	_Static_assert(sizeof dual_r3 >= 64, "dual text scratch");
+	char *fit = dual_r3;
+#else
 	char fit[64];
-	gfx_text_fit(f, s, w, fit, sizeof fit);
+#endif
+	gfx_text_fit(f, s, w, fit, 64);
 	int extra = w - gfx_text_width(f, fit);
 	gfx_text(f, x + (align < 0 ? 0 : align ? extra : extra / 2), y + (h - f->h) / 2, fit, c);
 }
@@ -229,14 +235,20 @@ static void __attribute__((noinline)) pro_card(const radio_view_t *v, const ui_s
 		 tx ? "TRANSMITTING" : d->live ? "RECEIVING" : "LAST CALL", -1, paper);
 	pro_text(f, w - x - 5 * f->w, y + 2, 5 * f->w, head, pane ? "VFO B" : "VFO A", 1, paper);
 	y += head + 3;
-	char name[48], value[48];
+	char value[48];
+#ifdef DM36_UI_LOW_STACK
+	// The name and its substring are drawn before the first detail row.
+	char *name = value;
+#else
+	char name[48];
+#endif
 	bool more;
-	gfx_text_alt(tx ? p->name : p->caller, 0, name, sizeof name, &more);
+	gfx_text_alt(tx ? p->name : p->caller, 0, name, sizeof value, &more);
 	char *first = !tx && d->src ? strchr(name, ' ') : NULL;
 	if (first)
 		*first++ = 0;
 	if (!name[0])
-		str_copy(name, sizeof name, dual_mode_word(p));
+		str_copy(name, sizeof value, dual_mode_word(p));
 	int title = big ? 40 : mono ? 9 : 18;
 	pro_text(big ? ui_layout.large : mono ? f : &font_aa_8x16, x, y, width, title, name, 0, ink);
 	y += title;
