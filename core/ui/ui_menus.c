@@ -9230,12 +9230,12 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
 #endif
 #if CONFIG_GPS_SKY
 	[SCR_GPS] = &ui_gps_screen,
+#endif
 #if CONFIG_RSSI_GRAPH
 	[SCR_RSSI_GRAPH] = &ui_rssi_graph_screen,
 #endif
 #if CONFIG_SPECTRUM_SCOPE
 	[SCR_SCOPE] = &ui_scope_screen,
-#endif
 #endif
 #if CONFIG_SATELLITE_TLE
 	[SCR_SATELLITE_PASSES] = &ui_satellite_passes_screen,

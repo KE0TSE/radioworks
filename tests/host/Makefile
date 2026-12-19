@@ -1077,6 +1077,10 @@ uiFlowTestNoColor: uiFlowTest.c $(UIDEPS)
 		-DCONFIG_AM_RX=0 -DCONFIG_GPS=0 -o $@ \
 		uiFlowTest.c $(UIAPP) -lz
 
+TESTS   += uiNoGpsTest
+uiNoGpsTest: uiNoGpsTest.c $(UIDEPS)
+	$(CC) $(UIFLAGS) -DCONFIG_GPS=0 -DCONFIG_RSSI_GRAPH=1 -DCONFIG_SPECTRUM_SCOPE=1 -o $@ uiNoGpsTest.c $(UIAPP) -lz
+
 uiFlowTestSatellite: uiFlowTest.c $(UIDEPS)
 	$(CC) $(UIFLAGS) -DCONFIG_SATELLITE_TLE=1 -o $@ uiFlowTest.c $(UIAPP) -lz
 
@@ -1126,7 +1130,7 @@ ui-sheets: uiSim
 	UI_GALLERY_COLORS="$(UI_GALLERY_COLORS)" ./uiSim --sheets out/sheets $(GEOM)
 
 run: run-ui
-run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault uiFlowTest uiFlowTestNoColor uiFlowTestNoStd uiFlowTestSatellite uiSim beepReel w2PowerTest
+run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault uiFlowTest uiFlowTestNoColor uiFlowTestNoStd uiFlowTestSatellite uiNoGpsTest uiSim beepReel w2PowerTest
 	./gfxTest
 	./gfxTestZh
 	./gfxFbEdgeTest
@@ -1135,6 +1139,7 @@ run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault 
 	./i18nTestNoLang
 	./i18nTestDefault
 	./uiFlowTest
+	./uiNoGpsTest
 	./uiFlowTestNoColor
 	./uiFlowTestNoStd
 	./uiFlowTestSatellite
