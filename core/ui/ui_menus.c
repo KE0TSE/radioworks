@@ -7041,7 +7041,7 @@ static const ui_scr_def_t tools_screen = {
 #if CONFIG_UI_SETTINGS
 
 typedef enum { ST_TOGGLE, ST_LIST, ST_NUMBER, ST_ACTION } set_type_t;
-enum { SA_DIAG, SA_FIRMWARE, SA_CODEPLUG, SA_RESET, SA_MY_RADIO, SA_CRASH, SA_LANGUAGE, SA_HARDWARE, SA_FIXED_POS,
+enum { SA_DIAG, SA_FIRMWARE, SA_CODEPLUG, SA_RESET, SA_MY_RADIO, SA_CRASH, SA_LANGUAGE, SA_DUAL_PRO, SA_DUAL_CARD, SA_HARDWARE, SA_FIXED_POS,
 	SA_SAVE_GPS_POS, SA_DATA_SERVICES, SA_BL_TEST, SA_SIG_BEGIN, SA_SIG_END, SA_SIG_IDLE,	// signaling tone steps, by sig_event_t
 	SA_DSTAR_RX, SA_DSTAR_MESSAGE, SA_DSTAR_SUFFIX,	// D-STAR: the last caller, the text and the suffix sent
 	SA_DIG_RESET };	// KE0TSE digital tuning: every row back to the mode's own
@@ -7397,6 +7397,12 @@ static const set_item_t s_display[] = {
 	// W2WFP: after the standard rows, so they keep their places (w2wfp.md 33)
 #if CONFIG_W2_STYLES
 	LIST(TRN(SET_LABEL_DISPLAY_STYLE, "Display style"), W2_STYLE_WORDS, UI_SET_W2_STYLE, v_w2_style, n_w2_style),
+#endif
+#if CONFIG_DUAL_WATCH
+#if CONFIG_UI_COLOR
+	ACTION(TRN(SET_DUAL_PRO, "Modern Pro"), "dual watch home style classic", SA_DUAL_PRO),
+#endif
+	ACTION(TRN(SET_DUAL_CARD, "Caller card"), "dual watch popup overlay live", SA_DUAL_CARD),
 #endif
 	// Last, so the rows above keep their places; its search words are "language" in other languages, for a user who
 	// can't read the English
@@ -8352,6 +8358,17 @@ static void group_item(uint16_t i, ui_item_t *it)
 	bool edit = set_editing && i == ui_frame()->focus;
 	if (s->type != ST_ACTION)
 		set_value_text(s, edit ? set_value : ui_svc_setting_get(s->id), it->value, sizeof it->value);
+#if CONFIG_DUAL_WATCH
+	else if (s->id == SA_DUAL_PRO || s->id == SA_DUAL_CARD) {
+		int32_t code = ui_svc_setting_get(UI_SET_DUAL_B);
+		int hold = (code & UI_DUAL_DISPLAY) >> UI_DUAL_HOLD_SHIFT;
+		const char *value = s->id == SA_DUAL_PRO ?
+			(code & UI_DUAL_CLASSIC ? TR(VALUE_OFF, "Off") : TR(VALUE_ON, "On")) :
+			hold == 2 ? TR(VALUE_OFF, "Off") : hold == 1 ? TR(SET_CARD_LIVE, "Live only") :
+			TR(SET_CARD_HOLD, "Live + 3s");
+		str_copy(it->value, sizeof it->value, value);
+	}
+#endif
 	else if (s->id == SA_LANGUAGE)
 		str_copy(it->value, sizeof it->value, lang_name(lang_current()));
 #if CONFIG_SIG_TONES
@@ -8478,6 +8495,12 @@ static void group_select(uint16_t i, bool hold)
 			ui_toast(TR(TUNE_TOAST_RESET, "Digital tuning set to defaults"));
 			break;
 		}
+#endif
+#if CONFIG_DUAL_WATCH
+		case SA_DUAL_PRO:
+		case SA_DUAL_CARD:
+			ui_dual_display_toggle(s->id == SA_DUAL_CARD);
+			break;
 #endif
 		case SA_LANGUAGE: ui_push(SCR_LANGUAGE, 0); break;
 #if CONFIG_SIG_TONES
