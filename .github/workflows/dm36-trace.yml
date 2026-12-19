@@ -1,0 +1,33 @@
+name: DM36 source locations
+on:
+  push:
+    branches: [diagnostics/dm36-7367ba28]
+permissions:
+  contents: read
+jobs:
+  symbols:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 7367ba28bab56d176b66847904222631525aa38a
+          submodules: recursive
+          fetch-depth: 0
+          persist-credentials: false
+      - run: tools/docker/csky-toolchain/run.sh make BOARD=dm36
+      - run: |
+          tools/docker/csky-toolchain/run.sh sh -ec '
+          elf=build/dm36/rfoundry_dm36.elf
+          sha256sum build/dm36/rfoundry_dm36.bin
+          csky-elf-addr2line -a -f -i -e "$elf" 03023e32 03023e34 0307efdc 03099b9c
+          csky-elf-objdump -d -l --start-address=0x03023db0 --stop-address=0x03023ea0 "$elf"
+          csky-elf-nm -Sn "$elf" | awk "\$1 >= \"00010000\" && \$1 <= \"00038000\"" > ram.txt
+          '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dm36-symbols
+          retention-days: 1
+          path: |
+            ram.txt
+            build/dm36/*.elf
+            build/dm36/*.map
