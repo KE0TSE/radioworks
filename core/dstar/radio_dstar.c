@@ -26,6 +26,8 @@
 #endif
 
 #define QUEUE 16u // retain mic frames during simplex acquisition and the protected header
+// Longer than three 420 ms superframes, including the normal sync-loss interval.
+#define RX_STALL_US 1500000u
 #define RX_PREROLL 2u // cushion PCM playback against modem delivery jitter
 #define SIMPLEX_ACQUIRE_MS 120u
 #define PCM_PERIOD_US (AUDIO_BLOCK_MS * 1000u)
@@ -47,6 +49,10 @@ typedef struct {
 	dstar_ambe_t codec;
 	voice_queue_t rx, tx;
 	uint32_t codec_debt_us;
+	// Radio task only. Progress includes both sides of the audio queue.
+	uint32_t rx_progress_us;
+	uint8_t rx_call, rx_head, rx_tail;
+	bool rx_watching;
 	uint8_t call, ended, tx_gen, codec_gen;
 	uint8_t lead;
 	bool speaker, tx_slow, keyed;
@@ -477,10 +483,41 @@ bool radio_dstar_set_tx_route(const channel_t *channel, uint16_t number)
 	return radio && dstar_channel_route(number, channel, &radio->header);
 }
 
+// A lost end marker normally times out as the framer consumes noise. If the
+// provider stops sending chunks entirely, its bit counter cannot advance.
+// Also bound the final speaker drain if the hardware never reports quiet.
+static bool rx_stalled(dstar_radio_t *r)
+{
+	if (air_session_tx_state(&r->engine.session) != AIR_TX_IDLE || LOAD(r->keyed)) {
+		r->rx_watching = false;
+		return false;
+	}
+	uint8_t call = LOAD(r->call), head = LOAD(r->rx.head), tail = LOAD(r->rx.tail);
+	if (call == LOAD(r->ended) && head == tail && !r->streaming) {
+		r->rx_watching = false;
+		return false;
+	}
+	uint32_t now = board.air->now_us();
+	if (!r->rx_watching || call != r->rx_call || head != r->rx_head || tail != r->rx_tail) {
+		r->rx_watching = true;
+		r->rx_progress_us = now;
+		r->rx_call = call;
+		r->rx_head = head;
+		r->rx_tail = tail;
+		return false;
+	}
+	return now - r->rx_progress_us >= RX_STALL_US;
+}
+
 bool radio_dstar_poll(radio_dstar_view_t *view)
 {
 	radio_dstar_view_t v = {0};
 	dstar_radio_t *r = radio;
+	if (r && rx_stalled(r)) {
+		// Close the provider before clearing parser state shared with its task.
+		radio_dstar_begin();
+		r = radio;
+	}
 	if (r && air_session_tx_state(&r->engine.session) == AIR_TX_IDLE) {
 		v.rx = LOAD(r->call) != LOAD(r->ended);
 		bool queued = LOAD(r->rx.head) != LOAD(r->rx.tail);

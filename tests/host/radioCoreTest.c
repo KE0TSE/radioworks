@@ -8885,6 +8885,22 @@ static void test_dstar(void)
 	run(800);
 	CHECK(sm.view.state == RS_RX && sm.view.dstar.rx && sm.view.dstar.played && !strcmp(sm.view.dstar.source, "N0CALL"));
 	CHECK(aud.pcm && hw.led[LED_GREEN]);
+	// A long call, then no more modem chunks, including no end marker or idle noise.
+	run(1800);
+	CHECK(sm.view.dstar.rx && aud.pcm && hw.led[LED_GREEN]);
+	far_hz = 1;	// the fake provider stops delivering to the receiver
+	dstar_engine_stop(&far);
+	run(400);
+	CHECK(sm.view.dstar.rx);
+	run(1600);
+	CHECK(!sm.view.dstar.rx && !sm.view.dstar.played && sm.view.state != RS_RX);
+	CHECK(!aud.pcm && !hw.led[LED_GREEN] && radio_dstar_running());
+	far_hz = 0;
+	dstar_engine_close(&far);
+	CHECK(dstar_engine_open(&far, &fake_air1, &hooks, NULL));
+	CHECK(dstar_engine_prime(&far, &reply) && air_session_tx_go(&far.session));
+	run(800);
+	CHECK(sm.view.dstar.rx && sm.view.dstar.played && hw.led[LED_GREEN]);
 	dstar_engine_stop(&far);
 	run(600);
 	CHECK(!sm.view.dstar.rx && sm.view.state != RS_RX);
