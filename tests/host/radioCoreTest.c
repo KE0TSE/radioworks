@@ -7909,9 +7909,17 @@ static void test_factory_reset(void)
 	memset(&sim_flash_data[0x10000u], 0x24, 64);		// the calibration copy
 	static const uint8_t magic[4] = { 0x4F, 0x44, 0x52, 0x4E };
 	CHECK(sim_flash.write(reset_map.native_addr, magic, 4));
+	CHECK(ui_svc_setting_set(UI_SET_MIC_GAIN, 8));
+	CHECK(ui_svc_setting_get(UI_SET_MIC_GAIN_DSTAR) == 8 && ui_svc_setting_get(UI_SET_MIC_GAIN_YSF) == 8);
+	CHECK(ui_svc_setting_set(UI_SET_MIC_GAIN_DSTAR, 0));
+	CHECK(ui_svc_setting_set(UI_SET_MIC_GAIN_YSF, 10));
+	CHECK(ui_svc_setting_set(UI_SET_MIC_GAIN, 3));
 	settings_begin()->squelch = 2;
 	settings_end(now);
 	CHECK(settings_flush());
+	settings_init();
+	CHECK(ui_svc_setting_get(UI_SET_MIC_GAIN_DSTAR) == 0 && ui_svc_setting_get(UI_SET_MIC_GAIN_YSF) == 10);
+	CHECK(ui_svc_setting_get(UI_SET_MIC_GAIN) == 3);
 	n_ev = 0;
 	CHECK(ui_svc_factory_reset());
 	storage_job_poll();

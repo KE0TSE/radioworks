@@ -4588,6 +4588,16 @@ msgid "Mic gain P25"
 msgstr "Ganancia mic P25"
 
 #: core/ui/ui_menus.c
+msgctxt "SET_LABEL_MIC_GAIN_DSTAR"
+msgid "Mic gain D-STAR"
+msgstr "Ganancia mic D-STAR"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_MIC_GAIN_YSF"
+msgid "Mic gain YSF"
+msgstr "Ganancia mic YSF"
+
+#: core/ui/ui_menus.c
 msgctxt "SET_LABEL_MIC_NOISE_REDUCTION"
 msgid "Mic noise reduction"
 msgstr "Reducción ruido mic"
