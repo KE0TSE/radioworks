@@ -104,6 +104,8 @@ void debuglink_view_audio(dl_text_t *t)
 		(unsigned)d.blocks, (unsigned)d.mic_null, (unsigned)d.mic_peak, (unsigned)d.encoded);
 	dl_text(t, "dstar.tx_slow=%u\ndstar.tx_voice_frames=%u\ndstar.tx_silence_frames=%u\n", (unsigned)d.slow,
 		(unsigned)d.voice_frames, (unsigned)d.silence_frames);
+	dl_text(t, "dstar.tx_mic_active=%u\ndstar.rx_good=%u\ndstar.rx_bad=%u\ndstar.rx_spk_active=%u\n",
+		(unsigned)d.mic_active, (unsigned)d.rx_good, (unsigned)d.rx_bad, (unsigned)d.spk_active);
 #endif
 }
 

@@ -71,11 +71,6 @@ CONFIG_APRS_MAP ?= $(CONFIG_APRS_RX)
 # lend_window), so main RAM pays only its small state; TX is GMSK through the HR_C7000's FM sample path
 # On with DMR and P25 (it needs both): a build without either leaves it out, as a sub-feature
 CONFIG_DSTAR ?= $(if $(filter y,$(CONFIG_DMR)),$(CONFIG_P25),n)
-# TEST (KE0TSE, 2026-12-19): D-STAR transmit through the DMR modulator (2-level FSK, the chip's own pulse) instead of
-# GMSK through the FM sample RAM. With GMSK the microphone stream stopped about 40 ms after key-up (dstar.tx_blocks 2,
-# tx_silence_frames 208 over a 4 s over), so the echo carried no voice: the FM transmit path takes the modem's voice
-# source. This path keeps the codec as the source, as P25's does. CONFIG_DSTAR_TX_GMSK=y on the make line puts GMSK back
-CONFIG_DSTAR_TX_GMSK ?= n
 # No two-tone / QCII paging on the DM-32UV (KE0TSE): it isn't used here, and leaving it out frees flash and RAM for
 # D-STAR. Its menu, decoder and alert go; pagers in a codeplug are kept but ignored, and the Codeplug Editor hides its
 # Paging tab (the radio reports NO_PAGER)

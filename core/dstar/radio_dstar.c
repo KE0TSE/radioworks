@@ -265,9 +265,30 @@ typedef struct {
 // the only reader; the linker drops the rest without it
 static volatile uint32_t dbg_tx_blocks, dbg_tx_mic_null, dbg_tx_encoded, dbg_tx_slow;
 static volatile uint16_t dbg_tx_mic_peak;
+static volatile uint32_t dbg_mic_active, dbg_rx_good, dbg_rx_bad, dbg_spk_active;
+
+// Count blocks with at least 64 counts of AC swing. A single key-up spike
+// or a fixed DC offset cannot make a silent over look active throughout.
+static bool audio_swing(const int16_t *samples)
+{
+	int lo = samples[0], hi = lo;
+	for (unsigned i = 1; i < AUDIO_BLOCK_SAMPLES; i++) {
+		if (samples[i] < lo)
+			lo = samples[i];
+		if (samples[i] > hi)
+			hi = samples[i];
+		if (hi - lo >= 64)
+			return true;
+	}
+	return false;
+}
 
 void radio_dstar_tx_debug(radio_dstar_tx_debug_t *out)
 {
+	out->mic_active = dbg_mic_active;
+	out->rx_good = dbg_rx_good;
+	out->rx_bad = dbg_rx_bad;
+	out->spk_active = dbg_spk_active;
 	out->blocks = dbg_tx_blocks;
 	out->mic_null = dbg_tx_mic_null;
 	out->mic_peak = dbg_tx_mic_peak;
@@ -285,6 +306,8 @@ static void tx_debug_mic(const int16_t *mic)
 			peak = (uint16_t)(v > 32767 ? 32767 : v);
 	}
 	dbg_tx_mic_peak = peak;
+	if (audio_swing(mic))
+		dbg_mic_active++;
 }
 
 // KE0TSE radioworks: the mode's microphone gain, as P25's (radio/mic_gain.c: radio_dstar_set_mic_gain_db), Q8
@@ -382,8 +405,16 @@ static void codec_block(void *arg)
 			return;
 		}
 		bool received = get(&r->rx, gen, frame);
-		if (received || LOAD(r->ended) != gen)
-			dstar_ambe_decode(&r->codec, received && dstar_ambe_wire_decode(frame, raw) ? raw : NULL, b->spk);
+		if (received || LOAD(r->ended) != gen) {
+			bool good = received && dstar_ambe_wire_decode(frame, raw);
+			if (CONFIG_DEBUGLINK) {
+				if (good)
+					dbg_rx_good++;
+				else
+					dbg_rx_bad++;
+			}
+			dstar_ambe_decode(&r->codec, good ? raw : NULL, b->spk);
+		}
 	}
 	// An interrupt or a costly frame can run late once. Cut only when the codec falls
 	// two blocks behind the 20 ms stream, counting time it recovers on faster blocks.
@@ -419,6 +450,8 @@ static void pcm(const int16_t *mic, int16_t *spk, void *ctx)
 	codec_block(&b);
 #endif
 	voice_audio_rx(spk, AUDIO_BLOCK_SAMPLES);	// W2WFP: the speaker's EQ style and level
+	if (CONFIG_DEBUGLINK && !LOAD(r->keyed) && audio_swing(spk))
+		dbg_spk_active++;
 #if CONFIG_BEEP
 	beep_mix(spk);
 #endif
@@ -671,6 +704,7 @@ static bool tx_prepare(void)
 	if (CONFIG_DEBUGLINK) {
 		dbg_tx_blocks = dbg_tx_mic_null = dbg_tx_encoded = dbg_tx_slow = 0;
 		dbg_tx_mic_peak = 0;
+		dbg_mic_active = dbg_rx_good = dbg_rx_bad = dbg_spk_active = 0;
 		dstar_engine_tx_counts_reset();
 	}
 	STORE(r->rx.tail, LOAD(r->rx.head));
