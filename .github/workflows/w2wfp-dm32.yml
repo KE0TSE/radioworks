@@ -39,6 +39,9 @@ jobs:
     name: DM-32UV image
     runs-on: ubuntu-24.04
     needs: tests
+    # TEST BRANCH ONLY (dstar-tx-no-gmsk-test): build the image even when the host tests fail, as the 20 uiFlowTest
+    # dual watch and W2 menu failures fail on p25-tx-audio as well. Do not merge
+    if: ${{ !cancelled() }}
     steps:
       - uses: actions/checkout@v4
         with:
