@@ -8862,7 +8862,7 @@ static void test_dstar(void)
 	// A speaker tone during a DV transmission must leave the microphone callback installed.
 	beep_stats_t before, after;
 	beep_get_stats(&before);
-	unsigned starts = aud.starts;
+	int starts = aud.starts;
 	CHECK(aud.started && aud.cb != NULL);
 	sm.set.tones_off = 0;
 	sm.set.beep_level = 50;
@@ -10960,6 +10960,9 @@ static void test_p25(void)
 #endif
 	test_p25_tx();
 #if CONFIG_DSTAR
+	// The preceding P25 test leaves its voice stream active. It would mask D-STAR ownership.
+	radio_p25_end();
+	CHECK(!imbeVoiceStreaming());
 	test_dstar();
 #endif
 	test_p25_tx_over_rx();
