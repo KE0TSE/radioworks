@@ -1,0 +1,31 @@
+name: DSTAR stream checks
+on:
+  push:
+    branches: [diagnostics/dstar-stream-check]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [host, dm36, dm32]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+
+          submodules: recursive
+          fetch-depth: 0
+          persist-credentials: false
+      - if: matrix.target == 'host'
+        run: |
+          make -C tests/host radioCoreTestDstar dstarLateHeaderTest dstarTxEqTest
+          (cd tests/host && ./radioCoreTestDstar && ./dstarLateHeaderTest && ./dstarTxEqTest)
+          git restore --source=4a3c3090 -- core/radio/radio_sm.c
+          make -B -C tests/host radioCoreTestDstar
+          if (cd tests/host && ./radioCoreTestDstar); then exit 1; fi
+      - if: matrix.target != 'host'
+        run: |
+          tools/docker/csky-toolchain/run.sh make BOARD=${{ matrix.target }}
+
