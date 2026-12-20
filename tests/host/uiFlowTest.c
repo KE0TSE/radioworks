@@ -1125,16 +1125,32 @@ static const flow_t flows[] = {
 	{ "S Up/Down: back to the default", "ok 7 8 down down ok ok long:back up", "down", "talk=3100", 1, false },
 	{ "S hear all by default", "ok 7 3 down down down down down ok long:back", "up up", "hearall=1 pos=5", 2, false },
 	{ "S hear all by default: BACK", "ok 7 3 down down down down down ok long:back up up", "back", "hearall=0", 1, false },
-	{ "S mic noise reduction off", "", "ok 7 up up ok down down down down down down down ok", "set70=0", 13, false },
+#define AFTER_P25 "ok 7 up up ok down down down down down down"
+#if CONFIG_DSTAR
+#define AFTER_DSTAR AFTER_P25 " down"
+	{ "S audio: D-STAR gain", "", AFTER_DSTAR, "focus=Mic_gain_D-STAR", 12, false },
+#else
+#define AFTER_DSTAR AFTER_P25
+#endif
+#if CONFIG_YSF
+#define AFTER_YSF AFTER_DSTAR " down"
+	{ "S audio: YSF gain", "", AFTER_YSF, "focus=Mic_gain_YSF", 12 + CONFIG_DSTAR, false },
+#else
+#define AFTER_YSF AFTER_DSTAR
+#endif
+	{ "S mic noise reduction off", "", AFTER_YSF " down ok", "set70=0", 13 + CONFIG_DSTAR + CONFIG_YSF, false },
 	// Mic AGC on: Mic gain (the row above) shows "AGC", is dimmed and says why
 	{ "S mic AGC on", "", "ok 7 up up ok down down ok", "set71=1 shows=AGC", 8, false },
 	{ "S mic gain while AGC is on", "ok 7 up up ok down down ok", "up ok", "toast=Mic_AGC_sets set13=5", 2, false },
 	// W2WFP (w2wfp.md 36): Settings > Audio, the group before Advanced: the microphone rows, then EQ and sensitivity
 	{ "S audio group opens", "", "ok 7 up up ok", "screen=group shows=Mic_sensitivity shows=Medium", 5, false },
 #if CONFIG_W2_AUDIO
-	{ "S audio: EQ and receive sensitivity rows", "", "ok 7 up up ok down down down down down down down down down down",
-	  "screen=group focus=Receive_sensitivity", 15, false },
+	{ "S audio: EQ and receive sensitivity rows", "", AFTER_YSF " down down down down",
+	  "screen=group focus=Receive_sensitivity", 15 + CONFIG_DSTAR + CONFIG_YSF, false },
 #endif
+#undef AFTER_YSF
+#undef AFTER_DSTAR
+#undef AFTER_P25
 	{ "S message tone", "", "msg:9991234,Hi", "beep=2", 0, false },
 	// Settings > Signaling tones (the group before Audio and Advanced): six outputs, then a row per event that opens its steps
 	// (screen sig-chain). Start 1 is set100 (Hz) and set130 (ms), step 2 set101 and set131. A step: OK, the frequency,
