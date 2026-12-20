@@ -8857,7 +8857,18 @@ static void test_dstar(void)
 	// A channel tag with no route: CQCQCQ, simplex (DIRECT)
 	CHECK(codeplug_tag_write(3, chans[3].name, &tag, NULL, 0));
 	req(RREQ_PTT, 1);
-	run(1500);
+	run(400);
+#if CONFIG_BEEP
+	// A speaker tone during a DV transmission must leave the microphone callback installed.
+	audio_block_cb_t dv_cb = aud.cb;
+	CHECK(aud.started && dv_cb != NULL);
+	sm.set.tones_off = 0;
+	sm.set.beep_level = 50;
+	req(RREQ_BEEP, BEEP_TX_PERMIT_SHORT);
+	CHECK(aud.started && aud.cb == dv_cb);
+#endif
+	run(1100);
+	CHECK(aud.started && radio_dstar_streaming());
 	CHECK(hw.keyed && sm.view.state == RS_TX && sm.view.tx_deny == TXDENY_NONE && hw.tx_bw == RADIO_BW_12K5);
 	CHECK(!strcmp(sm.view.dstar.destination, "CQCQCQ"));
 	req(RREQ_PTT, 0);

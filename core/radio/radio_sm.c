@@ -381,7 +381,7 @@ static void activity(radio_sm_t *sm, uint32_t now_ms)
 #endif
 }
 
-// Whether a voice stream (DMR or full rate) owns the PCM audio: beeps are mixed into it
+// A beep must mix into the active voice stream: starting a standalone beep replaces its microphone callback.
 static inline bool voice_streaming(void)
 {
 	bool on = false;
@@ -390,6 +390,9 @@ static inline bool voice_streaming(void)
 #endif
 #if CONFIG_IMBE
 	on = on || imbeVoiceStreaming();
+#endif
+#if CONFIG_DSTAR
+	on = on || radio_dstar_streaming();
 #endif
 	return on;
 }
