@@ -8860,12 +8860,16 @@ static void test_dstar(void)
 	run(400);
 #if CONFIG_BEEP
 	// A speaker tone during a DV transmission must leave the microphone callback installed.
-	audio_block_cb_t dv_cb = aud.cb;
-	CHECK(aud.started && dv_cb != NULL);
+	beep_stats_t before, after;
+	beep_get_stats(&before);
+	unsigned starts = aud.starts;
+	CHECK(aud.started && aud.cb != NULL);
 	sm.set.tones_off = 0;
 	sm.set.beep_level = 50;
 	req(RREQ_BEEP, BEEP_TX_PERMIT_SHORT);
-	CHECK(aud.started && aud.cb == dv_cb);
+	beep_get_stats(&after);
+	CHECK(after.shared == before.shared + 1);
+	CHECK(aud.started && aud.starts == starts);
 #endif
 	run(1100);
 	CHECK(aud.started && radio_dstar_streaming());
