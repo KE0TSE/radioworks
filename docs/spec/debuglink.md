@@ -1425,4 +1425,6 @@ With D-STAR and DebugLink enabled, `dstar.count` is the number retained and `dst
 `ds0` is newest, followed by `ds1` and `ds2`. Each has uptime at key-up (`start_ms`), keyed duration (`duration_ms`, zero until stopped),
 microphone and encoder counters (`blocks mic_null mic_peak mic_active encoded slow`), transmitted frames (`voice_frames silence_frames`),
 and subsequent receive counters (`rx_good rx_bad spk_active`). RX includes all D-STAR traffic until the next D-STAR key-up.
+On Baofeng DM-32UV and DM-36, each record's `retry` is 1 if the firmware attempted to restart microphone capture
+after 160 ms of flat or near-rail PCM. This does not confirm recovery. A quiet digital input can also produce constant zeros.
 Live counters can change during a read. Repeat the request if `dstar.retry=1`. Changing channels preserves history. Reboot clears it.

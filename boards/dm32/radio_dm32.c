@@ -1352,7 +1352,32 @@ bool dm32_chip_reg(uint8_t chip, uint8_t page, uint8_t reg, uint32_t *val, bool 
 // 16-bit PCM at -31 dBFS still has 60 dB and more over its quantization, so the analogue gain buys nothing audible
 #define MIC_PCM_DB		12
 
+#if CONFIG_DSTAR
+// GMSK uses the FM modulator, but speech must still reach the digital codec.
+// Restore only the capture side of power_on_init. Keep the board's PTB14
+// polarity and leave the modulation source, DAC and speaker FIFO untouched.
+static void dstar_mic_arm(bool retry)
+{
+	uint32_t irq = hrc_irq_save();
+	if (transmitting && mode == RADIO_MODE_DMR) {
+		hrc_pin_write(PIN_MIC_PATH, BOARD_PATH_PIN_BY_MODE != 0);
+		if (retry)
+			hrc7000_audio_bits(&modem, 0, C7_AUDIO_PCM_MIC);
+		hrc7000_codec_wr(&modem, C7_CODEC_CR_MIC1, 0x00);
+		hrc7000_codec_wr(&modem, C7_CODEC_CR_MIC2, 0x70);
+		hrc7000_codec_wr(&modem, C7_CODEC_CR_ADC, 0x20);
+		hrc7000_set_mic_gain(&modem, MIC_GAIN_DB);
+		if (retry)
+			hrc7000_audio_bits(&modem, C7_AUDIO_PCM_MIC, 0);
+	}
+	hrc_irq_restore(irq);
+}
+#endif
+
 const hal_radio_t dm32_radio = {
+#if CONFIG_DSTAR
+	.dstar_mic_arm = dstar_mic_arm,
+#endif
 	.mic_pcm_db = MIC_PCM_DB,
 	.init = init,
 	.set_mode = set_mode,

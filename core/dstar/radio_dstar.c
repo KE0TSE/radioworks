@@ -56,6 +56,7 @@ typedef struct {
 	uint8_t call, ended, tx_gen, codec_gen;
 	uint8_t lead;
 	bool speaker, tx_slow, keyed;
+	uint8_t flat_blocks;
 	bool streaming, sending, rx_recovering, rx_buffering;
 	uint8_t source[8];
 	uint32_t message_version;
@@ -323,6 +324,32 @@ void radio_dstar_set_mic_gain_db(int8_t db)
 	STORE(mic_gain_q8, voice_gain_q8(db));
 }
 
+// Eight consecutive 20 ms blocks of constant PCM or sustained near-rail
+// DC. Quiet speech and ordinary background noise can be below the activity
+// meter threshold, so that threshold alone must never restart capture.
+static void check_capture(dstar_radio_t *r, const int16_t *mic)
+{
+	enum { LIMIT = 8 };
+	if (!board.radio->dstar_mic_arm || r->flat_blocks >= LIMIT)
+		return;
+	int lo = mic[0], hi = lo;
+	for (unsigned i = 1; i < AUDIO_BLOCK_SAMPLES; i++) {
+		if (mic[i] < lo)
+			lo = mic[i];
+		if (mic[i] > hi)
+			hi = mic[i];
+		if (hi - lo >= 64 || (lo != hi && lo < 32000 && hi > -32000)) {
+			r->flat_blocks = 0;
+			return;
+		}
+	}
+	if (++r->flat_blocks == LIMIT) {
+		board.radio->dstar_mic_arm(true);
+		if (CONFIG_DEBUGLINK)
+			LIVE_DEBUG.mic_retry = 1;
+	}
+}
+
 static void encode_mic(dstar_radio_t *r, const int16_t *mic, int16_t *spk, uint8_t *raw)
 {
 	uint16_t requested = LOAD(mic_gain_q8);
@@ -390,6 +417,7 @@ static void codec_block(void *arg)
 		}
 		if (CONFIG_DEBUGLINK)
 			tx_debug_mic(b->mic);
+		check_capture(r, b->mic);
 		encode_mic(r, b->mic, b->spk, raw);
 		dstar_ambe_wire_encode(raw, frame);
 		if (put(&r->tx, gen, frame) && CONFIG_DEBUGLINK)
@@ -732,6 +760,9 @@ static bool tx_go(void)
 		HISTORY_SLOT(next).start_ms = hal_millis();
 		STORE(history_id, next);
 	}
+	r->flat_blocks = 0;
+	if (board.radio->dstar_mic_arm)
+		board.radio->dstar_mic_arm(false);
 	STORE(r->keyed, true);
 	r->streaming = audio->start(pcm, r);
 	if (!r->streaming) {

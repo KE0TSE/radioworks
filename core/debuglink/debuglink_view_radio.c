@@ -69,6 +69,7 @@ void debuglink_view_dstar_history(dl_text_t *t)
 		dl_text(t, "ds%u.mic_null=%u\n", i, (unsigned)d.mic_null);
 		dl_text(t, "ds%u.mic_peak=%u\n", i, (unsigned)d.mic_peak);
 		dl_text(t, "ds%u.mic_active=%u\n", i, (unsigned)d.mic_active);
+		dl_text(t, "ds%u.retry=%u\n", i, (unsigned)d.mic_retry);
 		dl_text(t, "ds%u.encoded=%u\n", i, (unsigned)d.encoded);
 		dl_text(t, "ds%u.slow=%u\n", i, (unsigned)d.slow);
 		dl_text(t, "ds%u.voice_frames=%u\n", i, (unsigned)d.voice_frames);

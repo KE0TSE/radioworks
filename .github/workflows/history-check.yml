@@ -1,0 +1,32 @@
+name: DSTAR microphone checks
+on:
+  push:
+    branches: [diagnostics/dstar-mic-check]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [host, dm36, dm32]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+
+          submodules: recursive
+          fetch-depth: 0
+          persist-credentials: false
+      - if: matrix.target == 'host'
+        run: |
+          make -C tests/host run-hrc-pcm radioCoreTestDstar dstarLateHeaderTest dstarTxEqTest hrc7000AirTestDstar
+          (cd tests/host && ./radioCoreTestDstar && ./dstarLateHeaderTest && ./dstarTxEqTest && ./hrc7000AirTestDstar)
+          make -B -C tests/host radioCoreTestDstar CC="gcc -DCONFIG_DEBUGLINK=1 -DCONFIG_DSTAR_TX_GMSK=1"
+          (cd tests/host && ./radioCoreTestDstar)
+      - if: matrix.target != 'host'
+        run: |
+          tools/docker/csky-toolchain/run.sh make BOARD=${{ matrix.target }}
+
+
+

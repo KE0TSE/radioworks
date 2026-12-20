@@ -157,6 +157,9 @@ typedef struct {
 	int8_t spk_voice_db;
 	// Optional: D-STAR's microphone preamp before its software encoder and peak limiter, Q8 (0: the level as captured)
 	uint16_t dstar_mic_preamp_q8;
+	// Optional, nonblocking. Restore digital microphone capture at D-STAR key-up
+	// (radio task) or re-arm a stalled stream (audio task, retry=true).
+	void (*dstar_mic_arm)(bool retry);
 	// Optional: the reference oscillator trim, parts per billion (the Freq trim setting, -10000..+10000 in steps of
 	// 100; core/radio/ref_trim.h). Positive raises the reference. It moves receive and transmit together, FM and DMR. Any task may call it. The board applies
 	// it now (false) or at the next tune (true: the caller asks the radio task for one, radio_req_retune). NULL = the

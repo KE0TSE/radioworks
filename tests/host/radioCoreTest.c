@@ -2540,6 +2540,8 @@ static int16_t burst_rssi = -85;	// what the simulated modem reports per burst (
 static int8_t burst_ts;			// 0: bursts as a direct mode station sends them; 1 / 2: a repeater's, on that slot
 static bool rssi_alt;			// the fake radio's reading alternates strong / floor every 30 ms (TDMA)
 
+static int16_t feed_mic[AUDIO_BLOCK_SAMPLES];
+
 static void run(uint32_t ms)
 {
 	for (uint32_t t = 0; t < ms; t += 5) {
@@ -2554,9 +2556,8 @@ static void run(uint32_t ms)
 #endif
 		}
 		if (aud.feed && aud.started && aud.cb != NULL && now % 20 == 0) {
-			static const int16_t mic[AUDIO_BLOCK_SAMPLES];
 			int16_t spk[AUDIO_BLOCK_SAMPLES];
-			aud.cb(mic, spk, aud.ctx);
+			aud.cb(feed_mic, spk, aud.ctx);
 		}
 		if (now % RADIO_TICK_MS == 0) {
 			radio_sm_tick(&sm, now);
@@ -8834,6 +8835,15 @@ static void dstar_far_start(const dstar_header_t *header, void *ctx)
 static void dstar_far_voice(const uint8_t *voice, void *ctx) { (void)voice; (void)ctx; dstar_far.voice++; }
 static void dstar_far_end(void *ctx) { (void)ctx; dstar_far.ends++; }
 
+static unsigned mic_arms, mic_retries;
+static void fake_mic_arm(bool retry)
+{
+	if (retry)
+		mic_retries++;
+	else
+		mic_arms++;
+}
+
 static void test_dstar(void)
 {
 	static const dstar_engine_hooks_t hooks = { .rx = { dstar_far_start, dstar_far_voice, dstar_far_end } };
@@ -8854,6 +8864,7 @@ static void test_dstar(void)
 	memset(&dstar_far, 0, sizeof dstar_far);
 	CHECK(dstar_engine_open(&far, &fake_air1, &hooks, NULL));
 	aud.feed = true;
+	fake_radio.dstar_mic_arm = fake_mic_arm;
 
 	// No callsign in the radio name: refused before the board keys
 	cp_radio_name = "Baofeng";
@@ -8866,7 +8877,10 @@ static void test_dstar(void)
 	// A channel tag with no route: CQCQCQ, simplex (DIRECT)
 	CHECK(codeplug_tag_write(3, chans[3].name, &tag, NULL, 0));
 	req(RREQ_PTT, 1);
-	run(400);
+	run(100);
+	CHECK(mic_arms == 1 && mic_retries == 0);
+	run(300);
+	CHECK(mic_retries == 1); // stuck zero input: recover once, without stopping TX
 #if CONFIG_BEEP
 	// A speaker tone during a DV transmission must leave the microphone callback installed.
 	beep_stats_t before, after;
@@ -8891,6 +8905,8 @@ static void test_dstar(void)
 	CHECK(!memcmp(dstar_far.header.my, "KE0TSE  ", 8) && !memcmp(dstar_far.header.ur, "CQCQCQ  ", 8));
 	CHECK(!memcmp(dstar_far.header.rpt1, "DIRECT  ", 8) && !memcmp(dstar_far.header.rpt2, "DIRECT  ", 8));
 
+	CHECK(mic_retries == 1);
+	feed_mic[1] = 2; // quiet but varying audio: below the activity meter, still a live ADC
 	// The route from the channel's tag (a reflector through a hotspot or repeater): read at PTT, no retune
 	CHECK(codeplug_tag_write(3, chans[3].name, &tag, route, sizeof route - 1u));
 	req(RREQ_PTT, 1);
@@ -8899,6 +8915,8 @@ static void test_dstar(void)
 	req(RREQ_PTT, 0);
 	run(600);
 	CHECK(dstar_far.headers == 2 && dstar_far.ends == 2 && !hw.keyed);
+	CHECK(mic_arms == 2 && mic_retries == 1);
+	memset(feed_mic, 0, sizeof feed_mic);
 	CHECK(dstar_far.header.flags[0] == DSTAR_FLAG_REPEATER && !memcmp(dstar_far.header.ur, route, 8) &&
 	      !memcmp(dstar_far.header.rpt1, route + 8, 8) && !memcmp(dstar_far.header.rpt2, route + 16, 8));
 
@@ -8958,8 +8976,12 @@ static void test_dstar(void)
 	CHECK(codeplug_tag_remove(3) && codeplug_tag_write(3, chans[3].name, &tag, NULL, 0));	// the partial route gone
 	memset(&dstar_far, 0, sizeof dstar_far);
 	CHECK(dstar_engine_open(&far, &fake_air1, &hooks, NULL));
+	for (unsigned i = 0; i < AUDIO_BLOCK_SAMPLES; i++)
+		feed_mic[i] = (int16_t)(32767 - (i & 1));
 	req(RREQ_PTT, 1);
 	run(800);
+	CHECK(mic_arms == 3 && mic_retries == 2);
+	memset(feed_mic, 0, sizeof feed_mic);
 	req(RREQ_PTT, 0);
 	run(600);
 	dstar_engine_close(&far);
@@ -8975,8 +8997,9 @@ static void test_dstar(void)
 	// leave the second transmission and its subsequent RX evidence intact.
 	radio_dstar_tx_debug_t previous, retained;
 	CHECK(radio_dstar_history_id() == 3);
+	CHECK(radio_dstar_history_read(3, 0, &retained) && retained.mic_retry);
 	CHECK(radio_dstar_history_read(3, 1, &previous));
-	CHECK(previous.duration_ms && previous.rx_good + previous.rx_bad > 0);
+	CHECK(!previous.mic_retry && previous.duration_ms && previous.rx_good + previous.rx_bad > 0);
 	req(RREQ_PTT, 1);
 	run(300);
 	req(RREQ_PTT, 0);
@@ -8985,6 +9008,7 @@ static void test_dstar(void)
 	CHECK(!radio_dstar_history_read(3, 0, &retained));
 	CHECK(!radio_dstar_history_read(4, 3, &retained));
 #endif
+	fake_radio.dstar_mic_arm = NULL;
 	// Off the channel: the engine stops
 	req(RREQ_ZONE_POS, 0);
 	run(100);

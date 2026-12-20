@@ -46,6 +46,7 @@ typedef struct {
 	uint32_t blocks, mic_null, encoded, slow, voice_frames, silence_frames;
 	uint32_t mic_active, rx_good, rx_bad, spk_active;
 	uint16_t mic_peak;
+	uint8_t mic_retry;
 } radio_dstar_tx_debug_t;
 #define DSTAR_HISTORY 3u
 uint32_t radio_dstar_history_id(void);
