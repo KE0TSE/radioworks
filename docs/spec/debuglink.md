@@ -1417,3 +1417,12 @@ USB network mode routes `12.0.0.0/8`), and `--port dmrip:ID@HOST[:PORT]` sends t
 datagram to the DMR ID in its header and returns the replies. `--dmrip-key HEX` or `$RFOUNDRY_DMRIP_KEY` give the key
 instead. Each datagram is sent up to 4 times, 4 s apart; `view --section S --prefix P` reads a section in 200 byte
 pages.
+
+### D-STAR history (RadioWorks section 47)
+
+Run `python tools/rfoundry_debug.py --port COM12 view --section dstar_history` with your cable port.
+With D-STAR and DebugLink enabled, `dstar.count` is the number retained and `dstar.latest` the key-up sequence since boot.
+`ds0` is newest, followed by `ds1` and `ds2`. Each has uptime at key-up (`start_ms`), keyed duration (`duration_ms`, zero until stopped),
+microphone and encoder counters (`blocks mic_null mic_peak mic_active encoded slow`), transmitted frames (`voice_frames silence_frames`),
+and subsequent receive counters (`rx_good rx_bad spk_active`). RX includes all D-STAR traffic until the next D-STAR key-up.
+Live counters can change during a read. Repeat the request if `dstar.retry=1`. Changing channels preserves history. Reboot clears it.

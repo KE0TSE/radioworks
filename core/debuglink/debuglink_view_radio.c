@@ -51,6 +51,35 @@ static const char *word(uint8_t v, const char *const *names, uint8_t n)
 	return v < n ? names[v] : "?";
 }
 
+#if CONFIG_DSTAR
+void debuglink_view_dstar_history(dl_text_t *t)
+{
+	uint32_t newest = radio_dstar_history_id();
+	unsigned count = newest < DSTAR_HISTORY ? newest : DSTAR_HISTORY;
+	dl_text(t, "dstar.count=%u\ndstar.latest=%u\n", count, (unsigned)newest);
+	for (unsigned i = 0; i < count; i++) {
+		radio_dstar_tx_debug_t d;
+		if (!radio_dstar_history_read(newest, i, &d)) {
+			dl_text(t, "dstar.retry=1\n");
+			return;
+		}
+		dl_text(t, "ds%u.start_ms=%u\n", i, (unsigned)d.start_ms);
+		dl_text(t, "ds%u.duration_ms=%u\n", i, (unsigned)d.duration_ms);
+		dl_text(t, "ds%u.blocks=%u\n", i, (unsigned)d.blocks);
+		dl_text(t, "ds%u.mic_null=%u\n", i, (unsigned)d.mic_null);
+		dl_text(t, "ds%u.mic_peak=%u\n", i, (unsigned)d.mic_peak);
+		dl_text(t, "ds%u.mic_active=%u\n", i, (unsigned)d.mic_active);
+		dl_text(t, "ds%u.encoded=%u\n", i, (unsigned)d.encoded);
+		dl_text(t, "ds%u.slow=%u\n", i, (unsigned)d.slow);
+		dl_text(t, "ds%u.voice_frames=%u\n", i, (unsigned)d.voice_frames);
+		dl_text(t, "ds%u.silence_frames=%u\n", i, (unsigned)d.silence_frames);
+		dl_text(t, "ds%u.rx_good=%u\n", i, (unsigned)d.rx_good);
+		dl_text(t, "ds%u.rx_bad=%u\n", i, (unsigned)d.rx_bad);
+		dl_text(t, "ds%u.spk_active=%u\n", i, (unsigned)d.spk_active);
+	}
+}
+#endif
+
 // The speaker route of the beeps (section audio; the features section has no room left): which stream played them,
 // their lead-in and the amplifier hang (radio-features.md 4); and the PCM stream's timing, which a speaker test reads to
 // tell a block played late (heard as the sound before it again) from what its microphone does

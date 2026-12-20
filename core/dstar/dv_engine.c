@@ -62,20 +62,6 @@ static void reset_after_tx(void *ctx)
 	dstar_stream_reset(&e->receive);
 }
 
-static volatile uint32_t tx_voice_frames, tx_silence_frames;
-
-void dstar_engine_tx_counts(uint32_t *voice, uint32_t *silence)
-{
-	*voice = tx_voice_frames;
-	*silence = tx_silence_frames;
-}
-
-void dstar_engine_tx_counts_reset(void)
-{
-	tx_voice_frames = 0;
-	tx_silence_frames = 0;
-}
-
 static void fill(void *ctx)
 {
 	dstar_engine_t *e = ctx;
@@ -100,10 +86,9 @@ static void fill(void *ctx)
 				if (!have_voice)
 					memcpy(voice, dstar_silence, sizeof(voice));
 				if (CONFIG_DEBUGLINK) {
-					if (have_voice)
-						tx_voice_frames++;
-					else
-						tx_silence_frames++;
+					volatile uint32_t *count = have_voice ? e->voice_frames : e->silence_frames;
+					if (count)
+						(*count)++;
 				}
 				dstar_frame_encode(frame, voice, slow, e->seq);
 				if (++e->seq == DSTAR_SUPERFRAME_FRAMES) {
