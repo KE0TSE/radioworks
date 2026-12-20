@@ -8814,6 +8814,7 @@ static void test_p25_rx(void)
 // --- D-STAR DV (core/dstar, from DM32-nxdn-p25): a channel of kind D-STAR runs the engine; PTT sends a header with
 // MYCALL from the radio name and the route from the channel's tag; a far station's call plays with its callsign ---
 #include "dstar/dv_engine.h"
+#include "dstar/radio_dstar.h"
 #include "dstar/dstar_codeplug.h"
 #include "dstar/tx_eq.h"
 
@@ -8969,10 +8970,30 @@ static void test_dstar(void)
 	storage_job_poll();
 	CHECK(ui_svc_dstar_message(back, false) && back[0] == 0);
 
+#if CONFIG_DEBUGLINK
+	// Only the three accepted PTTs count. A short fourth key-up must
+	// leave the second transmission and its subsequent RX evidence intact.
+	radio_dstar_tx_debug_t previous, retained;
+	CHECK(radio_dstar_history_id() == 3);
+	CHECK(radio_dstar_history_read(3, 1, &previous));
+	CHECK(previous.duration_ms && previous.rx_good + previous.rx_bad > 0);
+	req(RREQ_PTT, 1);
+	run(300);
+	req(RREQ_PTT, 0);
+	run(600);
+	CHECK(radio_dstar_history_id() == 4);
+	CHECK(!radio_dstar_history_read(3, 0, &retained));
+	CHECK(!radio_dstar_history_read(4, 3, &retained));
+#endif
 	// Off the channel: the engine stops
 	req(RREQ_ZONE_POS, 0);
 	run(100);
 	CHECK(!radio_dstar_running());
+#if CONFIG_DEBUGLINK
+	CHECK(radio_dstar_history_read(4, 2, &retained));
+	CHECK(retained.start_ms == previous.start_ms && retained.rx_good == previous.rx_good &&
+	      retained.rx_bad == previous.rx_bad && retained.voice_frames == previous.voice_frames);
+#endif
 	aud.feed = false;
 	cp_radio_name = "";
 	kv_t3_clear();

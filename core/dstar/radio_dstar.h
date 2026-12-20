@@ -42,10 +42,14 @@ extern const radio_air_ops_t radio_dstar_air;
 // sample before gain, frames encoded and queued, blocks skipped after "Codec too slow", and the frames the engine
 // sent with encoded voice and as silence
 typedef struct {
+	uint32_t start_ms, duration_ms;
 	uint32_t blocks, mic_null, encoded, slow, voice_frames, silence_frames;
 	uint32_t mic_active, rx_good, rx_bad, spk_active;
 	uint16_t mic_peak;
 } radio_dstar_tx_debug_t;
+#define DSTAR_HISTORY 3u
+uint32_t radio_dstar_history_id(void);
+bool radio_dstar_history_read(uint32_t newest, unsigned age, radio_dstar_tx_debug_t *out);
 void radio_dstar_tx_debug(radio_dstar_tx_debug_t *out);
 
 #endif
