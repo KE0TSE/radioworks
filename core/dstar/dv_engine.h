@@ -33,5 +33,9 @@ bool dstar_engine_open(dstar_engine_t *e, const hal_air_t *air, const dstar_engi
 void dstar_engine_close(dstar_engine_t *e);
 bool dstar_engine_prime(dstar_engine_t *e, const dstar_header_t *header);
 void dstar_engine_stop(dstar_engine_t *e);
+// Bench counters for the transmission in progress or the last one (debug link view audio: dstar.tx_*): the voice
+// frames that went on air with encoded voice, and those sent as dstar_silence because no encoded frame was ready
+void dstar_engine_tx_counts(uint32_t *voice, uint32_t *silence);
+void dstar_engine_tx_counts_reset(void);
 
 #endif

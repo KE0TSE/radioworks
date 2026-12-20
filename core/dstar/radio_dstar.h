@@ -37,4 +37,14 @@ bool radio_dstar_poll(radio_dstar_view_t *view);
 void radio_dstar_set_mic_gain_db(int8_t db);
 extern const radio_air_ops_t radio_dstar_air;
 
+// Bench counters for the transmission in progress or the last one, reset at each key-up (debug link view audio,
+// dstar.tx_*): audio blocks the codec saw while keyed, those without microphone samples, the largest microphone
+// sample before gain, frames encoded and queued, blocks skipped after "Codec too slow", and the frames the engine
+// sent with encoded voice and as silence
+typedef struct {
+	uint32_t blocks, mic_null, encoded, slow, voice_frames, silence_frames;
+	uint16_t mic_peak;
+} radio_dstar_tx_debug_t;
+void radio_dstar_tx_debug(radio_dstar_tx_debug_t *out);
+
 #endif

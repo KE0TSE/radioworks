@@ -260,6 +260,33 @@ typedef struct {
 	dstar_radio_t *radio;
 } audio_block_t;
 
+// Bench counters for the transmission in progress or the last one (radio_dstar_tx_debug): kept outside the lent
+// codec window so they survive the session, reset at each key-up (tx_prepare). Counted only with CONFIG_DEBUGLINK,
+// the only reader; the linker drops the rest without it
+static volatile uint32_t dbg_tx_blocks, dbg_tx_mic_null, dbg_tx_encoded, dbg_tx_slow;
+static volatile uint16_t dbg_tx_mic_peak;
+
+void radio_dstar_tx_debug(radio_dstar_tx_debug_t *out)
+{
+	out->blocks = dbg_tx_blocks;
+	out->mic_null = dbg_tx_mic_null;
+	out->mic_peak = dbg_tx_mic_peak;
+	out->encoded = dbg_tx_encoded;
+	out->slow = dbg_tx_slow;
+	dstar_engine_tx_counts(&out->voice_frames, &out->silence_frames);
+}
+
+static void tx_debug_mic(const int16_t *mic)
+{
+	uint16_t peak = dbg_tx_mic_peak;
+	for (unsigned i = 0; i < AUDIO_BLOCK_SAMPLES; i++) {
+		int32_t v = mic[i] < 0 ? -(int32_t)mic[i] : mic[i];
+		if (v > peak)
+			peak = (uint16_t)(v > 32767 ? 32767 : v);
+	}
+	dbg_tx_mic_peak = peak;
+}
+
 // KE0TSE radioworks: the mode's microphone gain, as P25's (radio/mic_gain.c: radio_dstar_set_mic_gain_db), Q8
 static uint16_t mic_gain_q8 = 256u;
 
@@ -313,8 +340,13 @@ static void codec_block(void *arg)
 		r->lead = (audio->speaker_lead_ms + AUDIO_BLOCK_MS - 1u) / AUDIO_BLOCK_MS;
 	}
 	uint8_t raw[DSTAR_AMBE_BITS], frame[DSTAR_VOICE_BYTES];
-	if (sending && LOAD(r->tx_slow))
+	if (CONFIG_DEBUGLINK && sending)
+		dbg_tx_blocks++;
+	if (sending && LOAD(r->tx_slow)) {
+		if (CONFIG_DEBUGLINK)
+			dbg_tx_slow++;
 		return;
+	}
 	if (!sending && r->rx_recovering && r->codec_debt_us) {
 		// Drop expired RX blocks while catching up, then retry during this call.
 		get(&r->rx, gen, frame);
@@ -323,11 +355,17 @@ static void codec_block(void *arg)
 	}
 	uint32_t now = board.air->now_us();
 	if (sending) {
-		if (!b->mic)
+		if (!b->mic) {
+			if (CONFIG_DEBUGLINK)
+				dbg_tx_mic_null++;
 			return;
+		}
+		if (CONFIG_DEBUGLINK)
+			tx_debug_mic(b->mic);
 		encode_mic(r, b->mic, b->spk, raw);
 		dstar_ambe_wire_encode(raw, frame);
-		put(&r->tx, gen, frame);
+		if (put(&r->tx, gen, frame) && CONFIG_DEBUGLINK)
+			dbg_tx_encoded++;
 	} else {
 		bool ended = LOAD(r->ended) == gen;
 		if (ended && LOAD(r->rx.head) == LOAD(r->rx.tail))
@@ -630,6 +668,11 @@ static bool tx_prepare(void)
 			r->header.suffix[i] = c;
 	}
 	pause(r);
+	if (CONFIG_DEBUGLINK) {
+		dbg_tx_blocks = dbg_tx_mic_null = dbg_tx_encoded = dbg_tx_slow = 0;
+		dbg_tx_mic_peak = 0;
+		dstar_engine_tx_counts_reset();
+	}
 	STORE(r->rx.tail, LOAD(r->rx.head));
 	STORE(r->tx_gen, (uint8_t)(LOAD(r->tx_gen) + 1u));
 #if !CONFIG_DSTAR_TX_GMSK

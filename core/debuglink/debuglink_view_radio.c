@@ -18,6 +18,9 @@
 #include "radio/mic_gain.h"
 #include "radio/ref_trim.h"
 #include "radio/tx_limit.h"
+#if CONFIG_DSTAR
+#include "dstar/radio_dstar.h"
+#endif
 #include "radio/pa_keyup.h"
 #include "radio/pa_sweep.h"
 #include "radio/pa_keyrun.h"
@@ -92,6 +95,16 @@ void debuglink_view_audio(dl_text_t *t)
 	unsigned brightness = settings_begin()->brightness;
 	settings_end(hal_millis());	// nothing changed: nothing to save
 	dl_text(t, "set.brightness=%u\n", brightness);
+#if CONFIG_DSTAR
+	// The last D-STAR transmission (radio_dstar.h radio_dstar_tx_debug): read after release, as the host port may
+	// not answer while the radio transmits
+	radio_dstar_tx_debug_t d;
+	radio_dstar_tx_debug(&d);
+	dl_text(t, "dstar.tx_blocks=%u\ndstar.tx_mic_null=%u\ndstar.tx_mic_peak=%u\ndstar.tx_encoded=%u\n",
+		(unsigned)d.blocks, (unsigned)d.mic_null, (unsigned)d.mic_peak, (unsigned)d.encoded);
+	dl_text(t, "dstar.tx_slow=%u\ndstar.tx_voice_frames=%u\ndstar.tx_silence_frames=%u\n", (unsigned)d.slow,
+		(unsigned)d.voice_frames, (unsigned)d.silence_frames);
+#endif
 }
 
 // The last PA drive sweep (RADIO op 39): the points it ran and the top level's drive it counted from
