@@ -1,0 +1,51 @@
+name: D-STAR and YSF microphone gain checks
+on:
+  push:
+    branches: [diagnostics/dv-mic-gain]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [host, dm36, dm32, uiFlowTestDstar, uiFlowTestNoPager]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+
+          submodules: recursive
+          fetch-depth: 0
+          persist-credentials: false
+      - if: matrix.target == 'host'
+        run: |
+          sudo apt-get install -y zlib1g-dev
+          make -j4 -C tests/host micGainTest settingsTest
+          (cd tests/host && ./micGainTest && ./settingsTest)
+          make -C tests/host radioCoreTestDstar dstarLateHeaderTest dstarTxEqTest hrc7000AirTestDstar
+          (cd tests/host && ./radioCoreTestDstar && ./dstarLateHeaderTest && ./dstarTxEqTest && ./hrc7000AirTestDstar)
+          make -B -C tests/host radioCoreTestDstar CC="gcc -DCONFIG_DSTAR_TX_GMSK=1"
+          (cd tests/host && ./radioCoreTestDstar)
+      - if: startsWith(matrix.target, 'uiFlow')
+        run: |
+          set -eu
+          git worktree add --detach /tmp/baseline 1bb41632
+          test_ui() {
+            cd "$1/tests/host"
+            make "${{ matrix.target }}"
+            ./"${{ matrix.target }}" > "$2.log" || grep '^FAIL ' "$2.log"
+            grep '^FAIL ' "$2.log" | cut -d '[' -f 1 | sort > "$2.fail" || true
+          }
+          (test_ui "$GITHUB_WORKSPACE" /tmp/now) &
+          child=$!
+          (test_ui /tmp/baseline /tmp/old)
+          wait "$child"
+          diff -u /tmp/old.fail /tmp/now.fail
+      - if: matrix.target == 'dm32' || matrix.target == 'dm36'
+        run: |
+          tools/docker/csky-toolchain/run.sh make BOARD=${{ matrix.target }}
+
+
+
+
