@@ -7448,6 +7448,9 @@ static const set_item_t s_talk[] = {
 	LIST(TRN(SET_LABEL_SFR_CW_ID, "SFR CW ID"), "single frequency repeater morse callsign identify",
 		UI_SET_SFR_CWID, v_sfrcwid, n_sfrcwid),
 #endif
+#if CONFIG_DMR
+	TOGGLE(TRN(SET_LABEL_DMR_BUSY_DENY, "DMR TX deny busy"), "busy channel lockout polite disconnect", UI_SET_DMR_BUSY_DENY),
+#endif
 #if CONFIG_DMR_TALKER_ALIAS
 	LIST(TRN(SET_LABEL_TA_FORMAT, "DMR alias"), "talker alias send unicode encoding", UI_SET_ALIAS_FORMAT,
 		v_ta, n_ta),
