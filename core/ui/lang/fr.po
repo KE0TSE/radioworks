@@ -4493,6 +4493,11 @@ msgid "SFR CW ID"
 msgstr "ID CW SFR"
 
 #: core/ui/ui_menus.c
+msgctxt "SET_LABEL_DMR_BUSY_DENY"
+msgid "DMR TX deny busy"
+msgstr "Blocage TX DMR"
+
+#: core/ui/ui_menus.c
 msgctxt "SET_LABEL_TA_FORMAT"
 msgid "DMR alias"
 msgstr "Alias DMR"

@@ -4495,6 +4495,11 @@ msgid "SFR CW ID"
 msgstr "单频中继 CW ID"
 
 #: core/ui/ui_menus.c
+msgctxt "SET_LABEL_DMR_BUSY_DENY"
+msgid "DMR TX deny busy"
+msgstr "DMR 忙时禁发"
+
+#: core/ui/ui_menus.c
 msgctxt "SET_LABEL_TA_FORMAT"
 msgid "DMR alias"
 msgstr "DMR 别名"
