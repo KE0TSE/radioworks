@@ -217,7 +217,7 @@ msgctxt "APRS_BANNER_MSG_FROM"
 msgid "APRS message from "
 msgstr "Messaggio APRS da "
 
-#: core/ui/ui_app.c core/ui/ui_menus.c core/ui/ui_svc_zone.c
+#: core/ui/ui_app.c core/ui/ui_dual.c core/ui/ui_menus.c core/ui/ui_svc_zone.c
 msgctxt "TOAST_SAVE_FAILED"
 msgid "Couldn't save: try again"
 msgstr "Salvataggio non riuscito: riprova"
@@ -1537,6 +1537,11 @@ msgctxt "DUAL_ROW_CALLER"
 msgid "Caller"
 msgstr "Chiamante"
 
+#: core/ui/ui_dual.c core/ui/ui_menus.c
+msgctxt "MM_COMMAND"
+msgid "Command Center"
+msgstr "Centro comandi"
+
 #: core/ui/ui_dual.c
 msgctxt "DUAL_ROW_STOP_ON_B"
 msgid "Stop, stay on B"
@@ -1551,16 +1556,6 @@ msgstr "Ferma, resta su A"
 msgctxt "DUAL_TITLE"
 msgid "Dual Watch"
 msgstr "Doppio ascolto"
-
-#: core/ui/ui_dual.c core/ui/ui_menus.c
-msgctxt "HINT_1_5_PICK_BACK"
-msgid "1-5 pick  Back"
-msgstr "1-5 scegli  Indietro"
-
-#: core/ui/ui_dual.c core/ui/ui_menus.c
-msgctxt "MM_COMMAND"
-msgid "Command Center"
-msgstr "Centro comandi"
 
 #: core/ui/ui_dual.c
 msgctxt "DUAL_PRO_PICK"
@@ -3018,6 +3013,11 @@ msgid "1-6 pick  Back"
 msgstr "1-6 scegli  Indietro"
 
 #: core/ui/ui_menus.c
+msgctxt "HINT_1_5_PICK_BACK"
+msgid "1-5 pick  Back"
+msgstr "1-5 scegli  Indietro"
+
+#: core/ui/ui_menus.c
 msgctxt "ZONE_TOAST_ADDED_TO"
 msgid "Added to "
 msgstr "Aggiunto a "
@@ -4363,6 +4363,11 @@ msgid "Zone start tone"
 msgstr "Tono inizio zona"
 
 #: core/ui/ui_menus.c
+msgctxt "SET_LABEL_FM_ROGER"
+msgid "FM roger beep"
+msgstr "Roger beep FM"
+
+#: core/ui/ui_menus.c
 msgctxt "SIG_ROW_DMR_START_TONE"
 msgid "DMR start tone"
 msgstr "Tono inizio DMR"
@@ -4443,9 +4448,29 @@ msgid "Display style"
 msgstr "Stile display"
 
 #: core/ui/ui_menus.c
+msgctxt "SET_DUAL_PRO"
+msgid "Modern Pro"
+msgstr "Modern Pro"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_DUAL_CARD"
+msgid "Caller card"
+msgstr "Scheda chiamata"
+
+#: core/ui/ui_menus.c
 msgctxt "SET_LABEL_LANGUAGE"
 msgid "Language"
 msgstr "Lingua/Language"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_BCL_CARRIER"
+msgid "Carrier"
+msgstr "Portante"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_BCL_WRONG"
+msgid "Wrong tone"
+msgstr "Tono diverso"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_REPLY_WINDOW"
@@ -4521,6 +4546,11 @@ msgstr "Blocco TX DMR"
 msgctxt "SET_LABEL_TA_FORMAT"
 msgid "DMR alias"
 msgstr "Alias DMR"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_FM_BCL"
+msgid "FM busy lockout"
+msgstr "Blocco FM occupato"
 
 #: core/ui/ui_menus.c
 msgctxt "AUDIO_VALUE_LOW"
@@ -5113,6 +5143,11 @@ msgid " steps"
 msgstr " passi"
 
 #: core/ui/ui_menus.c
+msgctxt "WHY_FM_END_DEFAULT"
+msgid "Set FM end tone to Default"
+msgstr "Fine FM: scegli Predef."
+
+#: core/ui/ui_menus.c
 msgctxt "WHY_PERMIT_TONE_NOT_IN_BUILD"
 msgid "Talk permit tone: not in this build"
 msgstr "Tono via libera: non in questa build"
@@ -5191,6 +5226,16 @@ msgstr "Nessun modulo Bluetooth"
 msgctxt "WHY_DMR_POSITION_NOT_IN_BUILD"
 msgid "DMR position: not in this build"
 msgstr "Posizione DMR: non in questa build"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_CARD_LIVE"
+msgid "Live only"
+msgstr "In diretta"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_CARD_HOLD"
+msgid "Live + 3s"
+msgstr "Diretta + 3s"
 
 #: core/ui/ui_menus.c
 msgctxt "WHY_DIAGNOSTICS_NOT_IN_BUILD"

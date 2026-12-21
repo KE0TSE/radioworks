@@ -219,7 +219,7 @@ msgctxt "APRS_BANNER_MSG_FROM"
 msgid "APRS message from "
 msgstr "APRS 信息来自 "
 
-#: core/ui/ui_app.c core/ui/ui_menus.c core/ui/ui_svc_zone.c
+#: core/ui/ui_app.c core/ui/ui_dual.c core/ui/ui_menus.c core/ui/ui_svc_zone.c
 msgctxt "TOAST_SAVE_FAILED"
 msgid "Couldn't save: try again"
 msgstr "保存失败：请重试"
@@ -1539,6 +1539,11 @@ msgctxt "DUAL_ROW_CALLER"
 msgid "Caller"
 msgstr "来电方"
 
+#: core/ui/ui_dual.c core/ui/ui_menus.c
+msgctxt "MM_COMMAND"
+msgid "Command Center"
+msgstr "快捷菜单"
+
 #: core/ui/ui_dual.c
 msgctxt "DUAL_ROW_STOP_ON_B"
 msgid "Stop, stay on B"
@@ -1553,16 +1558,6 @@ msgstr "停止，留在 A"
 msgctxt "DUAL_TITLE"
 msgid "Dual Watch"
 msgstr "双守候"
-
-#: core/ui/ui_dual.c core/ui/ui_menus.c
-msgctxt "HINT_1_5_PICK_BACK"
-msgid "1-5 pick  Back"
-msgstr "1-5 选  返回"
-
-#: core/ui/ui_dual.c core/ui/ui_menus.c
-msgctxt "MM_COMMAND"
-msgid "Command Center"
-msgstr "指挥中心"
 
 #: core/ui/ui_dual.c
 msgctxt "DUAL_PRO_PICK"
@@ -3020,6 +3015,11 @@ msgid "1-6 pick  Back"
 msgstr "1-6 选  返回"
 
 #: core/ui/ui_menus.c
+msgctxt "HINT_1_5_PICK_BACK"
+msgid "1-5 pick  Back"
+msgstr "1-5 选  返回"
+
+#: core/ui/ui_menus.c
 msgctxt "ZONE_TOAST_ADDED_TO"
 msgid "Added to "
 msgstr "已加入 "
@@ -4365,6 +4365,11 @@ msgid "Zone start tone"
 msgstr "区域起始提示音"
 
 #: core/ui/ui_menus.c
+msgctxt "SET_LABEL_FM_ROGER"
+msgid "FM roger beep"
+msgstr "FM 结束音"
+
+#: core/ui/ui_menus.c
 msgctxt "SIG_ROW_DMR_START_TONE"
 msgid "DMR start tone"
 msgstr "DMR 起始音"
@@ -4445,9 +4450,29 @@ msgid "Display style"
 msgstr "显示风格"
 
 #: core/ui/ui_menus.c
+msgctxt "SET_DUAL_PRO"
+msgid "Modern Pro"
+msgstr "Modern Pro"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_DUAL_CARD"
+msgid "Caller card"
+msgstr "呼叫卡"
+
+#: core/ui/ui_menus.c
 msgctxt "SET_LABEL_LANGUAGE"
 msgid "Language"
 msgstr "语言"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_BCL_CARRIER"
+msgid "Carrier"
+msgstr "载波"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_BCL_WRONG"
+msgid "Wrong tone"
+msgstr "亚音不同"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_REPLY_WINDOW"
@@ -4523,6 +4548,11 @@ msgstr "DMR 忙时禁发"
 msgctxt "SET_LABEL_TA_FORMAT"
 msgid "DMR alias"
 msgstr "DMR 别名"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_FM_BCL"
+msgid "FM busy lockout"
+msgstr "FM 忙信道锁定"
 
 #: core/ui/ui_menus.c
 msgctxt "AUDIO_VALUE_LOW"
@@ -5115,6 +5145,11 @@ msgid " steps"
 msgstr " 步"
 
 #: core/ui/ui_menus.c
+msgctxt "WHY_FM_END_DEFAULT"
+msgid "Set FM end tone to Default"
+msgstr "FM 结束音设为默认"
+
+#: core/ui/ui_menus.c
 msgctxt "WHY_PERMIT_TONE_NOT_IN_BUILD"
 msgid "Talk permit tone: not in this build"
 msgstr "通话许可音：本版本无"
@@ -5193,6 +5228,16 @@ msgstr "未找到 Bluetooth"
 msgctxt "WHY_DMR_POSITION_NOT_IN_BUILD"
 msgid "DMR position: not in this build"
 msgstr "DMR 定位：本版本无"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_CARD_LIVE"
+msgid "Live only"
+msgstr "仅通话中"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_CARD_HOLD"
+msgid "Live + 3s"
+msgstr "通话 + 3秒"
 
 #: core/ui/ui_menus.c
 msgctxt "WHY_DIAGNOSTICS_NOT_IN_BUILD"

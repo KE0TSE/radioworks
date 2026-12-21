@@ -714,7 +714,11 @@ static const flow_t flows[] = {
 	{ "W FM radio: not a broadcast frequency", "bcast", "ok 9 1 4 6 ok", "screen=fmradio toast=Not_an_FM_broadcast_frequency",
 	  6, false },
 #if CONFIG_DMR_TALKER_ALIAS
-	{ "DMR alias is the last Talk & Listen row", "", "ok 7 3 up", "focus=DMR_alias", 4,
+	{ "DMR alias in Talk & Listen", "", "ok 7 3 up"
+#if CONFIG_FM
+	  " up"
+#endif
+	  , "focus=DMR_alias", 5,
 	  false },
 #endif
 #if CONFIG_BCAST_FM
@@ -1836,6 +1840,13 @@ static const flow_t flows_k[] = {
 	  false },
 #endif
 #undef FINAL_KEY_STEP
+#if CONFIG_FM
+	{ "FM busy lockout carrier", "", "ok 7 3 up ok", "focus=FM_busy_lockout shows=Carrier", 5, false },
+	{ "FM busy lockout wrong tone", "", "ok 7 3 up ok ok", "focus=FM_busy_lockout shows=Wrong_tone", 6, false },
+#endif
+#if CONFIG_FM_TX_TONES
+	{ "FM roger beep toggle", "", "ok 7 1 up ok", "focus=FM_roger_beep shows=On", 5, false },
+#endif
 	{ "K top key hold: TG name / number after call back", "ok 7 8 up ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok", "ok",
 	  "set47=19 shows=TG_name", 1, false },
 	{ "K W2WFP night mode key", "", "nightkey", "shows=Night_mode_on", 1, false },
