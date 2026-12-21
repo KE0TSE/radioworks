@@ -584,55 +584,65 @@ static const flow_t flows[] = {
 	{ "11 dual watch: Tools > Scan, a zone scan instead", "quick 7 ctx 3 5 ok", "ok 6 1", "dual=0 scanning=1", 3, false },
 	{ "11 dual watch: the last B after power off", "quick 7 ctx 3 5 ok back back reboot", "quick 7", "dual=1 sel=A bpos=5",
 	  2, false },
+#if CONFIG_UI_COLOR
+	// Modern Pro puts the mode and frequency in separate fields. B can still show FM.
+	{ "Modern Pro dual watch: FM on A", "theme:dark dlvfo:146520000 quick 7", "",
+	  "dual=1 sel=A avfo=1 shows=FM shows=146.520", 0, false },
+#if CONFIG_P25
+	{ "Modern Pro dual watch: P25 on A", "theme:dark dlvfo:438800000 dlmode:p25 quick 7", "",
+	  "dual=1 sel=A avfo=1 shows=P25 shows=438.800", 0, false },
+#endif
+#endif
+	// Select the classic layout for its combined VFO label.
 	// Each pane names its own mode (the strip names the selected one's), every mode the build runs: a VFO pane says
 	// "VFO <mode>", a call without a caller to name says what came in. AM where an FM channel or the VFO is in the
 	// air band on a radio that receives AM there (radio_am_channel), FM where it can't. A starts on the VFO or channel 3
-	{ "11 dual watch modes: FM VFO", "dlvfo:146520000 quick 7", "", "dual=1 sel=A shows=VFO_FM hides=VFO_AM", 0, false },
-	{ "11 dual watch modes: FM VFO in the air band without AM", "dlvfo:129700000 quick 7", "",
+	{ "11 dual watch modes: FM VFO", "dualclassic dlvfo:146520000 quick 7", "", "dual=1 sel=A shows=VFO_FM hides=VFO_AM", 0, false },
+	{ "11 dual watch modes: FM VFO in the air band without AM", "dualclassic dlvfo:129700000 quick 7", "",
 	  "dual=1 sel=A shows=VFO_FM hides=VFO_AM", 0, false },
-	{ "11 dual watch modes: FM signal", "dlvfo:146520000 quick 7 tune:a", "fmrx", "dual=1 shows=FM_signal", 0, false },
-	{ "11 dual watch modes: DMR VFO", "dlvfo:438800000 dlmode:dmr quick 7", "", "dual=1 sel=A shows=DMR hides=VFO_FM",
+	{ "11 dual watch modes: FM signal", "dualclassic dlvfo:146520000 quick 7 tune:a", "fmrx", "dual=1 shows=FM_signal", 0, false },
+	{ "11 dual watch modes: DMR VFO", "dualclassic dlvfo:438800000 dlmode:dmr quick 7", "", "dual=1 sel=A shows=DMR hides=VFO_FM",
 	  0, false },
-	{ "11 dual watch modes: DMR call", "dlvfo:438800000 dlmode:dmr quick 7 tune:a", "fmrx",
+	{ "11 dual watch modes: DMR call", "dualclassic dlvfo:438800000 dlmode:dmr quick 7 tune:a", "fmrx",
 	  "dual=1 shows=DMR_call hides=FM_signal", 0, false },
 #if CONFIG_DMR_AES
-	{ "11 dual watch modes: AES channel stays DMR", "chkind:0,aes up down quick 7", "",
+	{ "11 dual watch modes: AES channel stays DMR", "dualclassic chkind:0,aes up down quick 7", "",
 	  "dual=1 sel=A shows=DMR hides=P25 hides=NXDN", 0, false },
-	{ "11 dual watch modes: AES with worst-case channel numbers", "worst chkind:0,aes up down quick 7 tune:a", "fmrx",
+	{ "11 dual watch modes: AES with worst-case channel numbers", "dualclassic worst chkind:0,aes up down quick 7 tune:a", "fmrx",
 	  "dual=1 shows=DMR_call hides=P25_call hides=FM_signal", 0, false },
-	{ "11 dual watch modes: AES call stays DMR", "chkind:3,aes up down quick 7 tune:a", "fmrx",
+	{ "11 dual watch modes: AES call stays DMR", "dualclassic chkind:3,aes up down quick 7 tune:a", "fmrx",
 	  "dual=1 shows=DMR_call hides=P25_call hides=FM_signal", 0, false },
-	{ "11 dual watch modes: AES on B stays DMR", "chkind:4,aes quick 7 tune:b", "fmrx",
+	{ "11 dual watch modes: AES on B stays DMR", "dualclassic chkind:4,aes quick 7 tune:b", "fmrx",
 	  "dual=1 sel=A shows=DMR_call hides=P25_call hides=FM_signal", 0, false },
 #endif
 #if CONFIG_AM_RX
-	{ "11 dual watch modes: AM VFO", "am dlvfo:129700000 quick 7", "", "dual=1 sel=A shows=AM shows=VFO_AM hides=VFO_FM",
+	{ "11 dual watch modes: AM VFO", "dualclassic am dlvfo:129700000 quick 7", "", "dual=1 sel=A shows=AM shows=VFO_AM hides=VFO_FM",
 	  0, false },
-	{ "11 dual watch modes: AM VFO, B selected", "am dlvfo:129700000 quick 7 abkey", "",
+	{ "11 dual watch modes: AM VFO, B selected", "dualclassic am dlvfo:129700000 quick 7 abkey", "",
 	  "dual=1 sel=B shows=VFO_AM hides=VFO_FM", 0, false },
-	{ "11 dual watch modes: AM signal", "am dlvfo:129700000 quick 7 tune:a", "fmrx",
+	{ "11 dual watch modes: AM signal", "dualclassic am dlvfo:129700000 quick 7 tune:a", "fmrx",
 	  "dual=1 shows=AM_signal hides=FM_signal", 0, false },
-	{ "11 dual watch modes: AM channel", "am chhz:3,122395000 up down quick 7", "",
+	{ "11 dual watch modes: AM channel", "dualclassic am chhz:3,122395000 up down quick 7", "",
 	  "dual=1 sel=A shows=AM shows=122.395 hides=FM", 0, false },
-	{ "11 dual watch modes: AM VFO's chip, no tone or width", "am dlvfo:129700000 quick 7", "",
+	{ "11 dual watch modes: AM VFO's chip, no tone or width", "dualclassic am dlvfo:129700000 quick 7", "",
 	  "dual=1 shows=Air_Band_AM hides=No_tone", 0, false },
-	{ "11 dual watch modes: AM channel in the B picker", "am chhz:4,122395000 quick 7", "ctx 3",
+	{ "11 dual watch modes: AM channel in the B picker", "dualclassic am chhz:4,122395000 quick 7", "ctx 3",
 	  "shows=122.395_AM hides=122.395_FM", 2, false },
-	{ "11 dual watch modes: AM channel's signal", "am chhz:3,122395000 up down quick 7 tune:a", "fmrx",
+	{ "11 dual watch modes: AM channel's signal", "dualclassic am chhz:3,122395000 up down quick 7 tune:a", "fmrx",
 	  "dual=1 shows=AM_signal hides=FM_signal", 0, false },
 #endif
 #if CONFIG_P25
-	{ "11 dual watch modes: P25 VFO", "dlvfo:438800000 dlmode:p25 quick 7", "",
+	{ "11 dual watch modes: P25 VFO", "dualclassic dlvfo:438800000 dlmode:p25 quick 7", "",
 	  "dual=1 sel=A shows=VFO_P25 hides=VFO_FM", 0, false },
-	{ "11 dual watch modes: P25 channel", "p25 chkind:3,p25 up down quick 7", "", "dual=1 sel=A shows=P25 hides=FM", 0, false },
-	{ "11 dual watch modes: P25 call", "p25 chkind:3,p25 up down quick 7 tune:a", "fmrx",
+	{ "11 dual watch modes: P25 channel", "dualclassic p25 chkind:3,p25 up down quick 7", "", "dual=1 sel=A shows=P25 hides=FM", 0, false },
+	{ "11 dual watch modes: P25 call", "dualclassic p25 chkind:3,p25 up down quick 7 tune:a", "fmrx",
 	  "dual=1 shows=P25_call hides=FM_signal hides=DMR_call", 0, false },
 #endif
 #if CONFIG_NXDN
-	{ "11 dual watch modes: NXDN VFO", "dlvfo:438800000 dlmode:nxdn quick 7", "",
+	{ "11 dual watch modes: NXDN VFO", "dualclassic dlvfo:438800000 dlmode:nxdn quick 7", "",
 	  "dual=1 sel=A shows=VFO_NXDN hides=VFO_FM", 0, false },
-	{ "11 dual watch modes: NXDN channel", "nxdn chkind:3,nxdn up down quick 7", "", "dual=1 sel=A shows=NXDN hides=FM", 0, false },
-	{ "11 dual watch modes: NXDN call", "nxdn chkind:3,nxdn up down quick 7 tune:a", "fmrx",
+	{ "11 dual watch modes: NXDN channel", "dualclassic nxdn chkind:3,nxdn up down quick 7", "", "dual=1 sel=A shows=NXDN hides=FM", 0, false },
+	{ "11 dual watch modes: NXDN call", "dualclassic nxdn chkind:3,nxdn up down quick 7 tune:a", "fmrx",
 	  "dual=1 shows=NXDN_call hides=FM_signal hides=DMR_call", 0, false },
 #endif
 	// Settings > Advanced > Hardware (last row): OK steps a choice without storing ("*"), holding OK stores it
@@ -2074,8 +2084,8 @@ static const flow_t flows_w2[] = {
 	  "screen=hub shows=PT shows=BAT_84% hides=IDLE", 1, false },
 	{ "W2 Modern menus: a call's chip in the strip", "theme:light style:modern " W2_P25, "p25rx:3101234,101 ok",
 	  "screen=hub shows=RX hides=IDLE", 1, false },
-	{ "W2 menus: Display style set on the radio", "theme:light style:modern " W2_P25, "ok 7 2 up up ok",
-	  "shows=Display_style shows=Standard shows=IDLE", 6, false },
+	{ "W2 menus: Display style set on the radio", "theme:light style:modern " W2_P25, "ok 7 2 up up up up ok",
+	  "shows=Display_style shows=Standard shows=IDLE", 8, false },
 	{ "W2 Modern Home: the mode beside the power", W2_DARK "style:modern " W2_P25, "",
 	  "screen=home shows=P25", 0, false },
 	{ "W2 Modern Home: a long name scaled whole", W2_DARK "style:modern p25 chkind:3,p25,NC_LE_Dispatch_2 dlpos:3 dlmode:p25 wait:300 ", "",
@@ -2187,10 +2197,14 @@ static const flow_t flows_ss[] = {
 };
 #if CONFIG_YSF
 // A display whose dual watch panes have a third row: a YSF caller's distance, when the second has no room for it
+static const flow_t ysf_wide = {
+	"YSF dual watch: distance beside the caller", "theme:light dlmode:ysf quick 7 tune:a",
+	"ysfrx:SP0ABCD/P,0 ysfgps:87600,315", "dual=1 shows=DN:_SP0ABCD/P_88km", 0, false
+};
 static const flow_t ysf_dual_flows[] = {
-	{ "YSF dual watch: the distance on the third row", "dlmode:ysf quick 7 tune:a", "ysfrx:SP0ABCD/P,0 ysfgps:87600,315",
+	{ "YSF dual watch: the distance on the third row", "theme:light dlmode:ysf quick 7 tune:a", "ysfrx:SP0ABCD/P,0 ysfgps:87600,315",
 	  "dual=1 shows=DN:_SP0ABCD/P shows=87.6_km_NW", 0, false },
-	{ "YSF dual watch: no distance in the next call", "dlmode:ysf quick 7 tune:a ysfrx:SP0ABCD/P,0 ysfgps:87600,315", "ysfrx:N1ABC,0,w",
+	{ "YSF dual watch: no distance in the next call", "theme:light dlmode:ysf quick 7 tune:a ysfrx:SP0ABCD/P,0 ysfgps:87600,315", "ysfrx:N1ABC,0,w",
 	  "dual=1 shows=VW:_N1ABC hides=87.6_km", 0, false },
 };
 #endif
@@ -3076,10 +3090,10 @@ static const flow_t flows_nostd[] = {
 	{ "No Standard: a codeplug asking for Standard gets Tactical", W2_DARK "style:standard " W2_P25, "",
 	  "screen=home shows=PT", 0, false },
 	// OK steps the value: from Modern to Tactical (with Standard it went to Standard), and on round to Modern
-	{ "No Standard: Display style steps from Modern to Tactical", "theme:light style:modern " W2_P25, "ok 7 2 up up ok",
-	  "shows=Display_style shows=Tactical hides=Standard", 6, false },
-	{ "No Standard: ... and from Tactical back to Modern", "theme:light style:modern " W2_P25, "ok 7 2 up up ok ok",
-	  "shows=Display_style shows=Modern hides=Standard", 7, false },
+	{ "No Standard: Display style steps from Modern to Tactical", "theme:light style:modern " W2_P25, "ok 7 2 up up up up ok",
+	  "shows=Display_style shows=Tactical hides=Standard", 8, false },
+	{ "No Standard: ... and from Tactical back to Modern", "theme:light style:modern " W2_P25, "ok 7 2 up up up up ok ok",
+	  "shows=Display_style shows=Modern hides=Standard", 9, false },
 };
 #endif
 // Measure the actual menu text, including after scrolling and switching Large text off again.
@@ -3148,8 +3162,9 @@ int main(void)
 	}
 #endif
 #if CONFIG_YSF
+	run_flow(&ysf_wide, sim_geom_find("240x320"), SIM_MAP_K, "K 240x320");
 	for (size_t i = 0; i < sizeof ysf_dual_flows / sizeof ysf_dual_flows[0]; i++)
-		run_flow(&ysf_dual_flows[i], sim_geom_find("240x320"), SIM_MAP_K, "K 240x320");
+		run_flow(&ysf_dual_flows[i], sim_geom_find("128x320"), SIM_MAP_K, "K 128x320");
 #endif
 #if CONFIG_P25_TRUNK
 	for (size_t i = 0; i < sizeof trunked_dual_flows / sizeof trunked_dual_flows[0]; i++)
