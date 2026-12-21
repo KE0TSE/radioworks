@@ -1046,7 +1046,7 @@ static void test_settings_layout(void)
 		{ offsetof(settings_t, rx_track), 431 },
 		{ offsetof(settings_t, rx_adapt_off), 432 },
 	};
-	CHECK(sizeof(settings_t) == 436);	// W2WFP (36.4): mic gain a mode, P25 TX deviation, D-STAR's two, bt_off, aes_mi_res; KE0TSE digital tuning
+	CHECK(sizeof(settings_t) == 472); // MM disconnect ID, four buddies and four saved stations
 	for (unsigned i = 0; i < sizeof(offs) / sizeof(offs[0]); i++) {
 		if (offs[i].got != offs[i].want) {
 			printf("FAIL settings_t field %u at %zu, layout 1 has it at %zu\n", i, offs[i].got, offs[i].want);

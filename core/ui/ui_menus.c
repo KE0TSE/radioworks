@@ -6820,6 +6820,11 @@ static const ui_scr_def_t fs_screen = {
 };
 #endif
 
+#if CONFIG_DUAL_WATCH
+#define MM_TG_HINT TRN(MM_TG_HINT, "Type TG  OK save")
+#include "command_center.inc"
+#endif
+
 // ======================= Tools =======================
 
 // Every tool keeps its number on every radio and build, so a key path (OK 6 7: Diagnostics; tests/hil/test_ui.py and the
@@ -6828,7 +6833,7 @@ static const ui_scr_def_t fs_screen = {
 // while, and its banner and the gallery's tools_zone_offer open it. The frequency search is 0 otherwise, and after the
 // offer, with no key, while one waits (tools_num)
 enum { T_SCAN, T_POSITION, T_HOTSPOT, T_USB_NET, T_SFR, T_ROAM, T_DIAG, T_APRS, T_SATELLITE, T_ZONE_OFFER, T_FREQ_SEARCH,
-       T_SCOPE, T_ROOMS, T_RSSI_GRAPH, T_COUNT };	// the spectrum scope, Rooms (YSF) and the RSSI graph: past the tenth row,
+       T_COMMAND, T_SCOPE, T_ROOMS, T_RSSI_GRAPH, T_COUNT };	// the spectrum scope, Rooms (YSF) and the RSSI graph: past the tenth row,
 							// no number key
 
 // A tool this build doesn't have is left out of the list
@@ -6838,7 +6843,7 @@ static bool tool_shown(uint16_t i)
 	if (i == T_ZONE_OFFER)
 		return offer_waiting();	// only while another radio's zone waits
 #endif
-	return (i != T_POSITION || CONFIG_GPS) && (i != T_DIAG || CONFIG_DIAG) && i != T_ZONE_OFFER &&
+	return (i != T_COMMAND || CONFIG_DUAL_WATCH) && (i != T_POSITION || CONFIG_GPS) && (i != T_DIAG || CONFIG_DIAG) && i != T_ZONE_OFFER &&
 	       (i != T_SATELLITE || CONFIG_SATELLITE_TLE) &&
 	       (i != T_FREQ_SEARCH || CONFIG_FREQ_SEARCH) && (i != T_RSSI_GRAPH || CONFIG_RSSI_GRAPH) &&
 	       (i != T_SCOPE || CONFIG_SPECTRUM_SCOPE) &&
@@ -6897,13 +6902,13 @@ static void tools_item(uint16_t row, ui_item_t *it)
 					 TRN(TOOLS_ROW_USB_NETWORK, "USB network"), TRN(TOOLS_ROW_SFR, "Single-freq repeater"),
 					 TRN(TITLE_ROAMING, "Roaming"), TRN(TITLE_DIAGNOSTICS, "Diagnostics"), TRX(WORD_APRS, "APRS"),
 					 TRN(SATELLITE_2, "Satellite"), TRN(TOOLS_ROW_SHARES_RECEIVED, "Zones/Chs Received"),
-					 TRN(TITLE_FREQ_SEARCH, "Frequency search"), TRN(SCOPE_TITLE, "Spectrum scope"),
+					 TRN(TITLE_FREQ_SEARCH, "Frequency search"), TR_NONE, TRN(SCOPE_TITLE, "Spectrum scope"),
 					 TRN(WX_TITLE, "Rooms"),
 					 TRN(RSSI_GRAPH_TITLE, "RSSI graph") };
 	uint16_t i = tools_row(row);
 	if (i >= T_COUNT)
 		return;
-	str_copy(it->label, sizeof it->label, tr(names[i]));
+	str_copy(it->label, sizeof it->label, i == T_COMMAND ? TR(MM_COMMAND, "Command Center") : tr(names[i]));
 	item_num(it, tools_num(i));	// the tool's own number, not its row (see the enum)
 	sbuf_t b;
 	sb_init(&b, it->value, sizeof it->value);
@@ -6991,6 +6996,9 @@ static void tools_select(uint16_t row, bool hold)
 {
 	(void)hold;
 	switch (tools_row(row)) {
+#if CONFIG_DUAL_WATCH
+	case T_COMMAND: ui_push(SCR_COMMAND, 0); break;
+#endif
 	case T_SCAN:
 		if (!(feats() & UI_FEAT_SCAN)) {
 			ui_toast(TR(WHY_SCAN_NOT_IN_BUILD, "Scan: not in this build"));
@@ -7045,7 +7053,7 @@ static const ui_scr_def_t tools_screen = {
 #if CONFIG_UI_SETTINGS
 
 typedef enum { ST_TOGGLE, ST_LIST, ST_NUMBER, ST_ACTION } set_type_t;
-enum { SA_DIAG, SA_FIRMWARE, SA_CODEPLUG, SA_RESET, SA_MY_RADIO, SA_CRASH, SA_LANGUAGE, SA_DUAL_PRO, SA_DUAL_CARD, SA_HARDWARE, SA_FIXED_POS,
+enum { SA_DIAG, SA_FIRMWARE, SA_CODEPLUG, SA_RESET, SA_MY_RADIO, SA_CRASH, SA_LANGUAGE, SA_DISCONNECT, SA_DUAL_PRO, SA_DUAL_CARD, SA_HARDWARE, SA_FIXED_POS,
 	SA_SAVE_GPS_POS, SA_DATA_SERVICES, SA_BL_TEST, SA_SIG_BEGIN, SA_SIG_END, SA_SIG_IDLE,	// signaling tone steps, by sig_event_t
 	SA_DSTAR_RX, SA_DSTAR_MESSAGE, SA_DSTAR_SUFFIX,	// D-STAR: the last caller, the text and the suffix sent
 	SA_DIG_RESET };	// KE0TSE digital tuning: every row back to the mode's own
@@ -7160,6 +7168,9 @@ static const int16_t v_keyfn_press[] = { KEYFN_DEFAULT, KEYFN_NONE, KEYFN_MONITO
 #if CONFIG_YSF
 					 KEYFN_YSF_ROOMS,
 #endif
+#if CONFIG_DUAL_WATCH
+					KEYFN_COMMAND_CENTER,
+#endif
 };
 static const tr_id_t n_keyfn_press[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYFN_VALUE_NOTHING, "Nothing"),
 	TRN(KEYFN_VALUE_MONITOR, "Monitor"), TRN(KEYFN_VALUE_TALK_TARGET, "Talk target"),
@@ -7194,6 +7205,9 @@ static const tr_id_t n_keyfn_press[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYF
 #if CONFIG_YSF
 					     TRN(WX_TITLE, "Rooms"),
 #endif
+#if CONFIG_DUAL_WATCH
+					TRN(MM_COMMAND, "Command Center"),
+#endif
 };
 static const int16_t v_keyfn_hold[] = { KEYFN_DEFAULT, KEYFN_NONE, KEYFN_TALK_TARGET, KEYFN_POWER, KEYFN_ZONE_UP,
 					KEYFN_ZONE_DOWN, KEYFN_SCAN, KEYFN_SCAN_SKIP, KEYFN_MONITOR_TOGGLE,
@@ -7220,6 +7234,9 @@ static const int16_t v_keyfn_hold[] = { KEYFN_DEFAULT, KEYFN_NONE, KEYFN_TALK_TA
 #endif
 #if CONFIG_YSF
 					KEYFN_YSF_ROOMS,
+#endif
+#if CONFIG_DUAL_WATCH
+					KEYFN_COMMAND_CENTER,
 #endif
 };
 static const tr_id_t n_keyfn_hold[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYFN_VALUE_NOTHING, "Nothing"),
@@ -7253,6 +7270,9 @@ static const tr_id_t n_keyfn_hold[] = { TRN(VALUE_DEFAULT, "Default"), TRN(KEYFN
 #endif
 #if CONFIG_YSF
 					    TRN(WX_TITLE, "Rooms"),
+#endif
+#if CONFIG_DUAL_WATCH
+					TRN(MM_COMMAND, "Command Center"),
 #endif
 };
 #endif
@@ -7449,6 +7469,9 @@ static const set_item_t s_talk[] = {
 		UI_SET_SFR_CWID, v_sfrcwid, n_sfrcwid),
 #endif
 #if CONFIG_DMR
+#if CONFIG_DUAL_WATCH
+	ACTION(TRN(SET_DISCONNECT_TG, "Disconnect TG"), "network unlink group", SA_DISCONNECT),
+#endif
 	TOGGLE(TRN(SET_LABEL_DMR_BUSY_DENY, "DMR TX deny busy"), "busy channel lockout polite disconnect", UI_SET_DMR_BUSY_DENY),
 #endif
 #if CONFIG_DMR_TALKER_ALIAS
@@ -8374,11 +8397,16 @@ static void group_item(uint16_t i, ui_item_t *it)
 	if (s->type != ST_ACTION)
 		set_value_text(s, edit ? set_value : ui_svc_setting_get(s->id), it->value, sizeof it->value);
 #if CONFIG_DUAL_WATCH
+	else if (s->id == SA_DISCONNECT) {
+		sbuf_t tg;
+		sb_init(&tg, it->value, sizeof it->value);
+		sb_u32(&tg, ui_disconnect_tg(), 1);
+	}
 	else if (s->id == SA_DUAL_PRO || s->id == SA_DUAL_CARD) {
 		int32_t code = ui_svc_setting_get(UI_SET_DUAL_B);
-		int hold = (code & UI_DUAL_DISPLAY) >> UI_DUAL_HOLD_SHIFT;
+		int hold = (code & UI_DUAL_HOLD_MASK) >> UI_DUAL_HOLD_SHIFT;
 		const char *value = s->id == SA_DUAL_PRO ?
-			(code & UI_DUAL_CLASSIC ? TR(VALUE_OFF, "Off") : TR(VALUE_ON, "On")) :
+			(code & UI_DUAL_CLASSIC ? "Classic" : code & UI_DUAL_V2 ? "2.0" : "1.0") :
 			hold == 2 ? TR(VALUE_OFF, "Off") : hold == 1 ? TR(SET_CARD_LIVE, "Live only") :
 			TR(SET_CARD_HOLD, "Live + 3s");
 		str_copy(it->value, sizeof it->value, value);
@@ -8512,6 +8540,7 @@ static void group_select(uint16_t i, bool hold)
 		}
 #endif
 #if CONFIG_DUAL_WATCH
+		case SA_DISCONNECT: ui_push(SCR_DISCONNECT, 0); break;
 		case SA_DUAL_PRO:
 		case SA_DUAL_CARD:
 			ui_dual_display_toggle(s->id == SA_DUAL_CARD);
@@ -9277,6 +9306,7 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
 	[SCR_FMRADIO] = &ui_fmr_screen, [SCR_FMR_PRESETS] = &ui_fmr_presets_screen,
 #endif
 #if CONFIG_DUAL_WATCH
+	[SCR_COMMAND] = &command_screen, [SCR_MM_IDS] = &mm_ids_screen, [SCR_DISCONNECT] = &disconnect_screen,
 	[SCR_DUAL] = &ui_dual_screen, [SCR_DUAL_PICK] = &ui_dual_pick_screen,
 	[SCR_DUAL_ZONE] = &ui_dual_zone_screen,
 #endif

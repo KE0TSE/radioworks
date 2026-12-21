@@ -236,7 +236,7 @@ static const flow_t flows[] = {
 #if CONFIG_RSSI_GRAPH
 	{ "T YSF: Rooms in Tools, before the RSSI graph", "dlmode:ysf", "ok 6 up up ok", "screen=rooms shows=Node", 5, false },
 #else
-	{ "T YSF: Rooms last in Tools", "dlmode:ysf", "ok 6 up ok", "screen=rooms shows=Node", 4, false },
+	{ "T YSF: Rooms in Tools", "dlmode:ysf", "ok 6 up ok", "screen=rooms shows=Node", 4, false },
 #endif
 	{ "H YSF: # on Home is Rooms", "dlmode:ysf", "ctx", "screen=rooms shows=Node", 1, false },
 	// The DG-IDs: quick settings tile 8 (Width's place) sends; tile 2 (the squelch's, which doesn't gate YSF) hears
@@ -586,6 +586,11 @@ static const flow_t flows[] = {
 	  2, false },
 #if CONFIG_UI_COLOR
 	// Modern Pro puts the mode and frequency in separate fields. B can still show FM.
+	{ "Command Center opens", "theme:dark quick 7", "ctx 8", "screen=command shows=COMMAND_CENTER", 2, false },
+	{ "Command Center edits TG", "theme:dark quick 7 ctx 8", "long:9 4 0 0 ok", "screen=command shows=TG_400", 5, false },
+	{ "Command Center cancels TG edit", "theme:dark quick 7 ctx 8 long:9 4 0 0 0 ok", "long:9 4 0 0 back", "screen=command shows=4000", 5, false },
+	{ "Command Center picks configured group", "theme:dark quick 7 ctx 8 long:9 4 0 0 ok", "9", "screen=home shows=400 hides=4000", 1, false },
+	{ "Disconnect group reaches PTT", "theme:dark quick 7 ctx 8 long:9 4 0 0 ok 9", "ptt", "txid=400 txpriv=0", 1, false },
 	{ "Modern Pro dual watch: FM on A", "theme:dark dlvfo:146520000 quick 7", "",
 	  "dual=1 sel=A avfo=1 shows=FM shows=146.520", 0, false },
 #if CONFIG_P25
@@ -1793,6 +1798,11 @@ static const flow_t flows_k[] = {
 	{ "K side key 1 hold while it monitors (DMR)", "ok 7 8", "down down down down ok", "set43=1", 5, false },
 	{ "K side key 1 hold once it doesn't", "ok 7 8 down down down ok down", "ok", "set43=1", 1, false },
 	{ "K side key 2 hold", "ok 7 8", "down down down down down down ok", "set45=1", 7, false },
+#if CONFIG_DUAL_WATCH
+#define FINAL_KEY_STEP " ok"
+#else
+#define FINAL_KEY_STEP ""
+#endif
 	{ "K top key hold: emergency after scan", "ok 7 8 up ok ok ok ok ok ok ok ok ok", "ok", "set47=8 shows=Emergency", 1,
 	  false },
 	{ "K top key hold: copy to VFO", "ok 7 8 up ok ok ok ok ok ok ok ok ok ok ok ok", "ok", "set47=14 shows=Copy_to_VFO", 1,
@@ -1810,21 +1820,22 @@ static const flow_t flows_k[] = {
 	  "ok", "set47=22 shows=Bright_/_Dark_mode", 1, false },
 #if CONFIG_APRS_MAP
 #if CONFIG_YSF
-	// (Rooms, YSF's, is the last function: after the APRS map, as its number 27)
-	{ "K top key hold: Rooms last", "ok 7 8 up ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok", "ok", "set47=27 shows=Rooms", 1, false },
-	{ "K top key hold wraps to default", "ok 7 8 up ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok", "ok", "set47=0", 1, false },
+	// (Rooms, YSF's, precedes Command Center: after the APRS map, as its number 27)
+	{ "K top key hold: Rooms", "ok 7 8 up ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok", "ok", "set47=27 shows=Rooms", 1, false },
+	{ "K top key hold wraps to default", "ok 7 8 up ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok" FINAL_KEY_STEP, "ok", "set47=0", 1, false },
 #else
-	{ "K top key hold wraps to default", "ok 7 8 up ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok", "ok", "set47=0",
+	{ "K top key hold wraps to default", "ok 7 8 up ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok" FINAL_KEY_STEP, "ok", "set47=0",
 	  1, false },
 #endif
 #else
-	{ "K top key hold wraps to default", "ok 7 8 up ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok", "ok", "set47=0",
+	{ "K top key hold wraps to default", "ok 7 8 up ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok" FINAL_KEY_STEP, "ok", "set47=0",
 	  1, false },
 #endif
 #else
-	{ "K top key hold wraps to default", "ok 7 8 up ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok", "ok", "set47=0", 1,
+	{ "K top key hold wraps to default", "ok 7 8 up ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok" FINAL_KEY_STEP, "ok", "set47=0", 1,
 	  false },
 #endif
+#undef FINAL_KEY_STEP
 	{ "K top key hold: TG name / number after call back", "ok 7 8 up ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok", "ok",
 	  "set47=19 shows=TG_name", 1, false },
 	{ "K W2WFP night mode key", "", "nightkey", "shows=Night_mode_on", 1, false },
