@@ -161,7 +161,10 @@ static void test_toggles(void)
 	// Stored in the codeplug's slots: append only, so every value that shipped keeps its number
 	CHECK(KEYFN_DEFAULT == 0 && KEYFN_NONE == 1 && KEYFN_MONITOR == 2 && KEYFN_TALK_TARGET == 3 &&
 	      KEYFN_POWER == 4 && KEYFN_ZONE_UP == 5 && KEYFN_ZONE_DOWN == 6 && KEYFN_SCAN == 7 && KEYFN_EMERGENCY == 8);
-	CHECK(KEYFN_HEAR_ALL == 9 && KEYFN_MONITOR_LATCH == 10 && KEYFN_COUNT == 28);
+	CHECK(KEYFN_HEAR_ALL == 9 && KEYFN_MONITOR_LATCH == 10 && KEYFN_COUNT == 29);
+	CHECK(KEYFN_COMMAND_CENTER == 28);
+	CHECK(keyassign_action(KEYFN_COMMAND_CENTER) == (CONFIG_DUAL_WATCH ? ACT_COMMAND_CENTER : ACT_NONE));
+	CHECK(keyassign_allowed(KEYFN_COMMAND_CENTER, true) == !!CONFIG_DUAL_WATCH);
 	// The APRS map: 26, after upstream's three, allowed in builds with the map (aprs-map.md 2)
 	CHECK(KEYFN_APRS_MAP == 26 && keyassign_action(KEYFN_APRS_MAP) == ACT_APRS_MAP);
 	// YSF's Rooms: 27, after the map (upstream's 23: the numbers stored in a radio's codeplug don't move)

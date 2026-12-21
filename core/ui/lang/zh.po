@@ -1560,6 +1560,16 @@ msgid "1-5 pick  Back"
 msgstr "1-5 选  返回"
 
 #: core/ui/ui_dual.c core/ui/ui_menus.c
+msgctxt "MM_COMMAND"
+msgid "Command Center"
+msgstr "指挥中心"
+
+#: core/ui/ui_dual.c
+msgctxt "DUAL_PRO_PICK"
+msgid "1-8 pick  Back"
+msgstr "1-8 选择 返回"
+
+#: core/ui/ui_dual.c core/ui/ui_menus.c
 msgctxt "WORD_ZONE"
 msgid "Zone"
 msgstr "区域"
@@ -3990,6 +4000,11 @@ msgid "Frequency search"
 msgstr "频率搜索"
 
 #: core/ui/ui_menus.c
+msgctxt "MM_TG_HINT"
+msgid "Type TG  OK save"
+msgstr "输入组号 OK保存"
+
+#: core/ui/ui_menus.c
 msgctxt "TOOLS_HINT_OPEN_BACK"
 msgid " open  Back"
 msgstr " 打开  返回"
@@ -4493,6 +4508,11 @@ msgstr "单频中继接收"
 msgctxt "SET_LABEL_SFR_CW_ID"
 msgid "SFR CW ID"
 msgstr "单频中继 CW ID"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_DISCONNECT_TG"
+msgid "Disconnect TG"
+msgstr "断开通话组"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_DMR_BUSY_DENY"

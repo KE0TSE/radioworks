@@ -1558,6 +1558,16 @@ msgid "1-5 pick  Back"
 msgstr "1-5 choix  Retour"
 
 #: core/ui/ui_dual.c core/ui/ui_menus.c
+msgctxt "MM_COMMAND"
+msgid "Command Center"
+msgstr "Centre de commande"
+
+#: core/ui/ui_dual.c
+msgctxt "DUAL_PRO_PICK"
+msgid "1-8 pick  Back"
+msgstr "1-8 choix  Retour"
+
+#: core/ui/ui_dual.c core/ui/ui_menus.c
 msgctxt "WORD_ZONE"
 msgid "Zone"
 msgstr "Zone"
@@ -3988,6 +3998,11 @@ msgid "Frequency search"
 msgstr "Recherche de fréquence"
 
 #: core/ui/ui_menus.c
+msgctxt "MM_TG_HINT"
+msgid "Type TG  OK save"
+msgstr "TG  OK valider"
+
+#: core/ui/ui_menus.c
 msgctxt "TOOLS_HINT_OPEN_BACK"
 msgid " open  Back"
 msgstr " ouvrir  Retour"
@@ -4491,6 +4506,11 @@ msgstr "Réception SFR"
 msgctxt "SET_LABEL_SFR_CW_ID"
 msgid "SFR CW ID"
 msgstr "ID CW SFR"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_DISCONNECT_TG"
+msgid "Disconnect TG"
+msgstr "TG déconnexion"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_DMR_BUSY_DENY"

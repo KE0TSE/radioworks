@@ -287,6 +287,8 @@ typedef struct {
 	uint8_t rx_adapt_off;
 	// Formerly reserved: 1..11 encode steps 0..10. Both zero and erased bytes mean inherit.
 	uint8_t mic_gain_dstar, mic_gain_ysf, reserved_tune;
+	// MM ComTech: zero means default disconnect destination, or an empty saved ID.
+	uint32_t disconnect_tg, mm_ids[8];	// four buddies, four manually pinned stations
 } settings_t;
 #define SETTINGS_TUNE_BIAS	8	// rx_sync / rx_hold: stored as the adjustment + 8
 

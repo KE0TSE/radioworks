@@ -2889,6 +2889,89 @@ static void test_dmr_rx(void)
 	CHECK(sim.started && d->active);
 }
 
+// Measure the modem boundary separately from repeater wake-up and remote audio.
+static void test_dmr_ptt_latency(void)
+{
+	uint32_t caps_before = board.caps;
+	board.caps |= CAP_BEEP_NOT_ON_AIR; // DM-32UV holds a local permit before keying
+	for (int permit = 0; permit <= 1; permit++) {
+		dmr_start(true);
+		ui_svc_apply(UI_SET_TALK_PERMIT, permit);
+		run(100);
+		CHECK(sm.set.talk_permit == (bool)permit);
+		req(RREQ_PTT, 1);
+		int ms = 0;
+		while (sim.air_count < 4 && ms < 2500) {
+			run(10);
+			ms += 10;
+		}
+		printf("# Direct DMR permit %d: first voice burst by %d ms\n", permit, ms);
+		CHECK(sim.air_count >= 4 && sim.air[3].kind == DMR_BURST_VOICE && ms < 600);
+		req(RREQ_PTT, 0);
+		run(1000);
+	}
+#if CONFIG_SIG_TONES && CONFIG_DUAL_WATCH
+	// CPS digital start and end Off, FM default. Select the DMR side of dual watch.
+	dmr_start(true);
+	ui_svc_apply(UI_SET_TALK_PERMIT, 1);
+	for (int ev = SIG_EV_BEGIN; ev <= SIG_EV_END; ev++) {
+		kv_sig_len[ev] = 2;
+		kv_sig[ev][0] = SIG_OUT_OFF;
+		kv_sig[ev][1] = SIG_OUT_DEFAULT;
+	}
+	kv_serial++;
+	run(100);
+	const radio_dual_ref_t pair[2] = { { false, 0, 0 }, { false, 0, 3 } };
+	radio_req_dual(pair, 1);
+	run(100);
+	CHECK(sm.scan.kind == SCAN_DUAL && sm.dual_sel == 1);
+	CHECK(sm.set.talk_permit && sm.set.sig_dmr[SIG_EV_BEGIN] == SIG_OUT_OFF &&
+	      sm.set.sig_dmr[SIG_EV_END] == SIG_OUT_OFF);
+	req(RREQ_PTT, 1);
+	int elapsed_cps = 0;
+	while (sim.air_count < 4 && elapsed_cps < 2500) {
+		run(10);
+		elapsed_cps += 10;
+	}
+	printf("# Dual DMR, CPS digital start/end Off: first voice by %d ms\n", elapsed_cps);
+	CHECK(sim.air_count >= 4 && sim.air[3].kind == DMR_BURST_VOICE && elapsed_cps < 600);
+	req(RREQ_PTT, 0);
+	run(1000);
+	radio_req_dual(NULL, 0);
+	kv_sig_len[SIG_EV_BEGIN] = kv_sig_len[SIG_EV_END] = -1;
+	kv_serial++;
+	run(100);
+#endif
+	// The codeplug hold is independent of the speaker. A quick tap must still be cancelled.
+	dmr_start(true);
+	ui_svc_apply(UI_SET_TALK_PERMIT, 0);
+	kv_w2_delay = 2000;
+	kv_serial++;
+	run(100);
+	CHECK(!sm.set.talk_permit && sm.ptt_delay_ms == 2000);
+	req(RREQ_PTT, 1);
+	run(1990);
+	CHECK(sm.ptt_gate == 1 && hw.tx_calls == 0 && !sim.tx_begins);
+	req(RREQ_PTT, 0);
+	run(50);
+	CHECK(!sm.ptt_gate && !sim.tx_begins);
+	req(RREQ_PTT, 1);
+	int elapsed = 0;
+	while (sim.air_count < 4 && elapsed < 2600) {
+		run(10);
+		elapsed += 10;
+	}
+	printf("# Direct DMR permit off, 2000 ms codeplug delay: first voice by %d ms\n", elapsed);
+	CHECK(elapsed >= 2000 && elapsed < 2500 && sim.air_count >= 4);
+	req(RREQ_PTT, 0);
+	run(1000);
+	kv_w2_delay = -1;
+	kv_serial++;
+	run(100);
+	CHECK(!sm.ptt_delay_ms);
+	board.caps = caps_before;
+}
+
 static void test_dmr_tx(void)
 {
 	dmr_start(true);
@@ -6223,9 +6306,9 @@ static void test_ui_glue(void)
 	settings_read(&sv);
 	CHECK(sv.dual_b == 1024 && sv.dual_state == (SETTINGS_DUAL_ON | SETTINGS_DUAL_B_SEL) && sv.mic_gain == 8);
 	// Presentation and channel state share one record, including while watch is off.
-	for (int style = 0; style < 2; style++)
+	for (int style = 0; style < 3; style++)
 		for (int hold = 0; hold < 3; hold++) {
-			int32_t prefs = (style ? UI_DUAL_CLASSIC : 0) | (hold << UI_DUAL_HOLD_SHIFT);
+			int32_t prefs = (style == 2 ? UI_DUAL_V2 : style ? UI_DUAL_CLASSIC : 0) | (hold << UI_DUAL_HOLD_SHIFT);
 			int32_t running = prefs | UI_DUAL_ON | UI_DUAL_B_SEL | UI_DUAL_B_VFO;
 			CHECK(ui_svc_setting_set(UI_SET_DUAL_B, running));
 			CHECK(ui_svc_setting_get(UI_SET_DUAL_B) == running);
@@ -6743,6 +6826,15 @@ static void test_ui_settings(void)
 	settings_read(&sv);
 	CHECK(sv.master_power == 0);
 #if CONFIG_DMR
+#if CONFIG_DUAL_WATCH
+	CHECK(ui_disconnect_tg() == 4000);
+	CHECK(ui_svc_setting_set(UI_SET_DISCONNECT_TG, 400) && ui_disconnect_tg() == 400);
+	CHECK(!ui_svc_setting_set(UI_SET_DISCONNECT_TG, 0) && !ui_svc_setting_set(UI_SET_DISCONNECT_TG, 16777215));
+	CHECK(ui_disconnect_tg() == 400 && ui_svc_setting_set(UI_SET_DISCONNECT_TG, 4000));
+	CHECK(ui_svc_setting_set(UI_SET_BUDDY + 3, 9991234) && ui_buddy(9991234));
+	CHECK(ui_svc_setting_set(UI_SET_PIN, 9992222) && !ui_buddy(9992222));
+	CHECK(ui_svc_setting_set(UI_SET_BUDDY + 3, 0) && !ui_buddy(9991234));
+#endif
 	CHECK(ui_svc_setting_get(UI_SET_DMR_BUSY_DENY) == 1);
 	uint8_t saved_cp_flags = SETTINGS_FIELD(cp_flags);
 	CHECK(ui_svc_setting_set(UI_SET_DMR_BUSY_DENY, 0) && ui_svc_setting_get(UI_SET_DMR_BUSY_DENY) == 0);
@@ -7997,7 +8089,7 @@ static void test_factory_reset(void)
 	CHECK(settings_flush());
 	n_ev = 0;
 	CHECK(ui_svc_factory_reset());
-	sim_flash_cut_after(476);	// the settings records (page 1: 212 + 4 bytes, page 0: 256 + 4, rounded up as the sizes are) go in, the native erase fails
+	sim_flash_cut_after(sizeof(settings_t) + SETTINGS_PAGES * (STORAGE_SLOT_HDR + 8u)); // CRC and commit per page
 	storage_job_poll();
 	sim_flash_power_on();
 	CHECK(n_ev == 1 && strstr(tr_en(last_ev.why), "native") != NULL);
@@ -16003,6 +16095,7 @@ int main(void)
 	test_dmr_group_scan();
 	test_dmr_rssi_hold();
 	test_fm_rssi_raw();
+	test_dmr_ptt_latency();
 	test_dmr_tx();
 	test_dmr_tx_end();
 #if CONFIG_DMR_TRUNK_TX
