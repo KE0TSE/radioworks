@@ -3998,6 +3998,26 @@ msgid "Frequency search"
 msgstr "Cerca frequenza"
 
 #: core/ui/ui_menus.c
+msgctxt "EM_TG_TOO_LARGE"
+msgid "ID too large"
+msgstr "ID troppo grande"
+
+#: core/ui/ui_menus.c
+msgctxt "EM_TG_CHANNEL"
+msgid "Channel's"
+msgstr "Del canale"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_EM_TARGET"
+msgid "Emergency TG"
+msgstr "TG emergenza"
+
+#: core/ui/ui_menus.c
+msgctxt "EM_TG_HINT"
+msgid "Type ID  0 channel  OK"
+msgstr "ID  0 canale  OK"
+
+#: core/ui/ui_menus.c
 msgctxt "MM_TG_HINT"
 msgid "Type TG  OK save"
 msgstr "TG  OK salva"
@@ -4463,6 +4483,21 @@ msgid "Language"
 msgstr "Lingua/Language"
 
 #: core/ui/ui_menus.c
+msgctxt "SET_VALUE_EM_ALARM"
+msgid "Alarm"
+msgstr "Allarme"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_EM_ALARM_CALL"
+msgid "Alarm + call"
+msgstr "Allarme + chiam."
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_EM_CALL"
+msgid "Call"
+msgstr "Chiamata"
+
+#: core/ui/ui_menus.c
 msgctxt "SET_VALUE_BCL_CARRIER"
 msgid "Carrier"
 msgstr "Portante"
@@ -4546,6 +4581,31 @@ msgstr "Blocco TX DMR"
 msgctxt "SET_LABEL_TA_FORMAT"
 msgid "DMR alias"
 msgstr "Alias DMR"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_EM_MODE"
+msgid "Emergency mode"
+msgstr "Modo emergenza"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_EM_PRIVATE"
+msgid "Emergency to radio"
+msgstr "Emerg. a radio"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_EM_TRIES"
+msgid "Alarm tries"
+msgstr "Tentativi allarme"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_EM_HOT_MIC"
+msgid "Hot mic"
+msgstr "Microfono aperto"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_EM_ETSI"
+msgid "ETSI alarm"
+msgstr "Allarme ETSI"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_FM_BCL"

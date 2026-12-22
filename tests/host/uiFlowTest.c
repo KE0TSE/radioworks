@@ -718,7 +718,10 @@ static const flow_t flows[] = {
 #if CONFIG_FM
 	  " up"
 #endif
-	  , "focus=DMR_alias", 5,
+#if CONFIG_DMR_EMERGENCY
+	  " up up up up up up"	// the emergency rows between it and FM busy lockout
+#endif
+	  , "focus=DMR_alias", 5 + 6 * CONFIG_DMR_EMERGENCY,
 	  false },
 #endif
 #if CONFIG_BCAST_FM
@@ -1843,6 +1846,15 @@ static const flow_t flows_k[] = {
 #if CONFIG_FM
 	{ "FM busy lockout carrier", "", "ok 7 3 up ok", "focus=FM_busy_lockout shows=Carrier", 5, false },
 	{ "FM busy lockout wrong tone", "", "ok 7 3 up ok ok", "focus=FM_busy_lockout shows=Wrong_tone", 6, false },
+#endif
+#if CONFIG_DMR && CONFIG_DMR_EMERGENCY && CONFIG_FM
+	// the emergency rows sit just above FM busy lockout (Settings > Talk & listen, Up from the top)
+	{ "Emergency mode: alarm + call to call", "", "ok 7 3 up up up up up up up ok", "focus=Emergency_mode shows=Call",
+	  11, false },
+	{ "Emergency hot mic off", "", "ok 7 3 up up up ok 0 ok", "focus=Hot_mic shows=0_s", 9, false },
+	{ "Emergency TG typed", "", "ok 7 3 up up up up up up ok 9 1 1 ok", "focus=Emergency_TG shows=911", 14, false },
+	{ "Emergency TG back to the channel's", "", "ok 7 3 up up up up up up ok up ok", "focus=Emergency_TG shows=Channel's", 12,
+	  false },
 #endif
 #if CONFIG_FM_TX_TONES
 	{ "FM roger beep toggle", "", "ok 7 1 up ok", "focus=FM_roger_beep shows=On", 5, false },

@@ -451,6 +451,15 @@ static __attribute__((noinline)) int32_t setting_get_flash(uint8_t id)
 		dmr_emergency_get_settings(&es);
 		return es.rx_tone;
 	}
+#if CONFIG_DMR_EMERGENCY
+	case UI_SET_EM_MODE ... UI_SET_EM_ETSI: {
+		dmr_emergency_settings_t es;
+		dmr_emergency_get_settings(&es);
+		return id == UI_SET_EM_MODE ? es.mode : id == UI_SET_EM_DST ? (int32_t)es.dst :
+			id == UI_SET_EM_PRIVATE ? es.dst_private : id == UI_SET_EM_TRIES ? es.alarm_tries :
+			id == UI_SET_EM_HOT_MIC ? es.hot_mic_s : es.etsi_fid;
+	}
+#endif
 	case UI_SET_TFTP_WRITE:
 		return (SETTINGS_FIELD(net_flags) & SETTINGS_NET_TFTP_NO_WRITE) == 0;
 #if CONFIG_ZONE_SHARE
@@ -1034,6 +1043,42 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 		dmr_emergency_set_settings(&es);	// the radio core saves them when they change (em_flags)
 		return CONFIG_DMR_EMERGENCY;
 	}
+#if CONFIG_DMR_EMERGENCY
+	case UI_SET_EM_MODE ... UI_SET_EM_ETSI: {
+		dmr_emergency_settings_t es;
+		dmr_emergency_get_settings(&es);
+		switch (id) {
+		case UI_SET_EM_MODE:
+			if (value < DMR_EMERGENCY_MODE_ALARM || value > DMR_EMERGENCY_MODE_CALL)
+				return false;
+			es.mode = (uint8_t)value;
+			break;
+		case UI_SET_EM_DST:	// 0: the channel's talk target
+			if (value < 0 || value > 16776415)
+				return false;
+			es.dst = (uint32_t)value;
+			break;
+		case UI_SET_EM_PRIVATE:
+			es.dst_private = value != 0;
+			break;
+		case UI_SET_EM_TRIES:
+			if (value < 1 || value > DMR_EMERGENCY_TRIES_MAX)
+				return false;
+			es.alarm_tries = (uint8_t)value;
+			break;
+		case UI_SET_EM_HOT_MIC:
+			if (value < 0 || value > DMR_EMERGENCY_HOT_MIC_MAX_S)
+				return false;
+			es.hot_mic_s = (uint8_t)value;
+			break;
+		default:
+			es.etsi_fid = value != 0;
+			break;
+		}
+		dmr_emergency_set_settings(&es);	// the radio core saves them (settings_t em_*)
+		return true;
+	}
+#endif
 	case UI_SET_MSG_FORMAT:
 #if CONFIG_DMR_SMS
 		if ((value != DMR_SMS_FORMAT_DEFAULT) && (value != DMR_SMS_FORMAT_ETSI_IP) && (value != DMR_SMS_FORMAT_ETSI) &&

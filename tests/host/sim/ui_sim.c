@@ -117,6 +117,7 @@
 #include "stubentry/stub_entry.h"
 #include "ui/ui_svc_aprs.h"
 #include "dmr/dmrDataService.h"
+#include "dmr/dmr_emergency.h"
 #include "codeplug/codeplug_tag.h"
 #if CONFIG_P25
 #include "p25/p25_codeplug.h"
@@ -3224,6 +3225,15 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
 	ui_svc_setting_set(UI_SET_VOLUME, RADIO_VOLUME_DEFAULT);
 	ui_svc_setting_set(UI_SET_FM_BCL, RADIO_BCL_OFF);
 	ui_svc_setting_set(UI_SET_FM_ROGER, 0);
+#if CONFIG_DMR_EMERGENCY
+	// the emergency settings' defaults (dmr_emergency_settings_default), so a flow that changes one doesn't leak
+	ui_svc_setting_set(UI_SET_EM_MODE, DMR_EMERGENCY_MODE_ALARM_CALL);
+	ui_svc_setting_set(UI_SET_EM_DST, 0);
+	ui_svc_setting_set(UI_SET_EM_PRIVATE, 0);
+	ui_svc_setting_set(UI_SET_EM_TRIES, DMR_EMERGENCY_TRIES_DEFAULT);
+	ui_svc_setting_set(UI_SET_EM_HOT_MIC, DMR_EMERGENCY_HOT_MIC_DEFAULT_S);
+	ui_svc_setting_set(UI_SET_EM_ETSI, 0);
+#endif
 	ui_svc_setting_set(UI_SET_DMR_BUSY_DENY, 1);
 	ui_svc_setting_set(UI_SET_HINTS, 1);
 	ui_svc_setting_set(UI_SET_LARGE_TEXT, 0);

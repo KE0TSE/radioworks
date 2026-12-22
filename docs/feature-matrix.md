@@ -68,7 +68,7 @@ is `tools/bringup.py list --radio <id>`.
 | `dmr_data_privacy` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded |
 | `dmr_talker_alias` | not recorded | pass (seed) | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | partial, needs re-run | partial, needs re-run | pass, needs re-run | not recorded |
 | `dmr_gps` | not recorded | pass (seed) | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | pass, needs re-run | pass, needs re-run | off | not recorded |
-| `dmr_emergency` | not recorded | pass (seed) | not recorded | not recorded | not recorded | not recorded | pass | pass | pass | pass | not recorded |
+| `dmr_emergency` | off | off | off | off | off | off | off | off | off | off | off |
 | `dmr_roaming` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | fail | fail | pass, needs re-run | not recorded |
 | `dmr_trunk` | off | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | fail | off | not recorded | off |
 | `dmr_trunk_tx` | off | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | fail | off | not recorded | off |
@@ -234,7 +234,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | `DMR_ARS` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
 | `DMR_LRRP` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ○ | ● |
 | `DMR_SIGNALING` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
-| `DMR_EMERGENCY` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
+| `DMR_EMERGENCY` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | `DMR_ROAMING` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
 | `DMR_TRUNK` | ○ | ● | ● | ● | ● | ● | ● | ● | ○ | ● | ○ |
 | `DMR_TRUNK_TX` | ○ | ● | ● | ● | ● | ● | ● | ● | ○ | ● | ○ |

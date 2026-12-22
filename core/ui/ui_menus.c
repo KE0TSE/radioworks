@@ -24,6 +24,7 @@
 #include "p25/p25_codeplug.h"
 #endif
 #include "dmr/dmrDataService.h"
+#include "dmr/dmr_emergency.h"	// the emergency settings rows (Settings > Talk & listen)
 #include "config.h"
 #include "hal_time.h"
 #include "radio/tones.h"
@@ -6820,6 +6821,65 @@ static const ui_scr_def_t fs_screen = {
 };
 #endif
 
+#if CONFIG_DMR && CONFIG_DMR_EMERGENCY
+// Settings > Talk & listen > Emergency TG: the emergency target typed (docs/spec/dmr-emergency.md 5), 0 = the
+// channel's talk target. Up / Down: back to the channel's
+static uint32_t em_tg_value;
+static bool em_tg_typed;
+static void em_tg_enter(void)
+{
+	em_tg_value = (uint32_t)ui_svc_setting_get(UI_SET_EM_DST);
+	em_tg_typed = false;
+}
+static bool em_tg_key(const input_event_t *e)
+{
+	if (e->gesture != GESTURE_PRESS)
+		return false;
+	if (e->action >= ACT_DIGIT_0 && e->action <= ACT_DIGIT_9) {
+		uint32_t next = (em_tg_typed ? em_tg_value * 10u : 0u) + (uint32_t)(e->action - ACT_DIGIT_0);
+		if (next > 16776415u) {
+			ui_toast(TR(EM_TG_TOO_LARGE, "ID too large"));
+			return true;
+		}
+		em_tg_value = next;
+		em_tg_typed = true;
+	} else if (e->action == ACT_NAV_LEFT && em_tg_typed)
+		em_tg_value /= 10u;
+	else if (e->action == ACT_NAV_UP || e->action == ACT_NAV_DOWN) {
+		em_tg_value = 0;
+		em_tg_typed = false;
+	} else if (e->action == ACT_SELECT) {
+		if (ui_svc_setting_set(UI_SET_EM_DST, (int32_t)em_tg_value))
+			ui_pop();
+	} else
+		return false;
+	ui_dirty();
+	return true;
+}
+static uint16_t em_tg_count(void) { return 1; }
+static void em_tg_value_text(uint32_t v, char *out, size_t n)
+{
+	if (!v) {
+		str_copy(out, n, TR(EM_TG_CHANNEL, "Channel's"));
+		return;
+	}
+	sbuf_t b;
+	sb_init(&b, out, n);
+	sb_u32(&b, v, 1);
+}
+static void em_tg_item(uint16_t i, ui_item_t *it)
+{
+	(void)i;
+	str_copy(it->label, sizeof it->label, "ID");
+	em_tg_value_text(em_tg_value, it->value, sizeof it->value);
+}
+static const ui_scr_def_t em_tg_screen = {
+	.name = "emergency_tg", .flags = SF_LIST | SF_FIELD, .prefix = TRN(SET_LABEL_EM_TARGET, "Emergency TG"),
+	.hint = TRN(EM_TG_HINT, "Type ID  0 channel  OK"), .count = em_tg_count, .item = em_tg_item,
+	.enter = em_tg_enter, .key = em_tg_key,
+};
+#endif
+
 #if CONFIG_DUAL_WATCH
 #define MM_TG_HINT TRN(MM_TG_HINT, "Type TG  OK save")
 #include "command_center.inc"
@@ -7056,7 +7116,8 @@ typedef enum { ST_TOGGLE, ST_LIST, ST_NUMBER, ST_ACTION } set_type_t;
 enum { SA_DIAG, SA_FIRMWARE, SA_CODEPLUG, SA_RESET, SA_MY_RADIO, SA_CRASH, SA_LANGUAGE, SA_DISCONNECT, SA_DUAL_PRO, SA_DUAL_CARD, SA_HARDWARE, SA_FIXED_POS,
 	SA_SAVE_GPS_POS, SA_DATA_SERVICES, SA_BL_TEST, SA_SIG_BEGIN, SA_SIG_END, SA_SIG_IDLE,	// signaling tone steps, by sig_event_t
 	SA_DSTAR_RX, SA_DSTAR_MESSAGE, SA_DSTAR_SUFFIX,	// D-STAR: the last caller, the text and the suffix sent
-	SA_DIG_RESET };	// KE0TSE digital tuning: every row back to the mode's own
+	SA_DIG_RESET,	// KE0TSE digital tuning: every row back to the mode's own
+	SA_EM_TARGET };	// KE0TSE: Settings > Talk & listen > Emergency TG
 
 typedef struct {
 	tr_id_t name;			// TRN; TR_NONE for a key's row (set_name)
@@ -7441,6 +7502,11 @@ static const int16_t v_ta[] = { 0, 1, 2, 3 };
 static const tr_id_t n_ta[] = { TRX(TA_ASCII, "ASCII 7-bit"), TRX(TA_ISO8, "ISO 8-bit"), TRX(TA_UTF8, "UTF-8"),
 	TRX(TA_UTF16, "UTF-16BE") };
 #endif
+#if CONFIG_DMR && CONFIG_DMR_EMERGENCY
+static const int16_t v_em_mode[] = { DMR_EMERGENCY_MODE_ALARM, DMR_EMERGENCY_MODE_ALARM_CALL, DMR_EMERGENCY_MODE_CALL };
+static const tr_id_t n_em_mode[] = { TRN(SET_VALUE_EM_ALARM, "Alarm"), TRN(SET_VALUE_EM_ALARM_CALL, "Alarm + call"),
+	TRN(SET_VALUE_EM_CALL, "Call") };
+#endif
 #if CONFIG_FM
 static const int16_t v_bcl[] = { RADIO_BCL_OFF, RADIO_BCL_CARRIER, RADIO_BCL_WRONG_TONE };
 static const tr_id_t n_bcl[] = {
@@ -7486,6 +7552,17 @@ static const set_item_t s_talk[] = {
 #if CONFIG_DMR_TALKER_ALIAS
 	LIST(TRN(SET_LABEL_TA_FORMAT, "DMR alias"), "talker alias send unicode encoding", UI_SET_ALIAS_FORMAT,
 		v_ta, n_ta),
+#endif
+#if CONFIG_DMR && CONFIG_DMR_EMERGENCY
+	// The emergency key (docs/spec/dmr-emergency.md 3, 5): before FM busy lockout, which the flows reach with Up
+	LIST(TRN(SET_LABEL_EM_MODE, "Emergency mode"), "emergency key alarm call", UI_SET_EM_MODE, v_em_mode, n_em_mode),
+	ACTION(TRN(SET_LABEL_EM_TARGET, "Emergency TG"), "emergency target talkgroup ID 0 channel", SA_EM_TARGET),
+	TOGGLE(TRN(SET_LABEL_EM_PRIVATE, "Emergency to radio"), "emergency target private call ID", UI_SET_EM_PRIVATE),
+	NUMBER(TRN(SET_LABEL_EM_TRIES, "Alarm tries"), "emergency alarm repeat", UI_SET_EM_TRIES, 1,
+	       DMR_EMERGENCY_TRIES_MAX, 1, NULL),
+	NUMBER(TRN(SET_LABEL_EM_HOT_MIC, "Hot mic"), "emergency open microphone transmit", UI_SET_EM_HOT_MIC, 0,
+	       DMR_EMERGENCY_HOT_MIC_MAX_S, 1, " s"),
+	TOGGLE(TRN(SET_LABEL_EM_ETSI, "ETSI alarm"), "emergency alarm format Motorola", UI_SET_EM_ETSI),
 #endif
 #if CONFIG_FM
 	LIST(TRN(SET_LABEL_FM_BCL, "FM busy lockout"), "BCL busy channel lockout carrier CTCSS DCS", UI_SET_FM_BCL,
@@ -8414,6 +8491,10 @@ static void group_item(uint16_t i, ui_item_t *it)
 	bool edit = set_editing && i == ui_frame()->focus;
 	if (s->type != ST_ACTION)
 		set_value_text(s, edit ? set_value : ui_svc_setting_get(s->id), it->value, sizeof it->value);
+#if CONFIG_DMR && CONFIG_DMR_EMERGENCY
+	else if (s->id == SA_EM_TARGET)
+		em_tg_value_text((uint32_t)ui_svc_setting_get(UI_SET_EM_DST), it->value, sizeof it->value);
+#endif
 #if CONFIG_DUAL_WATCH
 	else if (s->id == SA_DISCONNECT) {
 		sbuf_t tg;
@@ -8539,6 +8620,9 @@ static void group_select(uint16_t i, bool hold)
 		case SA_DSTAR_SUFFIX: dstar_text_open((uint8_t)s->id); break;
 #endif
 		case SA_RESET: ui_push(SCR_CONFIRM, 0); break;
+#if CONFIG_DMR && CONFIG_DMR_EMERGENCY
+		case SA_EM_TARGET: ui_push(SCR_EM_TARGET, 0); break;
+#endif
 #if CONFIG_AIR
 		case SA_DIG_RESET: {
 			static const uint8_t ids[] = { UI_SET_P25_TX_DEV, UI_SET_TX_DEV_NXDN, UI_SET_TX_DEV_YSF,
@@ -9322,6 +9406,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
 #endif
 #if CONFIG_BCAST_FM
 	[SCR_FMRADIO] = &ui_fmr_screen, [SCR_FMR_PRESETS] = &ui_fmr_presets_screen,
+#endif
+#if CONFIG_DMR && CONFIG_DMR_EMERGENCY
+	[SCR_EM_TARGET] = &em_tg_screen,
 #endif
 #if CONFIG_DUAL_WATCH
 	[SCR_COMMAND] = &command_screen, [SCR_MM_IDS] = &mm_ids_screen, [SCR_DISCONNECT] = &disconnect_screen,

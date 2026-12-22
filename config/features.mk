@@ -42,7 +42,9 @@ CONFIG_DMR_LRRP ?= $(CONFIG_DMR)
 CONFIG_DMR_SIGNALING ?= $(CONFIG_DMR)
 # DMR emergency: the emergency alarm CSBK sent and heard, emergency calls (the LC's emergency service option, hot mic),
 # the receive alert (needs DMR; core/dmr/dmr_emergency.c, docs/spec/dmr-emergency.md)
-CONFIG_DMR_EMERGENCY ?= $(CONFIG_DMR)
+# KE0TSE: off in the MM ComTech images, chosen in the web flasher's feature picker (with its warning: the emergency key
+# sends an alarm and, by default, keys the transmitter by itself). Settings > Talk & listen holds its settings
+CONFIG_DMR_EMERGENCY ?= n
 # DMR repeater roaming: move between the repeater sites of a roaming zone by signal strength (needs DMR;
 # core/radio/roam.c, docs/spec/dmr-roaming.md)
 CONFIG_DMR_ROAMING ?= $(CONFIG_DMR)

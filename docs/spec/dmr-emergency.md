@@ -82,7 +82,12 @@ follows, the next over) adds no alert, dismissed or not. `dmr_emergency_dismiss(
 ## 5. Settings
 
 Kept in the settings store (`settings_t em_*`, `settings-store.md` 3); the radio core saves a change made through
-`dmr_emergency_set_settings` (or the debug link's op 8). Not in the codeplug yet.
+`dmr_emergency_set_settings` (or the debug link's op 8). Not in the codeplug yet. On the radio: Settings > Talk & listen
+(Emergency mode, Emergency TG, Emergency to radio, Alarm tries, Hot mic, ETSI alarm; `UI_SET_EM_*`) and Settings >
+Sound > Emergency tone.
+
+KE0TSE's builds leave `CONFIG_DMR_EMERGENCY` off by default (`config/features.mk`); the MM ComTech web flasher's feature
+picker turns it on, with a warning that the key transmits by itself (hot mic).
 
 | Setting | Default | Range |
 |---|---|---|

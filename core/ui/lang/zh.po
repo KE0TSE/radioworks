@@ -4000,6 +4000,26 @@ msgid "Frequency search"
 msgstr "频率搜索"
 
 #: core/ui/ui_menus.c
+msgctxt "EM_TG_TOO_LARGE"
+msgid "ID too large"
+msgstr "号码太大"
+
+#: core/ui/ui_menus.c
+msgctxt "EM_TG_CHANNEL"
+msgid "Channel's"
+msgstr "信道组"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_EM_TARGET"
+msgid "Emergency TG"
+msgstr "紧急通话组"
+
+#: core/ui/ui_menus.c
+msgctxt "EM_TG_HINT"
+msgid "Type ID  0 channel  OK"
+msgstr "输入号码 0信道 OK"
+
+#: core/ui/ui_menus.c
 msgctxt "MM_TG_HINT"
 msgid "Type TG  OK save"
 msgstr "输入组号 OK保存"
@@ -4465,6 +4485,21 @@ msgid "Language"
 msgstr "语言"
 
 #: core/ui/ui_menus.c
+msgctxt "SET_VALUE_EM_ALARM"
+msgid "Alarm"
+msgstr "告警"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_EM_ALARM_CALL"
+msgid "Alarm + call"
+msgstr "告警+呼叫"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_EM_CALL"
+msgid "Call"
+msgstr "呼叫"
+
+#: core/ui/ui_menus.c
 msgctxt "SET_VALUE_BCL_CARRIER"
 msgid "Carrier"
 msgstr "载波"
@@ -4548,6 +4583,31 @@ msgstr "DMR 忙时禁发"
 msgctxt "SET_LABEL_TA_FORMAT"
 msgid "DMR alias"
 msgstr "DMR 别名"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_EM_MODE"
+msgid "Emergency mode"
+msgstr "紧急模式"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_EM_PRIVATE"
+msgid "Emergency to radio"
+msgstr "紧急个呼"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_EM_TRIES"
+msgid "Alarm tries"
+msgstr "告警次数"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_EM_HOT_MIC"
+msgid "Hot mic"
+msgstr "自动发射"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_EM_ETSI"
+msgid "ETSI alarm"
+msgstr "ETSI告警"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_FM_BCL"

@@ -607,6 +607,8 @@ typedef enum {
 	UI_SET_DISCONNECT_TG,
 	UI_SET_BUDDY, UI_SET_PIN = UI_SET_BUDDY + 4, UI_SET_MM_LAST = UI_SET_PIN + 3,
 	UI_SET_FM_BCL, UI_SET_FM_ROGER,
+	// DMR emergency (dmr_emergency_settings_t, docs/spec/dmr-emergency.md 5)
+	UI_SET_EM_MODE, UI_SET_EM_DST, UI_SET_EM_PRIVATE, UI_SET_EM_TRIES, UI_SET_EM_HOT_MIC, UI_SET_EM_ETSI,
 	UI_SET_COUNT
 } ui_setting_t;
 

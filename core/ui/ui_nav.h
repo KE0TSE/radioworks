@@ -78,6 +78,7 @@ typedef enum {
 	SCR_SCOPE,			// KE0TSE Tools > Spectrum scope
 #endif
 	SCR_COMMAND, SCR_MM_IDS, SCR_DISCONNECT,
+	SCR_EM_TARGET,			// KE0TSE Settings > Talk & listen > Emergency TG
 	SCR_COUNT
 } ui_scr_t;
 
