@@ -2309,6 +2309,13 @@ void ui_menus_satellite_text(char *target, uint8_t line, void (*done)(void))
 #endif
 #if CONFIG_APRS_AFSK
 static void ui_text_open_to(char *target, uint8_t max) { text_open(target, max, SCR_APRS_TO); }
+
+// KE0TSE: APRS > Callsign types on the same page as a message's To (the Callsign prefix)
+void ui_menus_callsign_text(char *target, uint8_t max, void (*done)(void))
+{
+	text_open(target, max, SCR_APRS_TO);
+	text_done = done;
+}
 #endif
 
 static void text_enter(void)

@@ -1083,6 +1083,11 @@ msgid "APRS map"
 msgstr "Mapa APRS"
 
 #: core/ui/ui_aprs.c
+msgctxt "APRS_LABEL_CALLSIGN"
+msgid "Callsign"
+msgstr "Indicativo"
+
+#: core/ui/ui_aprs.c
 msgctxt "APRS_LABEL_NMEA_ON_USB"
 msgid "NMEA on USB"
 msgstr "NMEA por USB"
@@ -1096,6 +1101,36 @@ msgstr "Sí"
 msgctxt "APRS_VALUE_AS_CHANNEL"
 msgid "As channel"
 msgstr "Como canal"
+
+#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_position.c
+msgctxt "VALUE_NOT_SET"
+msgid "Not set"
+msgstr "Sin definir"
+
+#: core/ui/ui_aprs.c
+msgctxt "APRS_VALUE_FROM_NAME"
+msgid " (name)"
+msgstr " (nombre)"
+
+#: core/ui/ui_aprs.c
+msgctxt "APRS_TOAST_CALLSIGN_BAD"
+msgid "Letters, digits and / only"
+msgstr "Solo letras, dígitos y /"
+
+#: core/ui/ui_aprs.c
+msgctxt "APRS_TOAST_CALLSIGN_CLEARED"
+msgid "Callsign cleared: the radio name is used"
+msgstr "Indicativo borrado: se usa el nombre de radio"
+
+#: core/ui/ui_aprs.c
+msgctxt "APRS_TOAST_CALLSIGN_ODD"
+msgid "Saved; check it: not a usual callsign"
+msgstr "Guardado; revíselo: no parece un indicativo"
+
+#: core/ui/ui_aprs.c
+msgctxt "APRS_TOAST_CALLSIGN_SAVED"
+msgid "Callsign saved"
+msgstr "Indicativo guardado"
 
 #: core/ui/ui_aprs.c
 msgctxt "APRS_TOAST_SENDING_POSITION"
@@ -3436,11 +3471,6 @@ msgstr "USB vuelve a ser puerto serie"
 msgctxt "MYID_LABEL_DMR_ID"
 msgid "DMR ID"
 msgstr "ID DMR"
-
-#: core/ui/ui_menus.c core/ui/ui_position.c
-msgctxt "VALUE_NOT_SET"
-msgid "Not set"
-msgstr "Sin definir"
 
 #: core/ui/ui_menus.c
 msgctxt "MYID_LABEL_YSF_CALLSIGN"
@@ -7041,6 +7071,11 @@ msgstr "No se guardó el reloj: solo por ahora"
 msgctxt "STORE_ERR_STYLE_NOT_SAVED"
 msgid "Couldn't save the style: for now only"
 msgstr "No se guardó el estilo: solo por ahora"
+
+#: core/ui/ui_svc_storage.c
+msgctxt "STORE_ERR_CALLSIGN_NOT_SAVED"
+msgid "Couldn't save the callsign"
+msgstr "No se pudo guardar el indicativo"
 
 #: core/ui/ui_svc_zone.c
 msgctxt "SHARE_ERR_ZONE_FULL"

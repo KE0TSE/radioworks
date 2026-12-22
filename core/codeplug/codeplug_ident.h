@@ -40,6 +40,8 @@ int codeplug_ident_alias(codeplug_ident_mode_t mode, char *out, uint16_t cap);
 // the MM ComTech editor and the stock CPS put the callsign there. A name that isn't one is never sent (w2wfp.md 50)
 #define CODEPLUG_CALLSIGN_MAX	10u
 int codeplug_callsign(char *out, uint16_t cap);
+// KE0TSE: Identity's callsign alone (key 0x8058), without the radio name: its length, 0 none set (APRS > Callsign)
+int codeplug_identity_callsign(char *out, uint16_t cap);
 // Whether s (upper case) looks like an amateur callsign: a prefix of 1 to 3 letters and digits with a letter in it,
 // a digit, then 1 to 4 letters ("KE0TSE", "W1AW", "9A1AA", "VE3XYZ"); a "/" part before or after is allowed
 bool codeplug_callsign_shape(const char *s);

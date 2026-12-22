@@ -25,6 +25,10 @@
 #include "crash/crash.h"
 #include "codeplug/codeplug.h"
 #include "codeplug/codeplug_kv.h"
+#include "codeplug/codeplug_ident.h"
+#if CONFIG_APRS
+#include "aprs/aprs.h"
+#endif
 #include "codeplug/codeplug_keys.h"
 #include "radio/radio_keys.h"
 #include "dmr/dmr_emergency.h"	// the emergency tone (Settings > Sound); stubs without CONFIG_DMR_EMERGENCY
@@ -1285,6 +1289,7 @@ static void key_write_job(void *ctx);
 #if CONFIG_W2_STYLES && CONFIG_KEY_ASSIGN
 static void style_write_job(void *ctx);
 static void clock_write_job(void *ctx);
+static void callsign_write_job(void *ctx);
 #endif
 static void (*const cp_jobs[])(void *ctx) = {
 	save_channel_job, write_channel_job, name_job,
@@ -1301,7 +1306,7 @@ static void (*const cp_jobs[])(void *ctx) = {
 	key_write_job,
 #endif
 #if CONFIG_W2_STYLES && CONFIG_KEY_ASSIGN
-	style_write_job, clock_write_job,
+	style_write_job, clock_write_job, callsign_write_job,
 #endif
 };
 
@@ -2502,10 +2507,67 @@ void ui_svc_w2_ts_learned(uint8_t seq, uint16_t ch, uint8_t ts)
 }
 #endif
 
+// KE0TSE: APRS > Callsign, Identity's callsign (key 0x8058) set on the radio: written by a storage job, then APRS
+// takes it (aprs_reload). Empty removes the key: the radio name stands in when it is a callsign
+static char callsign_new[CODEPLUG_CALLSIGN_MAX + 1];
+static bool callsign_dirty;
+
+static void callsign_write_job(void *ctx)
+{
+	(void)ctx;
+	char c[CODEPLUG_CALLSIGN_MAX + 1];
+	memcpy(c, callsign_new, sizeof c);
+	bool ok = c[0] == '\0' ? codeplug_kv_remove(CODEPLUG_KEY_W2_CALLSIGN) :
+		codeplug_kv_set(CODEPLUG_KEY_W2_CALLSIGN, c, (uint16_t)strlen(c));
+	if (!ok) {
+		save_failed(TRN(STORE_ERR_CALLSIGN_NOT_SAVED, "Couldn't save the callsign"));
+	}
+#if CONFIG_APRS
+	aprs_reload();
+#endif
+}
+
+int ui_svc_callsign(char *out, uint16_t cap, bool *from_name)
+{
+	int n = codeplug_identity_callsign(out, cap);
+	if (from_name != NULL) {
+		*from_name = false;
+	}
+	if (n == 0 && cap != 0) {
+		n = codeplug_callsign(out, cap);
+		if (from_name != NULL) {
+			*from_name = n != 0;
+		}
+	}
+	return n;
+}
+
+bool ui_svc_callsign_set(const char *call)
+{
+	size_t n = strlen(call);
+	if (n > CODEPLUG_CALLSIGN_MAX) {
+		return false;
+	}
+	for (size_t i = 0; i < n; i++) {
+		char c = call[i];
+		if (!((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '/')) {
+			return false;
+		}
+	}
+	memcpy(callsign_new, call, n + 1u);
+	callsign_dirty = true;	// written by ui_svc_keys_poll's next turn
+	return true;
+}
+
 void ui_svc_keys_poll(void)
 {
 	if (!key_loaded) {
 		key_load();
+	}
+	if (callsign_dirty && !job_busy()) {
+		if (cp_post(callsign_write_job))
+			callsign_dirty = false;
+		return;
 	}
 #if CONFIG_W2_STYLES
 	if (w2_style_dirty && !job_busy()) {

@@ -1085,6 +1085,11 @@ msgid "APRS map"
 msgstr "APRS 台站分布"
 
 #: core/ui/ui_aprs.c
+msgctxt "APRS_LABEL_CALLSIGN"
+msgid "Callsign"
+msgstr "呼号"
+
+#: core/ui/ui_aprs.c
 msgctxt "APRS_LABEL_NMEA_ON_USB"
 msgid "NMEA on USB"
 msgstr "USB NMEA"
@@ -1098,6 +1103,36 @@ msgstr "开"
 msgctxt "APRS_VALUE_AS_CHANNEL"
 msgid "As channel"
 msgstr "按信道"
+
+#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_position.c
+msgctxt "VALUE_NOT_SET"
+msgid "Not set"
+msgstr "未设置"
+
+#: core/ui/ui_aprs.c
+msgctxt "APRS_VALUE_FROM_NAME"
+msgid " (name)"
+msgstr " (名称)"
+
+#: core/ui/ui_aprs.c
+msgctxt "APRS_TOAST_CALLSIGN_BAD"
+msgid "Letters, digits and / only"
+msgstr "只能用字母、数字和 /"
+
+#: core/ui/ui_aprs.c
+msgctxt "APRS_TOAST_CALLSIGN_CLEARED"
+msgid "Callsign cleared: the radio name is used"
+msgstr "呼号已清除：使用电台名"
+
+#: core/ui/ui_aprs.c
+msgctxt "APRS_TOAST_CALLSIGN_ODD"
+msgid "Saved; check it: not a usual callsign"
+msgstr "已保存；请检查：不是常见呼号"
+
+#: core/ui/ui_aprs.c
+msgctxt "APRS_TOAST_CALLSIGN_SAVED"
+msgid "Callsign saved"
+msgstr "呼号已保存"
 
 #: core/ui/ui_aprs.c
 msgctxt "APRS_TOAST_SENDING_POSITION"
@@ -3438,11 +3473,6 @@ msgstr "USB 已恢复为串口"
 msgctxt "MYID_LABEL_DMR_ID"
 msgid "DMR ID"
 msgstr "DMR ID"
-
-#: core/ui/ui_menus.c core/ui/ui_position.c
-msgctxt "VALUE_NOT_SET"
-msgid "Not set"
-msgstr "未设置"
 
 #: core/ui/ui_menus.c
 msgctxt "MYID_LABEL_YSF_CALLSIGN"
@@ -7043,6 +7073,11 @@ msgstr "时钟未保存：仅本次有效"
 msgctxt "STORE_ERR_STYLE_NOT_SAVED"
 msgid "Couldn't save the style: for now only"
 msgstr "风格未保存：仅本次有效"
+
+#: core/ui/ui_svc_storage.c
+msgctxt "STORE_ERR_CALLSIGN_NOT_SAVED"
+msgid "Couldn't save the callsign"
+msgstr "无法保存呼号"
 
 #: core/ui/ui_svc_zone.c
 msgctxt "SHARE_ERR_ZONE_FULL"

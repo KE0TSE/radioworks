@@ -162,6 +162,8 @@ void ui_rooms_open(void);
 #if CONFIG_CHANNEL_EDIT
 // Text entry for another screen's field: target holds max characters; done runs once the text is kept
 void ui_menus_text(char *target, uint8_t max, void (*done)(void));
+// KE0TSE: type a callsign (APRS > Callsign): the To page's entry, done once it is kept (CONFIG_APRS_AFSK)
+void ui_menus_callsign_text(char *target, uint8_t max, void (*done)(void));
 #endif
 extern const ui_scr_def_t *const ui_scr[SCR_COUNT];
 #if CONFIG_DSTAR

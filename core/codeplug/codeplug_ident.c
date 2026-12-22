@@ -121,7 +121,7 @@ bool codeplug_callsign_shape(const char *s)
 	return base_shape(s + start, end - start);
 }
 
-int codeplug_callsign(char *out, uint16_t cap)
+int codeplug_identity_callsign(char *out, uint16_t cap)
 {
 	uint16_t max = cap - 1u < CODEPLUG_CALLSIGN_MAX ? (uint16_t)(cap - 1u) : CODEPLUG_CALLSIGN_MAX;
 	int n;
@@ -131,6 +131,17 @@ int codeplug_callsign(char *out, uint16_t cap)
 	n = codeplug_kv_get(CODEPLUG_KEY_W2_CALLSIGN, out, max);
 	n = n <= 0 ? 0 : (int)strnlen(out, (size_t)(n < max ? n : max));
 	out[n] = '\0';
+	return n;
+}
+
+int codeplug_callsign(char *out, uint16_t cap)
+{
+	uint16_t max = cap - 1u < CODEPLUG_CALLSIGN_MAX ? (uint16_t)(cap - 1u) : CODEPLUG_CALLSIGN_MAX;
+	int n;
+
+	if (cap == 0)
+		return 0;
+	n = codeplug_identity_callsign(out, cap);
 	if (n != 0)
 		return n;
 	// KE0TSE: no Identity callsign: the radio name's first word, upper case, when it is a callsign ("KE0TSE",

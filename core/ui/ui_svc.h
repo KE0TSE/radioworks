@@ -730,6 +730,11 @@ void ui_svc_poll(void);
 // Every UI pass: the side key assignment follows a codeplug a CPS wrote, and a change made in Settings goes to the
 // codeplug (CONFIG_KEY_ASSIGN)
 void ui_svc_keys_poll(void);
+// KE0TSE (APRS > Callsign): the callsign APRS sends, NUL terminated, its length (0 none): Identity's, else the radio
+// name when that is a callsign (*from_name true then). ui_svc_callsign_set: Identity's from now on, upper case A-Z
+// 0-9 and / up to 10, "" to remove it; false for anything else, nothing changed. Written to the codeplug shortly
+int ui_svc_callsign(char *out, uint16_t cap, bool *from_name);
+bool ui_svc_callsign_set(const char *call);
 // The APRS map (aprs-map.md 3): while on, the first two side keys zoom whatever they are assigned to, the first one in
 // (as 3) and the second one out (as 1); off gives them back. No-op without CONFIG_KEY_ASSIGN
 void ui_svc_side_keys_zoom(bool on);

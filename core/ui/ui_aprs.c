@@ -14,12 +14,24 @@
 #include "i18n.h"
 #include "config.h"
 #include "board.h"
+#include "codeplug/codeplug_ident.h"	// KE0TSE: APRS > Callsign
 
 // The services when APRS isn't built (and in the UI simulator): nothing there
 #define WEAK __attribute__((weak))
 WEAK bool ui_svc_aprs_view(aprs_view_t *v) { memset(v, 0, sizeof(*v)); return false; }
 WEAK void ui_svc_aprs_cfg(aprs_cfg_t *c) { memset(c, 0, sizeof(*c)); }
 WEAK void ui_svc_aprs_set_cfg(const aprs_cfg_t *c) { (void)c; }
+WEAK int ui_svc_callsign(char *out, uint16_t cap, bool *from_name)
+{
+	if (cap != 0) {
+		out[0] = '\0';
+	}
+	if (from_name != NULL) {
+		*from_name = false;
+	}
+	return 0;
+}
+WEAK bool ui_svc_callsign_set(const char *call) { (void)call; return false; }
 WEAK bool ui_svc_aprs_send_now(void) { return false; }
 WEAK bool ui_svc_aprs_send_message(const char *to, const char *text, uint8_t flags)
 {
@@ -40,7 +52,7 @@ WEAK bool ui_svc_aprs_station_find(const char *call, aprs_station_t *out) { (voi
 WEAK bool ui_svc_aprs_range(const aprs_station_t *s, uint32_t *m, uint16_t *deg) { (void)s; (void)m; (void)deg; return false; }
 
 enum { AP_SEND, AP_AUTO, AP_FREQ, AP_POWER, AP_PATH, AP_SSID, AP_INTERVAL, AP_SMART, AP_VIA, AP_KISS, AP_HEARD, AP_MUTE,
-       AP_MAP, AP_COUNT };
+       AP_MAP, AP_CALL, AP_COUNT };
 
 // The rows this build shows, in order: the packet rows (SSID too) only with the AX.25 backend (CONFIG_APRS_AFSK),
 // "Send via" only when there is a choice (both backends built)
@@ -64,6 +76,7 @@ static const uint8_t rows[] = {
 	AP_MAP,		// the APRS map (aprs-map.md 2), after them for the same reason
 #endif
 #if CONFIG_APRS_AFSK
+	AP_CALL,	// KE0TSE: Identity's callsign, set once too: above SSID, which goes after it
 	AP_SSID,	// set once: last
 #endif
 };
@@ -246,7 +259,8 @@ static void aprs_item(uint16_t i, ui_item_t *it)
 		TRN(APRS_LABEL_INTERVAL, "Interval"),
 		TRN(APRS_LABEL_SMARTBEACONING, "SmartBeaconing"), TRN(APRS_LABEL_SEND_VIA, "Send via"),
 		TRN(APRS_LABEL_KISS_ON_USB, "KISS on USB"), TRN(APRS_ROW_STATIONS_HEARD, "Stations heard"),
-		TRN(APRS_LABEL_MUTE, "Mute APRS audio"), TRN(APRS_ROW_MAP, "APRS map") };
+		TRN(APRS_LABEL_MUTE, "Mute APRS audio"), TRN(APRS_ROW_MAP, "APRS map"),
+		TRN(APRS_LABEL_CALLSIGN, "Callsign") };
 	aprs_view_t v;
 	aprs_cfg_t c;
 	bool built = ui_svc_aprs_view(&v);
@@ -324,9 +338,61 @@ static void aprs_item(uint16_t i, ui_item_t *it)
 			sb_u32(&b, v.stations, 1);
 		}
 		break;
+	case AP_CALL: {
+		// Identity's; the radio name standing in shows as such; none: Not set
+		char call[CODEPLUG_CALLSIGN_MAX + 1];
+		bool from_name = false;
+		if (ui_svc_callsign(call, sizeof call, &from_name) == 0) {
+			sb_str(&b, TR(VALUE_NOT_SET, "Not set"));
+		} else {
+			sb_str(&b, call);
+			if (from_name) {
+				sb_str(&b, TR(APRS_VALUE_FROM_NAME, " (name)"));
+			}
+		}
+		break;
+	}
 	default: break;
 	}
 }
+
+#if CONFIG_APRS_AFSK
+// APRS > Callsign: what was typed, upper case, as Identity's callsign; empty removes it (the radio name stands in)
+static char call_text[CODEPLUG_CALLSIGN_MAX + 1];
+
+// A letter and a digit after the first character, as a callsign has (W1AW, KE0TSE, VE3/KE0TSE): else a typing slip
+static bool call_usual(const char *c)
+{
+	bool letter = false, digit = false;
+	for (size_t i = 0; c[i] != '\0'; i++) {
+		letter = letter || (c[i] >= 'A' && c[i] <= 'Z');
+		digit = digit || (i > 0 && c[i] >= '0' && c[i] <= '9');
+	}
+	return letter && digit && strlen(c) >= 3;
+}
+
+static void call_kept(void)
+{
+	char c[CODEPLUG_CALLSIGN_MAX + 1];
+	size_t n = 0;
+	for (const char *p = call_text; *p != '\0' && n < CODEPLUG_CALLSIGN_MAX; p++) {
+		if (*p != ' ') {
+			c[n++] = *p >= 'a' && *p <= 'z' ? (char)(*p - 'a' + 'A') : *p;
+		}
+	}
+	c[n] = '\0';
+	if (!ui_svc_callsign_set(c)) {
+		ui_toast(TR(APRS_TOAST_CALLSIGN_BAD, "Letters, digits and / only"));
+	} else if (n == 0) {
+		ui_toast(TR(APRS_TOAST_CALLSIGN_CLEARED, "Callsign cleared: the radio name is used"));
+	} else if (!call_usual(c)) {
+		ui_toast(TR(APRS_TOAST_CALLSIGN_ODD, "Saved; check it: not a usual callsign"));
+	} else {
+		ui_toast(TR(APRS_TOAST_CALLSIGN_SAVED, "Callsign saved"));
+	}
+	ui_dirty();
+}
+#endif
 
 static void aprs_select(uint16_t i, bool hold)
 {
@@ -394,6 +460,17 @@ static void aprs_select(uint16_t i, bool hold)
 		return;
 #if CONFIG_APRS_MAP
 	case AP_MAP: ui_push(SCR_APRS_MAP, 0); return;
+#endif
+#if CONFIG_APRS_AFSK
+	case AP_CALL: {
+		// Identity's callsign to edit; none yet: an empty entry (Back with nothing typed leaves it as it was)
+		bool from_name = false;
+		if (ui_svc_callsign(call_text, sizeof call_text, &from_name) == 0 || from_name) {
+			call_text[0] = '\0';
+		}
+		ui_menus_callsign_text(call_text, CODEPLUG_CALLSIGN_MAX, call_kept);
+		return;
+	}
 #endif
 	default: return;
 	}

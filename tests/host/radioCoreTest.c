@@ -36,6 +36,7 @@ extern board_t board;	// what the core's inline helpers read (ref_trim.h): the w
 #include "ui/ui_svc.h"
 #include "storage/storage.h"
 #include "codeplug/codeplug_kv.h"
+#include "codeplug/codeplug_ident.h"
 #include "dmr/dmrPrivacy.h"
 #include "dmr/dmrAes.h"
 #include "dmr/dmrData.h"
@@ -911,8 +912,19 @@ uint8_t codeplug_kv_serial(void) { return kv_serial; }
 static unsigned kv_style_writes;	// W2WFP: the display style written back from the radio's menu (w2wfp.md 33)
 static unsigned kv_clock_writes;	// KE0TSE: the clock's time zone, the same
 #endif
+static char kv_callsign_buf[CODEPLUG_CALLSIGN_MAX + 1];	// KE0TSE: APRS > Callsign's write, kept as kv_callsign
+static unsigned kv_callsign_writes;
 bool codeplug_kv_set(uint16_t key, const void *value, uint16_t len)
 {
+	if (key == CODEPLUG_KEY_W2_CALLSIGN) {
+		if (len == 0 || len > CODEPLUG_CALLSIGN_MAX)
+			return false;
+		memcpy(kv_callsign_buf, value, len);
+		kv_callsign_buf[len] = '\0';
+		kv_callsign = kv_callsign_buf;
+		kv_callsign_writes++;
+		return true;
+	}
 #if CONFIG_W2_STYLES
 	if (key == CODEPLUG_KEY_W2_STYLE && len == 1) {
 		kv_w2s[0] = *(const uint8_t *)value;
@@ -938,6 +950,11 @@ bool codeplug_kv_set(uint16_t key, const void *value, uint16_t len)
 }
 bool codeplug_kv_remove(uint16_t key)
 {
+	if (key == CODEPLUG_KEY_W2_CALLSIGN) {
+		kv_callsign = NULL;
+		kv_callsign_writes++;
+		return true;
+	}
 #if CONFIG_DSTAR
 	for (uint8_t i = 0; i < kv_t3_n; i++) {
 		if (kv_t3[i].key == key) {
@@ -7480,6 +7497,36 @@ static void test_soft_volume(void)
 #if CONFIG_W2_STYLES
 // W2WFP display styles (w2wfp.md 30): the style, the clock's offset and the extras follow the codeplug's keys at every
 // load; the mode sets the theme only when it changes from the one last seen, so the Bright / Dark key's choice stands
+// KE0TSE: APRS > Callsign: what the row shows (Identity's, else the radio name standing in), what it takes, the write
+// (a storage job, once) and the removal
+static void test_callsign_setting(void)
+{
+	char c[CODEPLUG_CALLSIGN_MAX + 1];
+	bool from_name = true;
+	kv_callsign = NULL;
+	cp_radio_name = "";
+	CHECK(ui_svc_callsign(c, sizeof c, &from_name) == 0 && c[0] == '\0' && !from_name);
+	cp_radio_name = "ke0tse Joe";
+	CHECK(ui_svc_callsign(c, sizeof c, &from_name) == 6 && !strcmp(c, "KE0TSE") && from_name);
+	CHECK(!ui_svc_callsign_set("ke0tse") && !ui_svc_callsign_set("KE0 TSE") && !ui_svc_callsign_set("ABCDEFGHIJK"));
+	kv_callsign_writes = 0;
+	CHECK(ui_svc_callsign_set("VE3/KE0TSE"));
+	ui_svc_keys_poll();
+	storage_job_poll();
+	CHECK(kv_callsign_writes == 1 && kv_callsign != NULL && !strcmp(kv_callsign, "VE3/KE0TSE"));
+	CHECK(ui_svc_callsign(c, sizeof c, &from_name) == 10 && !strcmp(c, "VE3/KE0TSE") && !from_name);
+	ui_svc_keys_poll();
+	storage_job_poll();
+	CHECK(kv_callsign_writes == 1);	// nothing more to write
+	// cleared: the key goes, the radio name stands in again
+	CHECK(ui_svc_callsign_set(""));
+	ui_svc_keys_poll();
+	storage_job_poll();
+	CHECK(kv_callsign == NULL && kv_callsign_writes == 2);
+	CHECK(ui_svc_callsign(c, sizeof c, &from_name) == 6 && from_name);
+	cp_radio_name = "";
+}
+
 static void test_w2_style_keys(void)
 {
 	memset(kv_w2s, 0xFF, sizeof kv_w2s);
@@ -16400,6 +16447,7 @@ int main(void)
 	test_boot_guard();
 #if CONFIG_W2_STYLES
 	test_w2_style_keys();
+	test_callsign_setting();
 #endif
 	test_rx_ext();
 	test_error_paths();

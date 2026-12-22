@@ -20,8 +20,8 @@ room. The [Radio reference](23-radios.md) lists them and says where APRS is veri
 
 - You need an amateur radio license. APRS sends only on amateur frequencies, and the radio refuses others.
 - Your callsign is the first word of the radio name (Settings > My radio, or the codeplug's radio name), as long as
-  it looks like a callsign (KE0TSE, or "KE0TSE Joe"). A callsign set under Radio > Identity in a codeplug editor that
-  has one comes first. Without a valid callsign nothing is sent, and the APRS page says why.
+  it looks like a callsign (KE0TSE, or "KE0TSE Joe"). A callsign set in **Callsign** below (or the Codeplug Editor's
+  APRS tab, Identity callsign) comes first. Without a valid callsign nothing is sent, and the APRS page says why.
 - Sending is off until you turn it on. "Send position now" works at any time.
 
 ## The APRS page
@@ -41,6 +41,7 @@ frequency, your position and its source, and when the next beacon goes out. If t
 | Send via | AFSK (on FM), DMR, or both |
 | KISS on USB | The radio works as a KISS TNC for APRS programs on the computer |
 | Stations heard | Stations the radio heard (radios that can receive APRS), newest first. A station that sent its position shows how far away and which way it was from yours, when the radio has a position too; the age on that row is then the age of that position. Other rows show when the station was last heard. Objects and items a station sends don't count as its position, and a position more than a day old is dropped. Select one and choose Message to fill its callsign |
+| Callsign | Your callsign for APRS and the repeater CW ID. **OK** opens the entry: type it (letters, digits and /, up to 10) and press **OK**; clear it and press **OK** to go back to the radio name. Shows "(name)" when the radio name stands in, "Not set" with neither. The Codeplug Editor's APRS tab sets it too (Identity callsign) |
 | SSID | The number after your callsign (`N0ABC-9`): 0 to 15, 7 by default. **OK** steps up, holding **OK** steps down; 0 sends the callsign alone. See SSID below. Dimmed on radios that can't send APRS over the air |
 
 A firmware built with only one way to send APRS shows only the rows for it. With APRS over DMR only there is no
