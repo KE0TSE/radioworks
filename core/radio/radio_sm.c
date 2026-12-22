@@ -1279,17 +1279,25 @@ static void outputs(radio_sm_t *sm)
 #endif
 	bool spk = open && !bcast;
 	bool muted = false;
+#if CONFIG_APRS_RX || CONFIG_NOAA_ALERT
+	bool hold = false;
 #if CONFIG_APRS_RX
 	// APRS > Mute APRS audio: on the APRS frequency the speaker stays silent, the LED and the decoder go on. Monitor
 	// (the squelch held open) still plays it, to listen on purpose. A board with speaker_mute keeps the receive audio
 	// path open for its decoder; otherwise the path closes. The board's mute follows the frequency, not the squelch, so
 	// the amplifier never opens for a moment when the squelch closes, before audio(false)
-	bool on_aprs = !sm->view.monitor && fm && sm->view.ch.rx_hz == aprs_mute_hz();
-	muted = spk && on_aprs;
+	hold = !sm->view.monitor && fm && sm->view.ch.rx_hz == aprs_mute_hz();
+#endif
+#if CONFIG_NOAA_ALERT
+	// KE0TSE weather standby (noaa-alert.md 8): the same hold on a weather channel until an alert. The detectors keep
+	// their audio through speaker_mute; Monitor plays the channel
+	hold = hold || (!sm->view.monitor && fm && sm->view.wx_standby);
+#endif
+	muted = spk && hold;
 	if (board.radio->speaker_mute != NULL) {
-		if (sm->speaker_mute_out != (int8_t)on_aprs) {
-			sm->speaker_mute_out = (int8_t)on_aprs;
-			board.radio->speaker_mute(on_aprs);
+		if (sm->speaker_mute_out != (int8_t)hold) {
+			sm->speaker_mute_out = (int8_t)hold;
+			board.radio->speaker_mute(hold);
 		}
 	} else if (muted) {
 		spk = false;
@@ -10118,6 +10126,9 @@ static void clamp_settings(radio_settings_t *s)
 	if (s->rx_sens >= RX_SENS_LEVELS) {
 		s->rx_sens = RX_SENS_NORMAL;
 	}
+	if (s->wx_mode >= RADIO_WX_MODES) {
+		s->wx_mode = RADIO_WX_ALERT;	// an erased byte
+	}
 	if (s->roam_rssi_dbm < -125) {
 		s->roam_rssi_dbm = -125;
 	} else if (s->roam_rssi_dbm > -60) {
@@ -10740,7 +10751,7 @@ void radio_sm_init(radio_sm_t *sm, uint32_t now_ms)
 	}
 #endif
 	sm->audio_out = -1;
-#if CONFIG_APRS_RX
+#if CONFIG_APRS_RX || CONFIG_NOAA_ALERT
 	sm->speaker_mute_out = -1;
 #endif
 	sm->rx_open_out = -1;
@@ -13154,6 +13165,11 @@ static void mdc_heard(radio_sm_t *sm, const mdc_frame_t *f, uint32_t now_ms)
 // W2WFP: the FM receiver's audio, for the pager's tone decoder and the MDC decoder. On while the channel is FM and has
 // one of them, off while the radio transmits, and off while an APRS job has the receiver (its demodulator drains the
 // same audio, paging.md 2.2)
+#if CONFIG_NOAA_ALERT
+#define WX_OPEN_MS	300000u	// weather standby: an alert plays this long after its last tone or header
+#define WX_EOM_TAIL_MS	3000u	// and this long after its end of message
+#endif
+
 static void w2_fm_audio_tick(radio_sm_t *sm, uint32_t now_ms)
 {
 #if CONFIG_MDC
@@ -13172,8 +13188,11 @@ static void w2_fm_audio_tick(radio_sm_t *sm, uint32_t now_ms)
 	want = false;
 #endif
 #if CONFIG_NOAA_ALERT
-	// KE0TSE (noaa-alert.md 3): a weather channel's audio for the 1050 Hz detector, the scan's stops included
-	bool wx = fm_rx && noaa_is_channel_hz(sm->view.ch.rx_hz);
+	// KE0TSE (noaa-alert.md 3): a weather channel's audio for the 1050 Hz detector and the SAME decoder, the scan's
+	// stops included, unless Settings > Weather alerts is Off
+	bool wx_ch = sm->view.ch.mode == RADIO_MODE_FM && noaa_is_channel_hz(sm->view.ch.rx_hz) && !sm->view.am &&
+		     !sm->view.bcast;
+	bool wx = fm_rx && wx_ch && sm->set.wx_mode != RADIO_WX_OFF;
 	want = want || wx;
 	fm_audio_noaa(wx);
 #endif
@@ -13195,6 +13214,35 @@ static void w2_fm_audio_tick(radio_sm_t *sm, uint32_t now_ms)
 	if (fm_audio_take_noaa()) {
 		sm->view.wx_alerts++;
 		sm->view.wx_alert_ms = now_ms | 1u;
+		sm->wx_open_until = (now_ms + WX_OPEN_MS) | 1u;	// standby: the speaker plays the alert
+		changed(sm);
+	}
+	noaa_same_header_t h;
+	uint8_t same = fm_audio_take_same(&h);
+	if (same == NOAA_SAME_HEADER) {
+		sm->view.wx_headers++;
+		sm->view.wx_header_ms = now_ms | 1u;
+		memcpy(sm->view.wx_event, h.event, sizeof sm->view.wx_event);
+		sm->view.wx_area = h.n_areas != 0 ? h.areas[0] : 0;
+		sm->view.wx_areas = h.n_areas;
+		sm->view.wx_duration_min = h.duration_min;
+		if (strcmp(h.event, "RWT") != 0) {
+			sm->wx_open_until = (now_ms + WX_OPEN_MS) | 1u;	// the weekly test stays silent in standby
+		}
+		changed(sm);
+	} else if (same == NOAA_SAME_EOM && sm->wx_open_until != 0) {
+		sm->wx_open_until = (now_ms + WX_EOM_TAIL_MS) | 1u;	// the end of the message: a moment more, then silent
+	}
+	// Weather standby: silent on a weather channel unless an alert plays; leaving the channel closes it
+	if (!wx_ch || sm->set.wx_mode != RADIO_WX_STANDBY) {
+		sm->wx_open_until = 0;
+	} else if (sm->wx_open_until != 0 && (int32_t)(now_ms - sm->wx_open_until) >= 0) {
+		sm->wx_open_until = 0;
+	}
+	bool standby = wx_ch && sm->set.wx_mode == RADIO_WX_STANDBY && sm->wx_open_until == 0;
+	if (standby != sm->view.wx_standby) {
+		sm->view.wx_standby = standby;
+		outputs(sm);
 		changed(sm);
 	}
 #endif

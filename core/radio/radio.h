@@ -148,7 +148,15 @@ typedef struct {
 	// W2WFP (w2wfp.md 36): receive sensitivity, RX_SENS_* (radio/voice_audio.h): the weakest signal that opens the
 	// speaker (0 Normal: no limit)
 	uint8_t rx_sens;
+	// KE0TSE (noaa-alert.md 8): Settings > Weather alerts, RADIO_WX_*: the alerts on, off, or with weather standby
+	uint8_t wx_mode;
 } radio_settings_t;
+
+// KE0TSE: radio_settings_t.wx_mode (docs/spec/noaa-alert.md 8). 0 is the default (an older settings record reads 0)
+#define RADIO_WX_ALERT		0u	// the tone and SAME headers raise an alert; the speaker plays the channel as usual
+#define RADIO_WX_OFF		1u	// nothing decoded (the weather frequencies still never transmit)
+#define RADIO_WX_STANDBY	2u	// on a weather channel the speaker stays silent until an alert, then plays it
+#define RADIO_WX_MODES		3u
 
 // radio_settings_t.bcast_step: 200 kHz between the odd tenths (88.1, 88.3 MHz: the broadcast channels of the
 // Americas), or every 100 kHz. Either way a frequency typed in may be any 100 kHz point
@@ -514,6 +522,16 @@ typedef struct {
 	// from start-up, and when the last one came (| 1: never 0). The UI raises one alert per new count
 	uint16_t wx_alerts;
 	uint32_t wx_alert_ms;
+	// SAME headers read on a weather channel (noaa-alert.md 7): how many, when the last came (| 1), and what it said:
+	// its event code ("TOR"), its first location (PSSCCC as a number), how many locations, how long it lasts
+	uint16_t wx_headers;
+	uint32_t wx_header_ms;
+	char wx_event[4];
+	uint32_t wx_area;
+	uint8_t wx_areas;
+	uint16_t wx_duration_min;
+	// Weather standby (noaa-alert.md 8): the speaker is held silent on this weather channel now (no alert playing)
+	bool wx_standby;
 #endif
 #if CONFIG_MDC
 	// W2WFP MDC-1200 (mdc1200.md 6): the ID the last burst heard on this FM channel carried, the contact that names it,

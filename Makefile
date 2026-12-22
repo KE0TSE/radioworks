@@ -137,6 +137,9 @@ endif
 ifeq ($(CONFIG_MDC),y)
 CORE_DIRS += core/mdc
 endif
+ifeq ($(CONFIG_NOAA_ALERT),y)
+CORE_DIRS += core/noaa
+endif
 ifeq ($(CONFIG_AIR),y)
 CORE_DIRS += core/air core/fec
 endif

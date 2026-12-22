@@ -838,6 +838,21 @@ msgid "That zone was deleted"
 msgstr "Esa zona fue borrada"
 
 #: core/ui/ui_app.c
+msgctxt "WX_BANNER_AREA"
+msgid "Area "
+msgstr "Zona "
+
+#: core/ui/ui_app.c
+msgctxt "WX_BANNER_ALL"
+msgid "all"
+msgstr "todas"
+
+#: core/ui/ui_app.c
+msgctxt "WX_BANNER_MIN"
+msgid " min"
+msgstr " min"
+
+#: core/ui/ui_app.c
 msgctxt "WX_BANNER_TONE_ON"
 msgid "Alert tone on "
 msgstr "Tono de alerta en "
@@ -846,6 +861,11 @@ msgstr "Tono de alerta en "
 msgctxt "WX_BANNER_TITLE"
 msgid "NOAA weather alert"
 msgstr "Alerta meteorológica NOAA"
+
+#: core/ui/ui_app.c
+msgctxt "WX_TOAST_STANDBY"
+msgid "Weather standby: silent until an alert"
+msgstr "Espera meteorológica: silencio hasta una alerta"
 
 #: core/ui/ui_app.c
 msgctxt "ROAM_TOAST_MOVED_TO"
@@ -4543,6 +4563,21 @@ msgid "Wrong tone"
 msgstr "Tono distinto"
 
 #: core/ui/ui_menus.c
+msgctxt "SET_VALUE_WX_ALERT"
+msgid "Alert"
+msgstr "Alerta"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_WX_STANDBY"
+msgid "Standby"
+msgstr "En espera"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_WX_OFF"
+msgid "Off"
+msgstr "Apagado"
+
+#: core/ui/ui_menus.c
 msgctxt "SET_LABEL_REPLY_WINDOW"
 msgid "Reply window"
 msgstr "Ventana resp"
@@ -4646,6 +4681,11 @@ msgstr "Alarma ETSI"
 msgctxt "SET_LABEL_FM_BCL"
 msgid "FM busy lockout"
 msgstr "Bloqueo FM ocupado"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_WX_MODE"
+msgid "Weather alerts"
+msgstr "Alertas meteorológicas"
 
 #: core/ui/ui_menus.c
 msgctxt "AUDIO_VALUE_LOW"

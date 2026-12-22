@@ -270,6 +270,9 @@ pagerTest: pagerTest.c $(CORE)/radio/pager.c $(CORE)/radio/pager.h $(CORE)/radio
 TESTS   += noaaToneTest
 noaaToneTest: noaaToneTest.c $(CORE)/noaa/noaa_tone.h $(CORE)/noaa/noaa_channels.h
 	$(CC) $(CFLAGS) -Wshadow -o $@ noaaToneTest.c -lm
+TESTS   += noaaSameTest
+noaaSameTest: noaaSameTest.c $(CORE)/noaa/noaa_same.c $(CORE)/noaa/noaa_same.h
+	$(CC) $(CFLAGS) -Wshadow -o $@ noaaSameTest.c $(CORE)/noaa/noaa_same.c -lm
 
 TESTS   += mdcTest
 mdcTest: mdcTest.c $(CORE)/mdc/mdc1200.c $(CORE)/mdc/mdc1200.h
@@ -397,7 +400,7 @@ RFEAT   := $(CORE)/radio/scan.c $(CORE)/radio/freq_search.c $(CORE)/radio/scope.
            $(CORE)/radio/vibe.c $(CORE)/radio/mic_gain.c $(CORE)/radio/ref_trim.c $(CORE)/radio/speaker_out.c $(CORE)/radio/pa_keyup.c $(CORE)/codeplug/codeplug_talk.c $(CORE)/codeplug/zone_shift.c \
            $(CORE)/codeplug/zone_settle.c \
            $(CORE)/radio/radio_sfr.c $(CORE)/radio/radio_cwid.c $(CORE)/radio/tx_limit.c $(T3RADIO)
-RCORE   := radioCoreTest.c $(CORE)/radio/radio_sm.c $(CORE)/radio/fm_audio.c $(CORE)/mdc/mdc1200.c $(CORE)/radio/voice_audio.c $(CORE)/codeplug/codeplug_keys.c $(CORE)/codeplug/codeplug_ident.c $(CORE)/radio/tones.c $(RFEAT) $(CORE)/dmr/call/dmr_call.c $(CORE)/dmr/fec/dmrCach.c \
+RCORE   := radioCoreTest.c $(CORE)/radio/radio_sm.c $(CORE)/radio/fm_audio.c $(CORE)/noaa/noaa_same.c $(CORE)/mdc/mdc1200.c $(CORE)/radio/voice_audio.c $(CORE)/codeplug/codeplug_keys.c $(CORE)/codeplug/codeplug_ident.c $(CORE)/radio/tones.c $(RFEAT) $(CORE)/dmr/call/dmr_call.c $(CORE)/dmr/fec/dmrCach.c \
            $(CORE)/dmr/call/dmr_lc.c $(CORE)/dmr/fec/dmrFec.c $(CORE)/dmr/fec/dmrSoftComb.c $(CORE)/dmr/ambe/ambeVoice.c $(CORE)/radio/pager.c $(CORE)/dmr/ambe/ambeFec.c \
            $(CORE)/dmr/dmrPrivacy.c $(CORE)/dmr/dmrAes.c $(CORE)/radio/radio_aes.c sim/dmr_sim_modem.c $(CORE)/dmr/dmrData.c $(CORE)/dmr/dmrDataService.c \
            $(CORE)/dmr/dmrLrrp.c $(CORE)/dmr/dmr_emergency.c $(CORE)/radio/morse.c $(CORE)/dmr/zoneShare.c $(CORE)/dmr/zoneShareSvc.c $(CORE)/dmr/dmrAirQueue.c \
@@ -584,7 +587,7 @@ radioCoreTestAprsDmr: $(RCAPRSD) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE
 
 # The everyday features (scan, beeps, battery, TOT warning, BCL, roger beep, 1750 Hz burst, VOX, battery saving)
 TESTS   += radioFeaturesTest
-RFTEST  := radioFeaturesTest.c $(CORE)/radio/radio_sm.c $(CORE)/radio/fm_audio.c $(CORE)/mdc/mdc1200.c $(CORE)/radio/voice_audio.c $(CORE)/codeplug/codeplug_keys.c $(CORE)/codeplug/codeplug_ident.c $(CORE)/radio/tones.c $(RFEAT) $(CORE)/dmr/call/dmr_call.c $(CORE)/dmr/fec/dmrCach.c \
+RFTEST  := radioFeaturesTest.c $(CORE)/radio/radio_sm.c $(CORE)/radio/fm_audio.c $(CORE)/noaa/noaa_same.c $(CORE)/mdc/mdc1200.c $(CORE)/radio/voice_audio.c $(CORE)/codeplug/codeplug_keys.c $(CORE)/codeplug/codeplug_ident.c $(CORE)/radio/tones.c $(RFEAT) $(CORE)/dmr/call/dmr_call.c $(CORE)/dmr/fec/dmrCach.c \
            $(CORE)/dmr/call/dmr_lc.c $(CORE)/dmr/fec/dmrFec.c $(CORE)/dmr/fec/dmrSoftComb.c $(CORE)/dmr/ambe/ambeVoice.c $(CORE)/radio/pager.c $(CORE)/dmr/ambe/ambeFec.c \
            $(CORE)/dmr/dmrPrivacy.c $(CORE)/dmr/dmrAes.c $(CORE)/radio/radio_aes.c sim/dmr_sim_modem.c $(CORE)/dmr/dmrData.c $(CORE)/dmr/dmrDataService.c \
            $(CORE)/dmr/dmrLrrp.c $(CORE)/dmr/dmr_emergency.c $(CORE)/radio/morse.c $(CORE)/dmr/zoneShare.c $(CORE)/dmr/zoneShareSvc.c $(CORE)/dmr/dmrAirQueue.c \
@@ -631,7 +634,7 @@ roamTest: $(ROAMT) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/dmr/call/*.h
 TESTS   += aprsRadioTest
 FMONLY  := -DCONFIG_DMR=0 -DCONFIG_DMR_PRIVACY=0 -DCONFIG_DMR_TALKER_ALIAS=0 -DCONFIG_DMR_SMS=0 -DCONFIG_DMR_ARS=0 \
            -DCONFIG_DMR_LRRP=0 -DCONFIG_DMR_SIGNALING=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=0 -DCONFIG_HOTSPOT=0
-APRSRT  := aprsRadioTest.c $(CORE)/radio/radio_sm.c $(CORE)/radio/fm_audio.c $(CORE)/mdc/mdc1200.c $(CORE)/radio/voice_audio.c $(CORE)/codeplug/codeplug_keys.c $(CORE)/codeplug/codeplug_ident.c $(CORE)/radio/tones.c $(CORE)/radio/pager.c $(CORE)/radio/tx_limit.c $(CORE)/radio/scan.c $(CORE)/radio/freq_search.c $(CORE)/radio/scope.c $(CORE)/radio/beep.c $(CORE)/radio/spk_aux.c $(CORE)/radio/sigtone.c $(CORE)/radio/mic_gain.c \
+APRSRT  := aprsRadioTest.c $(CORE)/radio/radio_sm.c $(CORE)/radio/fm_audio.c $(CORE)/noaa/noaa_same.c $(CORE)/mdc/mdc1200.c $(CORE)/radio/voice_audio.c $(CORE)/codeplug/codeplug_keys.c $(CORE)/codeplug/codeplug_ident.c $(CORE)/radio/tones.c $(CORE)/radio/pager.c $(CORE)/radio/tx_limit.c $(CORE)/radio/scan.c $(CORE)/radio/freq_search.c $(CORE)/radio/scope.c $(CORE)/radio/beep.c $(CORE)/radio/spk_aux.c $(CORE)/radio/sigtone.c $(CORE)/radio/mic_gain.c \
            $(CORE)/radio/vibe.c $(CORE)/codeplug/codeplug_talk.c $(CORE)/codeplug/zone_shift.c $(CORE)/codeplug/zone_settle.c \
            $(CORE)/radio/battery.c $(CORE)/radio/morse.c $(CORE)/settings/settings.c $(CORE)/storage/storage.c \
            $(CORE)/radio/radio_am.c $(CORE)/radio/radio_bcast.c $(CORE)/aprs/aprs.c $(CORE)/aprs/aprs_ax25.c $(CORE)/aprs/aprs_dmr.c $(CORE)/aprs/aprs_host.c $(APRSLIB) \
@@ -1043,7 +1046,7 @@ i18nTestDefault: i18nTest.c $(I18N) $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/
 UIAPP   := $(UI) $(CORE)/ui/ui_app.c $(CORE)/ui/ui_menus.c $(CORE)/ui/ui_rooms.c $(CORE)/ui/ui_find.c $(CORE)/ui/ui_aprs.c $(CORE)/ui/ui_position.c $(CORE)/ui/ui_gps.c $(CORE)/ui/ui_aprs_map.c $(CORE)/ui/ui_satellite.c $(CORE)/ui/ui_rssi.c $(CORE)/ui/ui_scope.c $(CORE)/radio/scope.c $(CORE)/ui/ui_dual.c $(CORE)/ui/ui_fmradio.c $(CORE)/ui/ui_dstar.c $(CORE)/radio/tones.c \
            $(CORE)/codeplug/codeplug_talk.c $(CORE)/codeplug/zone_edit.c $(CORE)/codeplug/zone_shift.c $(CORE)/radio/radio_am.c \
            $(CORE)/radio/radio_bcast.c $(CORE)/support/sha256.c $(CORE)/support/image_hash.c \
-           $(CORE)/support/support_info.c sim/ui_sim.c sim/ui_png.c
+           $(CORE)/support/support_info.c $(CORE)/noaa/noaa_same.c sim/ui_sim.c sim/ui_png.c
 # The About page's data header, as the firmware build makes it (tools/gen_about.py; the STM32F4 list stands in)
 ABOUT_H := out/gen/rfoundry_about.h
 $(shell python3 $(ROOT)/tools/gen_about.py $(ROOT)/AUTHORS $(ROOT)/platform/stm32f4/THIRD_PARTY $(ABOUT_H) >/dev/null)
@@ -1275,7 +1278,7 @@ paKeyrunTest: paKeyrunTest.c $(CORE)/radio/pa_keyrun.c $(CORE)/radio/pa_keyrun.h
 	$(CC) $(CFLAGS) -Wshadow -o $@ paKeyrunTest.c $(CORE)/radio/pa_keyrun.c
 
 run: run-ambe
-run-ambe: voiceAudioTest ambeFecTest ambeVoiceTest ambeVoiceCaptureTest sigToneTest micGainTest miclimitTest refTrimTest speakerOutTest paKeyupTest paSweepTest paKeyrunTest noaaToneTest
+run-ambe: voiceAudioTest ambeFecTest ambeVoiceTest ambeVoiceCaptureTest sigToneTest micGainTest miclimitTest refTrimTest speakerOutTest paKeyupTest paSweepTest paKeyrunTest noaaToneTest noaaSameTest
 	./ambeFecTest
 	./ambeVoiceTest
 	./ambeVoiceCaptureTest
@@ -1283,6 +1286,7 @@ run-ambe: voiceAudioTest ambeFecTest ambeVoiceTest ambeVoiceCaptureTest sigToneT
 	./pagerTest
 	./mdcTest
 	./noaaToneTest
+	./noaaSameTest
 	./micGainTest
 	./voiceAudioTest
 	./miclimitTest

@@ -7,9 +7,9 @@ The radio listens for the NOAA Weather Radio warning alarm tone on the seven wea
 the screen when it hears one. The weather frequencies never transmit. Build switch `CONFIG_NOAA_ALERT` (on with FM).
 
 **Built:** the channel table (1), the 1050 Hz detector (2), its feed from the FM receive audio on a weather channel
-(3), the transmit refusal (4) and the alert on the screen (5). **Not yet:** a weather standby that keeps the speaker
-muted until an alert, SAME header decoding (which counties, which event), and codeplug settings for any of it (6).
-The detector's thresholds come from simulated audio; they still need checking against recorded off-air audio.
+(3), the transmit refusal (4), the alert on the screen (5), SAME header decoding (7) and Settings > Talk & listen >
+Weather alerts with weather standby (8). **Not yet:** a county filter and a set alert volume (6). The detectors'
+thresholds and timing come from simulated audio; they still need checking against off-air audio.
 
 ## 1. The weather channels
 
@@ -70,7 +70,47 @@ it lasts, PTT refused, a second alert for a second tone, and the path stopped on
 
 ## 6. Later
 
-- Weather standby: stay on a weather channel with the speaker muted until the tone, then open it at a set volume.
-- SAME (Specific Area Message Encoding) decoding: the 520.83 baud AFSK header before the tone, to name the event and
-  filter by county codes.
-- Codeplug or Settings options: on/off, the standby channel, the alert volume.
+- A county filter: alert only for the SAME location codes the user picks.
+- The alert at a set volume in standby, whatever the volume knob says.
+- A standby that scans the seven channels for the strongest station.
+
+## 7. SAME headers
+
+NOAA stations send a Specific Area Message Encoding header three times before an alert, about a second apart, and
+"NNNN" three times after it. `core/noaa/noaa_same.c` (MIT) reads them from the same audio as the tone detector:
+
+- two quadrature correlators, 2083.3 Hz (a 1) and 1562.5 Hz (a 0), over one bit (15 samples), fixed point;
+- a bit clock at 520.83 baud pulled toward the middle of each bit by the decision's transitions;
+- byte sync on 0xAB (the preamble), then bytes least significant bit first until a header is complete
+  (`ZCZC-ORG-EEE-PSSCCC...+TTTT-JJJHHMM-LLLLLLLL-`), "NNNN", or a byte that isn't text;
+- the same header again within 12 s is a repeat and gives nothing; a header that doesn't parse gives nothing.
+
+Each new header adds one to `radio_view_t.wx_headers` and fills `wx_event`, `wx_area` (the first location),
+`wx_areas` and `wx_duration_min`. The UI shows the event's name ("Tornado Warning", a table of the common codes,
+else "NOAA <code>") and "Area 048141 +1, 45 min" in a banner that stays until a key, with the emergency vibration. The
+weekly and monthly tests (RWT, RMT) show a banner that goes by itself, without the vibration. A 1050 Hz tone within
+60 s of a header is that alert's own and shows nothing more.
+
+`tests/host/noaaSameTest.c` checks the parser and the decoder on synthetic bursts: clean, under noise, with the
+baud rate 2% fast and slow, three repeats giving one header, the end of message once, and nothing from a 1050 Hz
+tone or noise. `radioCoreTest` plays bursts through the radio task (8).
+
+## 8. Settings and weather standby
+
+Settings > Talk & listen > **Weather alerts** (`settings_t.wx_mode`, the byte that was `reserved_tune`, 0 in an older
+record; `radio_settings_t.wx_mode`):
+
+| Value | What it does |
+|---|---|
+| Alert (0, the default) | The tone and SAME headers raise alerts; the speaker plays the weather channel as usual |
+| Standby (2) | As Alert, and on a weather channel the speaker stays silent until an alert: a tone or a header (not RWT) plays the channel for 5 minutes after the last of them, or 3 s after the end of message. Monitor plays it at any time |
+| Off (1) | Nothing decoded on the weather channels; they still never transmit |
+
+Standby holds the speaker with the board's `speaker_mute` where it has one (the DM-32UV and DM-36 now do: the
+amplifier alone, so the FM receive audio still reaches the decoders), else with `audio(false)`, the same hold as
+APRS > Mute APRS audio. `radio_view_t.wx_standby` says when it holds; the UI shows "Weather standby: silent until an
+alert" when it starts.
+
+`radioCoreTest` (`test_noaa_alert`) checks standby on the 162.550 MHz channel: silent with the squelch open, a TOR
+header read once and played, the tone after it, silent again after "NNNN", an RWT read but silent, Monitor playing
+it, and Off decoding nothing.

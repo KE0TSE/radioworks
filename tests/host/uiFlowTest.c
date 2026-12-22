@@ -70,6 +70,14 @@ typedef struct {
 	  "txid=9991234 txpriv=1", 1, false },
 #define TALK_BACK	"ok 7 3 down down down down down down down ok long:back quick 7 ctx 3 5 ok "	// on, and A 3 / B 5
 
+// KE0TSE: Settings > Talk & listen ends with Weather alerts (noaa-alert.md 8): one more Up to the rows above it
+#if CONFIG_NOAA_ALERT
+#define WX_UP	" up"
+#define WX_ROWS	1
+#else
+#define WX_UP	""
+#define WX_ROWS	0
+#endif
 static const flow_t flows[] = {
 #if CONFIG_FREQ_SEARCH
 	// Tools > Frequency search (radio-features.md 2.3): tool 0, unless a zone offer waits: then the offer is 0
@@ -721,7 +729,7 @@ static const flow_t flows[] = {
 #if CONFIG_DMR_EMERGENCY
 	  " up up up up up up"	// the emergency rows between it and FM busy lockout
 #endif
-	  , "focus=DMR_alias", 5 + 6 * CONFIG_DMR_EMERGENCY,
+	  WX_UP, "focus=DMR_alias", 5 + 6 * CONFIG_DMR_EMERGENCY + WX_ROWS,
 	  false },
 #endif
 #if CONFIG_BCAST_FM
@@ -1844,17 +1852,24 @@ static const flow_t flows_k[] = {
 #endif
 #undef FINAL_KEY_STEP
 #if CONFIG_FM
-	{ "FM busy lockout carrier", "", "ok 7 3 up ok", "focus=FM_busy_lockout shows=Carrier", 5, false },
-	{ "FM busy lockout wrong tone", "", "ok 7 3 up ok ok", "focus=FM_busy_lockout shows=Wrong_tone", 6, false },
+	{ "FM busy lockout carrier", "", "ok 7 3 up" WX_UP " ok", "focus=FM_busy_lockout shows=Carrier", 5 + WX_ROWS, false },
+	{ "FM busy lockout wrong tone", "", "ok 7 3 up" WX_UP " ok ok", "focus=FM_busy_lockout shows=Wrong_tone",
+	  6 + WX_ROWS, false },
+#if CONFIG_NOAA_ALERT
+	// KE0TSE: Weather alerts, the last row of Talk & listen (noaa-alert.md 8): Alert, Standby, Off
+	{ "Weather alerts standby", "", "ok 7 3 up ok", "focus=Weather_alerts shows=Standby", 5, false },
+	{ "Weather alerts off", "", "ok 7 3 up ok ok", "focus=Weather_alerts shows=Off", 6, false },
+#endif
 #endif
 #if CONFIG_DMR && CONFIG_DMR_EMERGENCY && CONFIG_FM
 	// the emergency rows sit just above FM busy lockout (Settings > Talk & listen, Up from the top)
-	{ "Emergency mode: alarm + call to call", "", "ok 7 3 up up up up up up up ok", "focus=Emergency_mode shows=Call",
-	  11, false },
-	{ "Emergency hot mic off", "", "ok 7 3 up up up ok 0 ok", "focus=Hot_mic shows=0_s", 9, false },
-	{ "Emergency TG typed", "", "ok 7 3 up up up up up up ok 9 1 1 ok", "focus=Emergency_TG shows=911", 14, false },
-	{ "Emergency TG back to the channel's", "", "ok 7 3 up up up up up up ok up ok", "focus=Emergency_TG shows=Channel's", 12,
-	  false },
+	{ "Emergency mode: alarm + call to call", "", "ok 7 3 up up up up up up up" WX_UP " ok",
+	  "focus=Emergency_mode shows=Call", 11 + WX_ROWS, false },
+	{ "Emergency hot mic off", "", "ok 7 3 up up up" WX_UP " ok 0 ok", "focus=Hot_mic shows=0_s", 9 + WX_ROWS, false },
+	{ "Emergency TG typed", "", "ok 7 3 up up up up up up" WX_UP " ok 9 1 1 ok", "focus=Emergency_TG shows=911",
+	  14 + WX_ROWS, false },
+	{ "Emergency TG back to the channel's", "", "ok 7 3 up up up up up up" WX_UP " ok up ok",
+	  "focus=Emergency_TG shows=Channel's", 12 + WX_ROWS, false },
 #endif
 #if CONFIG_FM_TX_TONES
 	{ "FM roger beep toggle", "", "ok 7 1 up ok", "focus=FM_roger_beep shows=On", 5, false },

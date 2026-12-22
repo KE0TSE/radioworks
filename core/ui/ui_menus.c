@@ -7525,6 +7525,11 @@ static const tr_id_t n_bcl[] = {
 	TRN(VALUE_OFF, "Off"), TRN(SET_VALUE_BCL_CARRIER, "Carrier"), TRN(SET_VALUE_BCL_WRONG, "Wrong tone")
 };
 #endif
+#if CONFIG_NOAA_ALERT
+static const int16_t v_wx_mode[] = { RADIO_WX_ALERT, RADIO_WX_STANDBY, RADIO_WX_OFF };
+static const tr_id_t n_wx_mode[] = { TRN(SET_VALUE_WX_ALERT, "Alert"), TRN(SET_VALUE_WX_STANDBY, "Standby"),
+	TRN(SET_VALUE_WX_OFF, "Off") };
+#endif
 static const set_item_t s_talk[] = {
 	NUMBER(TRN(SET_LABEL_REPLY_WINDOW, "Reply window"), NULL, UI_SET_REPLY_S, 0, 30, 1, " s"),
 	LIST(TRN(SET_LABEL_TX_TIMEOUT, "TX timeout"), "TOT", UI_SET_TOT_S, v_tot, n_tot),
@@ -7579,6 +7584,11 @@ static const set_item_t s_talk[] = {
 #if CONFIG_FM
 	LIST(TRN(SET_LABEL_FM_BCL, "FM busy lockout"), "BCL busy channel lockout carrier CTCSS DCS", UI_SET_FM_BCL,
 	     v_bcl, n_bcl),
+#endif
+#if CONFIG_NOAA_ALERT
+	// KE0TSE (noaa-alert.md 8): the NOAA weather channels' alerts; Standby keeps the speaker silent until one
+	LIST(TRN(SET_LABEL_WX_MODE, "Weather alerts"), "NOAA weather radio alert tone SAME standby mute", UI_SET_WX_MODE,
+	     v_wx_mode, n_wx_mode),
 #endif
 };
 // W2WFP (w2wfp.md 36): the microphone and the speaker. Mic gain, AGC and noise reduction came from Talk & listen

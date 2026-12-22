@@ -12,6 +12,7 @@
 #include "mdc/mdc1200.h"
 #if CONFIG_NOAA_ALERT
 #include "noaa/noaa_tone.h"
+#include "noaa/noaa_same.h"
 #endif
 #include "board.h"
 
@@ -22,6 +23,9 @@ static bool want, running;
 #if CONFIG_NOAA_ALERT
 static bool noaa_on, noaa_heard;
 static noaa_tone_t noaa;
+static noaa_same_t same;		// the SAME header decoder on the same audio (noaa-alert.md 7)
+static noaa_same_header_t same_hdr, same_new;	// the last taken; the decoder's scratch
+static uint8_t same_got;		// noaa_same_result_t not yet taken: a header wins over an EOM
 #endif
 static uint8_t refusals;
 static uint32_t retry_ms;
@@ -45,9 +49,21 @@ void fm_audio_noaa(bool on)
 {
 	if (on != noaa_on) {
 		noaa_tone_reset(&noaa);
+		noaa_same_reset(&same);
 		noaa_heard = false;
+		same_got = NOAA_SAME_NONE;
 	}
 	noaa_on = on;
+}
+
+uint8_t fm_audio_take_same(noaa_same_header_t *out)
+{
+	uint8_t r = same_got;
+	if (r == NOAA_SAME_HEADER) {
+		*out = same_hdr;
+	}
+	same_got = NOAA_SAME_NONE;
+	return r;
 }
 
 bool fm_audio_take_noaa(void)
@@ -59,6 +75,7 @@ bool fm_audio_take_noaa(void)
 #else
 void fm_audio_noaa(bool on) { (void)on; }
 bool fm_audio_take_noaa(void) { return false; }
+uint8_t fm_audio_take_same(noaa_same_header_t *out) { (void)out; return 0; }
 #endif
 
 bool fm_audio_active(void)
@@ -103,6 +120,7 @@ void fm_audio_service(uint32_t now_ms)
 		running = h->rx_start();
 #if CONFIG_NOAA_ALERT
 		noaa_tone_reset(&noaa);	// a new stretch of audio
+		noaa_same_reset(&same);
 #endif
 		if (!running) {
 			if (refusals < 255u) {
@@ -141,6 +159,13 @@ void fm_audio_service(uint32_t now_ms)
 		if (noaa_on && (h->rx_rate_hz == 0 || h->rx_rate_hz == 8000u)) {	// the detector's windows are 8 kHz ones
 			for (uint16_t i = 0; i < k; i++) {
 				noaa_heard |= noaa_tone_sample(&noaa, buf[i]);
+				noaa_same_result_t r = noaa_same_sample(&same, buf[i], &same_new);
+				if (r == NOAA_SAME_HEADER) {
+					same_hdr = same_new;
+					same_got = NOAA_SAME_HEADER;
+				} else if (r == NOAA_SAME_EOM && same_got != NOAA_SAME_HEADER) {
+					same_got = NOAA_SAME_EOM;
+				}
 			}
 		}
 #endif
@@ -157,6 +182,7 @@ void fm_audio_stats(uint32_t *n, uint32_t *refused)
 
 void fm_audio_noaa(bool on) { (void)on; }
 bool fm_audio_take_noaa(void) { return false; }
+uint8_t fm_audio_take_same(noaa_same_header_t *out) { (void)out; return 0; }
 void fm_audio_want(bool on) { (void)on; }
 bool fm_audio_active(void) { return false; }
 void fm_audio_service(uint32_t now_ms) { (void)now_ms; }

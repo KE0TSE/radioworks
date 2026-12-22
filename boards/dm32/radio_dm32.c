@@ -201,6 +201,7 @@ static void rx_gate(void);
 static void speaker_pcm(bool on);
 static void ring_play(void);
 static void amp(uint8_t who, bool on);
+static bool spk_hold;		// speaker_mute: the amplifier held off, the receive audio path still open for the decoders
 static void audio(bool on);
 #ifdef BOARD_VOLUME_HEADER
 static void vol_apply(void);
@@ -1227,6 +1228,7 @@ static void audio(bool on)
 #ifdef BOARD_VOLUME_HEADER
 	on = on && !vol_muted;
 #endif
+	on = on && !spk_hold;
 	if (!on) {
 		amp(AMP_RADIO, false);	// before the source switch, so the switch doesn't click
 	}
@@ -1234,6 +1236,17 @@ static void audio(bool on)
 	if (on) {
 		amp(AMP_RADIO, true);
 	}
+}
+
+// The core's speaker hold (APRS mute, KE0TSE weather standby): only the amplifier, as the volume's mute, so the
+// FD6818's audio still reaches the HR_C7000 and the FM decoders (fm_audio.c) while nothing sounds
+static void speaker_mute(bool mute)
+{
+	if (mute == spk_hold) {
+		return;
+	}
+	spk_hold = mute;
+	audio(rx_audio);
 }
 
 // The codec plays the speaker PCM only outside a transmission: the HR_C7000 mixes its ring playback into the TX
@@ -1373,6 +1386,7 @@ const hal_radio_t dm32_radio = {
 #endif
 	.status = status,
 	.audio = audio,
+	.speaker_mute = speaker_mute,
 #ifdef BOARD_VOLUME_HEADER
 	.volume = volume,
 	.volume_pcm = true,	// the line out gain scales DMR voice and beeps
