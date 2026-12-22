@@ -609,6 +609,9 @@ typedef enum {
 	UI_SET_FM_BCL, UI_SET_FM_ROGER,
 	// DMR emergency (dmr_emergency_settings_t, docs/spec/dmr-emergency.md 5)
 	UI_SET_EM_MODE, UI_SET_EM_DST, UI_SET_EM_PRIVATE, UI_SET_EM_TRIES, UI_SET_EM_HOT_MIC, UI_SET_EM_ETSI,
+	// KE0TSE: the Home clock's daylight saving rule, 0 none, 1 US, 2 Europe: bits 4-5 of CODEPLUG_KEY_W2_STYLE_EXTRA
+	// (w2wfp.md 42). Set on the radio (Settings > Display) it is written back to the codeplug with the hours from UTC
+	UI_SET_W2_DST,
 	UI_SET_COUNT
 } ui_setting_t;
 

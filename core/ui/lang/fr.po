@@ -4433,6 +4433,21 @@ msgid "Idle steps"
 msgstr "Étapes de repos"
 
 #: core/ui/ui_menus.c
+msgctxt "SET_VALUE_DST_NONE"
+msgid "None"
+msgstr "Aucun"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_DST_US"
+msgid "US"
+msgstr "É.-U."
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_DST_EU"
+msgid "Europe"
+msgstr "Europe"
+
+#: core/ui/ui_menus.c
 msgctxt "SET_LABEL_BRIGHTNESS"
 msgid "Brightness"
 msgstr "Luminosité"
@@ -4476,6 +4491,16 @@ msgstr "Modern Pro"
 msgctxt "SET_DUAL_CARD"
 msgid "Caller card"
 msgstr "Fiche appel"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_UTC_HOURS"
+msgid "Hours from UTC"
+msgstr "Heures depuis UTC"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_DST"
+msgid "Daylight saving"
+msgstr "Heure d'été"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_LANGUAGE"
@@ -6921,6 +6946,11 @@ msgstr "Reset: erreur effac."
 msgctxt "STORE_ERR_KEYS_NOT_SAVED"
 msgid "Couldn't save the keys: for now only"
 msgstr "Erreur sauv. clés"
+
+#: core/ui/ui_svc_storage.c
+msgctxt "STORE_ERR_CLOCK_NOT_SAVED"
+msgid "Couldn't save the clock: for now only"
+msgstr "Horloge non enregistrée : pour l'instant seulement"
 
 #: core/ui/ui_svc_storage.c
 msgctxt "STORE_ERR_STYLE_NOT_SAVED"

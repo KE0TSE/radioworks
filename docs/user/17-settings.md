@@ -63,6 +63,8 @@ Some settings are on the menu before the feature behind them exists, or don't ap
 | Large text | On, Off | Off | Enlarges the channel and talk target on Home. On larger screens it also enlarges menu rows that fit. Long labels and values keep their usual size. | Works |
 | Hint row | On, Off | On | The bottom line with key hints | Works |
 | Talkgroup name first | On, Off | Off | Home's talk line reads "World TG 91" instead of "TG 91 World": on a small screen the name is what fits. A side key set to **TG name / number** switches it too. On radios with DMR | Works |
+| Hours from UTC | -12 to +14 h | 0 (the clock shows UTC) | The Home clock's time zone in standard time: -5 for US Eastern, -6 Central, -7 Mountain, -8 Pacific. The clock is GPS time, so it shows once the GPS has the time. Saved to the codeplug, where the editor's Radio tab shows it too. Only with the Modern and Tactical styles | Works |
+| Daylight saving | None, US, Europe | None | Adds the hour in summer: US (and Canada), or Europe's dates. None for Arizona, Hawaii and most of the world | Works |
 | Language | English, Español, Italiano, 中文 | English, or the Radio language picked in the web installer | The language of the menus and messages. A factory reset goes back to that default. The list shows every language RadioFoundry has; one that isn't in your firmware is dimmed. Pick it when you install with the web flasher to get it ([Installing](02-installing.md)). Chinese is off by default and needs a 16 px line ([Radio Reference](23-radios.md)). Names, callsigns and the standard radio abbreviations (TG, CC, VFO) stay as they are | Works |
 
 ### Talk & listen (key 3)

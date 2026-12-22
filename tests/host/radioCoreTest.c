@@ -908,6 +908,7 @@ uint8_t codeplug_kv_serial(void) { return kv_serial; }
 // The tag layer's writes (codeplug_tag.c): none in these tests
 #if CONFIG_W2_STYLES
 static unsigned kv_style_writes;	// W2WFP: the display style written back from the radio's menu (w2wfp.md 33)
+static unsigned kv_clock_writes;	// KE0TSE: the clock's time zone, the same
 #endif
 bool codeplug_kv_set(uint16_t key, const void *value, uint16_t len)
 {
@@ -915,6 +916,12 @@ bool codeplug_kv_set(uint16_t key, const void *value, uint16_t len)
 	if (key == CODEPLUG_KEY_W2_STYLE && len == 1) {
 		kv_w2s[0] = *(const uint8_t *)value;
 		kv_style_writes++;
+		return true;
+	}
+	// KE0TSE: the clock's hours from UTC and the extras (its daylight saving rule), from Settings > Display
+	if ((key == CODEPLUG_KEY_W2_UTC_OFF || key == CODEPLUG_KEY_W2_STYLE_EXTRA) && len == 1) {
+		kv_w2s[key - CODEPLUG_KEY_W2_STYLE] = *(const uint8_t *)value;
+		kv_clock_writes++;
 		return true;
 	}
 #endif
@@ -987,6 +994,13 @@ bool codeplug_kv_write(const codeplug_kv_op_t *ops, uint8_t n)
 		return false;
 	}
 	for (uint8_t i = 0; i < n; i++) {
+#if CONFIG_W2_STYLES
+		// the clock's keys (KE0TSE: Settings > Display) as codeplug_kv_set keeps them
+		if ((ops[i].key == CODEPLUG_KEY_W2_UTC_OFF || ops[i].key == CODEPLUG_KEY_W2_STYLE_EXTRA) &&
+		    codeplug_kv_set(ops[i].key, ops[i].value, ops[i].len)) {
+			continue;
+		}
+#endif
 		if (!kv_set(ops[i].key, ops[i].value, ops[i].len)) {
 			return false;
 		}
@@ -7397,6 +7411,31 @@ static void test_w2_style_keys(void)
 	ui_svc_keys_poll();
 	(void)ui_svc_w2_take();
 	CHECK(ui_svc_setting_get(UI_SET_W2_STYLE) == 0 && kv_style_writes == 1);
+	// KE0TSE: the clock's time zone set on the radio (Settings > Display): hours from UTC as a one-byte int, the
+	// daylight saving rule into the extras with their other bits kept, one write; the same values again, none
+	kv_w2s[3] = 8 | 1;	// Zulu and LAST, from the codeplug
+	cp_serial++;
+	ui_svc_keys_poll();
+	(void)ui_svc_w2_take();
+	CHECK(ui_svc_setting_get(UI_SET_W2_DST) == 0 && kv_clock_writes == 0);
+	CHECK(ui_svc_setting_set(UI_SET_W2_UTC_OFF, -5) && ui_svc_setting_set(UI_SET_W2_DST, 1));
+	CHECK(!ui_svc_setting_set(UI_SET_W2_UTC_OFF, 15) && !ui_svc_setting_set(UI_SET_W2_DST, 3));
+	ui_svc_keys_poll();
+	storage_job_poll();
+	CHECK(kv_clock_writes == 2 && kv_w2s[2] == 0xFB && kv_w2s[3] == (8 | 1 | 16));
+	CHECK(ui_svc_w2_style_extras() == (8 | 1 | 16) && ui_svc_setting_get(UI_SET_W2_DST) == 1);
+	ui_svc_keys_poll();
+	storage_job_poll();
+	CHECK(kv_clock_writes == 2);
+	CHECK(ui_svc_setting_set(UI_SET_W2_DST, 2));	// Europe: bit 5 for bit 4
+	ui_svc_keys_poll();
+	storage_job_poll();
+	CHECK(kv_w2s[3] == (8 | 1 | 32) && ui_svc_setting_get(UI_SET_W2_UTC_OFF) == -5);
+	// what the codeplug holds is read back as set
+	cp_serial++;
+	ui_svc_keys_poll();
+	CHECK(ui_svc_setting_get(UI_SET_W2_UTC_OFF) == -5 && ui_svc_setting_get(UI_SET_W2_DST) == 2);
+	memset(kv_w2s, 0xFF, sizeof kv_w2s);
 }
 #endif
 

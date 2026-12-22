@@ -1309,6 +1309,11 @@ hour while daylight saving is in effect. Zulu (bit 3, 38) still shows UTC.
 The rule needs the GPS date: with no date yet the clock shows standard time. `core/ui/clock_local.c`
 (`clock_local_minutes`), host test `clockLocalTest`.
 
+KE0TSE: both are also on the radio, Settings > Display > **Hours from UTC** (-12 to 14) and **Daylight saving** (None,
+US, Europe), above Language (`UI_SET_W2_UTC_OFF`, `UI_SET_W2_DST`). A change there is written back to keys 0x802B and
+0x802C in one write (the extras' other bits as the codeplug has them; `clock_write_job` in `ui_svc_storage.c`), as the
+display style is (33); what a codeplug sets is never written back. radioCoreTest checks the write.
+
 The editor's Radio tab: **Daylight saving** (Off, US / Canada, Europe) next to the hours from UTC, and **Use this
 computer's time zone**, which sets both from the computer's (New York: UTC-5, US / Canada). An older codeplug or one
 with no rule shows standard time, as before.

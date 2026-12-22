@@ -560,6 +560,24 @@ static uint8_t w2_tg;		// W2WFP: UI_SET_W2_TG, the same
 static uint8_t w2_style = !CONFIG_W2_STYLE_STANDARD;	// W2WFP (Tactical when Standard is not built): UI_SET_W2_STYLE and UI_SET_W2_UTC_OFF, the same (w2wfp.md 30)
 static bool w2_style_dirty;	// set on the radio, not yet in the codeplug (style_write_job)
 static int8_t w2_utc_off;
+static bool w2_clock_dirty;	// the clock's hours from UTC or daylight saving set on the radio, not yet in the codeplug
+static uint8_t w2_style_extra;	// w2wfp.md 30: the style extras' bits
+#define W2_DST_BITS	(16u | 32u)	// the extras' daylight saving rule: bit 4 US, bit 5 Europe (w2wfp.md 42)
+
+// Whether the radio's clock settings differ from what the codeplug holds: written back when they do (clock_write_job).
+// A codeplug landing sets the values it holds, which needs no write
+static bool clock_differs(void)
+{
+	uint8_t v[CODEPLUG_KV_SCALAR];
+	int32_t off = 0;
+	int n = codeplug_kv_get(CODEPLUG_KEY_W2_UTC_OFF, v, sizeof v);
+	if (n < 1 || !codeplug_kv_int(v, n, &off) || off < -12 || off > 14)
+		off = 0;	// absent or out of range: 0, as w2_ui_keys reads it
+	uint8_t x = 0;
+	if (codeplug_kv_get(CODEPLUG_KEY_W2_STYLE_EXTRA, &x, 1) < 1 || x > 63u)
+		x = 0;
+	return off != w2_utc_off || (x & W2_DST_BITS) != (w2_style_extra & W2_DST_BITS);
+}
 #endif
 
 int32_t ui_svc_setting_get(uint8_t id)
@@ -582,6 +600,9 @@ int32_t ui_svc_setting_get(uint8_t id)
 	}
 	if (id == UI_SET_W2_UTC_OFF) {
 		return w2_utc_off;
+	}
+	if (id == UI_SET_W2_DST) {
+		return (w2_style_extra & 16u) ? 1 : (w2_style_extra & 32u) ? 2 : 0;
 	}
 #endif
 #if CONFIG_KEY_ASSIGN
@@ -629,7 +650,17 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 		return true;
 	}
 	if (id == UI_SET_W2_UTC_OFF) {
-		w2_utc_off = (int8_t)(value >= -12 && value <= 14 ? value : 0);
+		if (value < -12 || value > 14)
+			return false;
+		w2_utc_off = (int8_t)value;
+		w2_clock_dirty = clock_differs();	// chosen on the radio (Settings > Display): written back below
+		return true;
+	}
+	if (id == UI_SET_W2_DST) {
+		if (value < 0 || value > 2)
+			return false;
+		w2_style_extra = (uint8_t)((w2_style_extra & ~W2_DST_BITS) | (value == 1 ? 16u : value == 2 ? 32u : 0u));
+		w2_clock_dirty = clock_differs();
 		return true;
 	}
 #endif
@@ -1244,6 +1275,7 @@ static void key_write_job(void *ctx);
 #endif
 #if CONFIG_W2_STYLES && CONFIG_KEY_ASSIGN
 static void style_write_job(void *ctx);
+static void clock_write_job(void *ctx);
 #endif
 static void (*const cp_jobs[])(void *ctx) = {
 	save_channel_job, write_channel_job, name_job,
@@ -1260,7 +1292,7 @@ static void (*const cp_jobs[])(void *ctx) = {
 	key_write_job,
 #endif
 #if CONFIG_W2_STYLES && CONFIG_KEY_ASSIGN
-	style_write_job,
+	style_write_job, clock_write_job,
 #endif
 };
 
@@ -2221,7 +2253,6 @@ uint8_t ui_svc_w2_scan_show(void)
 }
 
 #if CONFIG_W2_STYLES
-static uint8_t w2_style_extra;	// w2wfp.md 30: the style extras' bits
 
 uint8_t ui_svc_w2_style_extras(void)
 {
@@ -2391,6 +2422,22 @@ static void key_write_job(void *ctx)
 }
 
 #if CONFIG_W2_STYLES
+// KE0TSE: the clock's hours from UTC and daylight saving rule chosen on the radio, into keys 0x802B and 0x802C (the
+// extras' other bits as the codeplug has them), in one write
+static void clock_write_job(void *ctx)
+{
+	(void)ctx;
+	uint8_t x = 0;
+	if (codeplug_kv_get(CODEPLUG_KEY_W2_STYLE_EXTRA, &x, 1) < 1 || x > 63u)
+		x = 0;
+	x = (uint8_t)((x & ~W2_DST_BITS) | (w2_style_extra & W2_DST_BITS));
+	uint8_t off = (uint8_t)w2_utc_off;	// a one-byte int: the reader sign-extends it (codeplug_kv_int)
+	const codeplug_kv_op_t ops[] = { { CODEPLUG_KEY_W2_UTC_OFF, 1, &off }, { CODEPLUG_KEY_W2_STYLE_EXTRA, 1, &x } };
+	if (!codeplug_kv_write(ops, 2)) {
+		save_failed(TRN(STORE_ERR_CLOCK_NOT_SAVED, "Couldn't save the clock: for now only"));
+	}
+}
+
 static void style_write_job(void *ctx)
 {
 	(void)ctx;
@@ -2455,6 +2502,11 @@ void ui_svc_keys_poll(void)
 	if (w2_style_dirty && !job_busy()) {
 		if (cp_post(style_write_job))
 			w2_style_dirty = false;
+		return;
+	}
+	if (w2_clock_dirty && !job_busy()) {
+		if (cp_post(clock_write_job))
+			w2_clock_dirty = false;
 		return;
 	}
 #endif

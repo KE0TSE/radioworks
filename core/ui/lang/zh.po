@@ -4435,6 +4435,21 @@ msgid "Idle steps"
 msgstr "空闲步骤"
 
 #: core/ui/ui_menus.c
+msgctxt "SET_VALUE_DST_NONE"
+msgid "None"
+msgstr "无"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_DST_US"
+msgid "US"
+msgstr "美国"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_DST_EU"
+msgid "Europe"
+msgstr "欧洲"
+
+#: core/ui/ui_menus.c
 msgctxt "SET_LABEL_BRIGHTNESS"
 msgid "Brightness"
 msgstr "亮度"
@@ -4478,6 +4493,16 @@ msgstr "Modern Pro"
 msgctxt "SET_DUAL_CARD"
 msgid "Caller card"
 msgstr "呼叫卡"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_UTC_HOURS"
+msgid "Hours from UTC"
+msgstr "UTC时差"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_DST"
+msgid "Daylight saving"
+msgstr "夏令时"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_LANGUAGE"
@@ -6923,6 +6948,11 @@ msgstr "重置：原厂区无法擦除"
 msgctxt "STORE_ERR_KEYS_NOT_SAVED"
 msgid "Couldn't save the keys: for now only"
 msgstr "按键保存失败：仅临时"
+
+#: core/ui/ui_svc_storage.c
+msgctxt "STORE_ERR_CLOCK_NOT_SAVED"
+msgid "Couldn't save the clock: for now only"
+msgstr "时钟未保存：仅本次有效"
 
 #: core/ui/ui_svc_storage.c
 msgctxt "STORE_ERR_STYLE_NOT_SAVED"

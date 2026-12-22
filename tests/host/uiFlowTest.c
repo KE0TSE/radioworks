@@ -2118,8 +2118,12 @@ static const flow_t flows_w2[] = {
 	  "screen=hub shows=PT shows=BAT_84% hides=IDLE", 1, false },
 	{ "W2 Modern menus: a call's chip in the strip", "theme:light style:modern " W2_P25, "p25rx:3101234,101 ok",
 	  "screen=hub shows=RX hides=IDLE", 1, false },
-	{ "W2 menus: Display style set on the radio", "theme:light style:modern " W2_P25, "ok 7 2 up up up up ok",
-	  "shows=Display_style shows=Standard shows=IDLE", 8, false },
+	{ "W2 menus: Display style set on the radio", "theme:light style:modern " W2_P25, "ok 7 2 up up up up up up ok",
+	  "shows=Display_style shows=Standard shows=IDLE", 10, false },
+	// KE0TSE: the clock's time zone, above Language (Up from the top)
+	{ "Clock: daylight saving to US", "", "ok 7 2 up up ok", "focus=Daylight_saving shows=US", 6, false },
+	{ "Clock: hours from UTC to -5", "", "ok 7 2 up up up ok down down down down down ok",
+	  "focus=Hours_from_UTC shows=-5_h", 13, false },
 	{ "W2 Modern Home: the mode beside the power", W2_DARK "style:modern " W2_P25, "",
 	  "screen=home shows=P25", 0, false },
 	{ "W2 Modern Home: a long name scaled whole", W2_DARK "style:modern p25 chkind:3,p25,NC_LE_Dispatch_2 dlpos:3 dlmode:p25 wait:300 ", "",
@@ -3131,10 +3135,10 @@ static const flow_t flows_nostd[] = {
 	{ "No Standard: a codeplug asking for Standard gets Tactical", W2_DARK "style:standard " W2_P25, "",
 	  "screen=home shows=PT", 0, false },
 	// OK steps the value: from Modern to Tactical (with Standard it went to Standard), and on round to Modern
-	{ "No Standard: Display style steps from Modern to Tactical", "theme:light style:modern " W2_P25, "ok 7 2 up up up up ok",
-	  "shows=Display_style shows=Tactical hides=Standard", 8, false },
-	{ "No Standard: ... and from Tactical back to Modern", "theme:light style:modern " W2_P25, "ok 7 2 up up up up ok ok",
-	  "shows=Display_style shows=Modern hides=Standard", 9, false },
+	{ "No Standard: Display style steps from Modern to Tactical", "theme:light style:modern " W2_P25,
+	  "ok 7 2 up up up up up up ok", "shows=Display_style shows=Tactical hides=Standard", 10, false },
+	{ "No Standard: ... and from Tactical back to Modern", "theme:light style:modern " W2_P25,
+	  "ok 7 2 up up up up up up ok ok", "shows=Display_style shows=Modern hides=Standard", 11, false },
 };
 #endif
 // Measure the actual menu text, including after scrolling and switching Large text off again.

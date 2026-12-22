@@ -7468,6 +7468,11 @@ static const set_item_t s_sigtones[] = {
 	ACTION(TRN(SIG_ROW_IDLE_STEPS, "Idle steps"), "signaling chain frequency length pitch channel free", SA_SIG_IDLE),
 };
 #endif
+#if CONFIG_W2_STYLES
+static const int16_t v_dst[] = { 0, 1, 2 };
+static const tr_id_t n_dst[] = { TRN(SET_VALUE_DST_NONE, "None"), TRN(SET_VALUE_DST_US, "US"),
+	TRN(SET_VALUE_DST_EU, "Europe") };
+#endif
 static const set_item_t s_display[] = {
 	NUMBER(TRN(SET_LABEL_BRIGHTNESS, "Brightness"), "backlight", UI_SET_BRIGHTNESS, 10, 100, 10, "%"),
 	LIST(TRN(SET_LABEL_BACKLIGHT_DIM_OFF, "Backlight Dim/Off"), "timeout", UI_SET_BACKLIGHT_S, v_backlight,
@@ -7491,6 +7496,13 @@ static const set_item_t s_display[] = {
 	ACTION(TRN(SET_DUAL_PRO, "Modern Pro"), "dual watch home style classic", SA_DUAL_PRO),
 #endif
 	ACTION(TRN(SET_DUAL_CARD, "Caller card"), "dual watch popup overlay live", SA_DUAL_CARD),
+#endif
+#if CONFIG_W2_STYLES
+	// KE0TSE: the Home clock's time zone (w2wfp.md 42), saved to the codeplug as the editor's Radio tab writes it. The
+	// clock is GPS UTC; without these it shows UTC
+	NUMBER(TRN(SET_LABEL_UTC_HOURS, "Hours from UTC"), "clock time zone UTC offset local", UI_SET_W2_UTC_OFF, -12, 14,
+	       1, " h"),
+	LIST(TRN(SET_LABEL_DST, "Daylight saving"), "clock summer time DST", UI_SET_W2_DST, v_dst, n_dst),
 #endif
 	// Last, so the rows above keep their places; its search words are "language" in other languages, for a user who
 	// can't read the English
