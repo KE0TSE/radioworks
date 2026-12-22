@@ -518,6 +518,9 @@ static inline void settings_set_ta_format(settings_t *s, uint8_t format)
 #define SETTINGS_EM_DST_PRIVATE		0x01u
 #define SETTINGS_EM_ETSI_FID		0x02u
 #define SETTINGS_EM_NO_TONE		0x04u
+#define SETTINGS_EM_DISABLED		0x08u
+#define SETTINGS_EM_SILENT		0x10u
+#define SETTINGS_EM_BEACON		0x20u
 
 // settings_t.aprs_flags / aprs_flags2
 #define SETTINGS_APRS_TX		0x01u	// automatic beacons

@@ -98,3 +98,5 @@ CONFIG_ZONE_SHARE ?= n
 # language and YSF the maximal image doesn't fit the app region; the maximal builds of the radios with room still
 # carry Chinese
 MAXIMAL_SKIP := LANG_ZH LANG_DEFAULT_ZH CJK_GLYPHS
+
+BOARD_NOT_WRITTEN += EM_MANDOWN # No verified orientation sensor driver
