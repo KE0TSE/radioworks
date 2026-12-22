@@ -2223,6 +2223,10 @@ __attribute__((noinline)) static void list_draw(const ui_scr_def_t *d)	// kept o
 // --- the app ---
 
 #if CONFIG_DMR_ROAMING
+#if CONFIG_NOAA_ALERT
+static uint16_t wx_seen;	// KE0TSE: radio_view_t.wx_alerts last tick (a change: the weather alert, noaa-alert.md 5)
+static bool wx_known;
+#endif
 static uint32_t roams_seen;	// radio_view_t.roam.roams last tick (a change: "Moved to")
 static bool roams_known;
 #endif
@@ -2237,6 +2241,9 @@ void ui_app_init(void)
 #endif
 #if CONFIG_DMR_ROAMING
 	roams_known = false;
+#endif
+#if CONFIG_NOAA_ALERT
+	wx_known = false;
 #endif
 	view = &view_none;
 #if CONFIG_DUAL_WATCH
@@ -3170,6 +3177,22 @@ __attribute__((noinline)) bool ui_app_tick(const radio_view_t *v, uint32_t now_m
 		ui_st.scanning = scanning;
 		dirty = true;
 	}
+#if CONFIG_NOAA_ALERT
+	// KE0TSE (noaa-alert.md 5): a NOAA weather alert's 1050 Hz tone on a weather channel. A banner that waits for the
+	// user, the screen woken, the alert vibration; the station's own tone and announcement are in the speaker already
+	if (wx_known && v->wx_alerts != wx_seen) {
+		static char wx_text[24 + CODEPLUG_NAME_LEN];
+		sbuf_t b;
+		sb_init(&b, wx_text, sizeof wx_text);
+		sb_str(&b, TR(WX_BANNER_TONE_ON, "Alert tone on "));
+		sb_str(&b, v->ch.name[0] ? v->ch.name : "WX");
+		banner(UI_BANNER_INFO, true, 0, TR(WX_BANNER_TITLE, "NOAA weather alert"), wx_text);
+		ui_st.banner.hold = true;	// an alert is not to be missed: it stays until a key
+		vibrate(UI_VIBE_EMERGENCY);
+	}
+	wx_seen = v->wx_alerts;
+	wx_known = true;
+#endif
 #if CONFIG_DMR_ROAMING
 	// An automatic move to another site (dmr-roaming.md 6.2)
 	if (roams_known && v->roam.roams != roams_seen && v->roam.state != RROAM_STATE_SEARCH) {

@@ -47,6 +47,9 @@
 #include "radio/tx_limit.h"	// the test TX limit (radio-features.md 3.1)
 #if CONFIG_PAGER || CONFIG_MDC
 #include "radio/fm_audio.h"	// the FM receiver's audio for the pager and the MDC decoder (paging.md 2.2)
+#if CONFIG_NOAA_ALERT
+#include "noaa/noaa_channels.h"	// KE0TSE: the weather channels (noaa-alert.md)
+#endif
 #endif
 #if CONFIG_MDC
 #include "mdc/mdc1200.h"	// the burst keyed at a press or a release (mdc1200.md 6)
@@ -2279,6 +2282,12 @@ static uint8_t tx_check(const radio_sm_t *sm)
 	} else if (ch->rx_only) {
 		return TXDENY_RX_ONLY;
 	}
+#if CONFIG_NOAA_ALERT
+	// KE0TSE (noaa-alert.md 4): the weather channels are NOAA's transmitters, never ours, whatever the record says
+	if (noaa_is_channel_hz(ch->rx_hz) || noaa_is_channel_hz(ch->tx_hz)) {
+		return TXDENY_RX_ONLY;
+	}
+#endif
 	if (ch->mode == RADIO_MODE_DMR ? !CONFIG_DMR : ch->mode == RADIO_MODE_P25 ? !CONFIG_P25 :
 	    ch->mode == RADIO_MODE_NXDN ? !CONFIG_NXDN : ch->mode == RADIO_MODE_DSTAR ? !CONFIG_DSTAR :
 	    ch->mode == RADIO_MODE_YSF ? !CONFIG_YSF : !CONFIG_FM) {
@@ -13141,7 +13150,7 @@ static void mdc_heard(radio_sm_t *sm, const mdc_frame_t *f, uint32_t now_ms)
 }
 #endif	// CONFIG_MDC
 
-#if CONFIG_PAGER || CONFIG_MDC
+#if CONFIG_PAGER || CONFIG_MDC || CONFIG_NOAA_ALERT
 // W2WFP: the FM receiver's audio, for the pager's tone decoder and the MDC decoder. On while the channel is FM and has
 // one of them, off while the radio transmits, and off while an APRS job has the receiver (its demodulator drains the
 // same audio, paging.md 2.2)
@@ -13154,10 +13163,19 @@ static void w2_fm_audio_tick(radio_sm_t *sm, uint32_t now_ms)
 	// Not an air band channel (AM) or a broadcast one: they are FM channels to the codeplug (airband-and-broadcast.md 3,
 	// 4) but there is no FM audio to decode from either, and routing the receiver's audio to the decoders is the last
 	// thing the AM demodulator's output needs
-	bool want = sm->view.ch.mode == RADIO_MODE_FM && !sm->view.am && !sm->view.bcast && !sm->hotspot && !sm->host_audio &&
-		    sm->view.state != RS_TX && sm->view.state != RS_TX_DENIED;
+	bool fm_rx = sm->view.ch.mode == RADIO_MODE_FM && !sm->view.am && !sm->view.bcast && !sm->hotspot && !sm->host_audio &&
+		     sm->view.state != RS_TX && sm->view.state != RS_TX_DENIED;
+	bool want = fm_rx;
 #if CONFIG_MDC
 	want = want && sm->mdc_mode != 0;
+#else
+	want = false;
+#endif
+#if CONFIG_NOAA_ALERT
+	// KE0TSE (noaa-alert.md 3): a weather channel's audio for the 1050 Hz detector, the scan's stops included
+	bool wx = fm_rx && noaa_is_channel_hz(sm->view.ch.rx_hz);
+	want = want || wx;
+	fm_audio_noaa(wx);
 #endif
 #if CONFIG_PAGER
 	want = want || (sm->view.ch.mode == RADIO_MODE_FM && !sm->hotspot && pager_on());
@@ -13171,6 +13189,13 @@ static void w2_fm_audio_tick(radio_sm_t *sm, uint32_t now_ms)
 	mdc_frame_t f;
 	if (fm_audio_take_mdc(&f)) {
 		mdc_heard(sm, &f, now_ms);
+	}
+#endif
+#if CONFIG_NOAA_ALERT
+	if (fm_audio_take_noaa()) {
+		sm->view.wx_alerts++;
+		sm->view.wx_alert_ms = now_ms | 1u;
+		changed(sm);
 	}
 #endif
 }
@@ -13535,7 +13560,7 @@ void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms)
 #if CONFIG_PAGER
 	pager_tick(sm, now_ms);	// W2WFP: the channel's pager, and a page going out
 #endif
-#if CONFIG_PAGER || CONFIG_MDC
+#if CONFIG_PAGER || CONFIG_MDC || CONFIG_NOAA_ALERT
 	w2_fm_audio_tick(sm, now_ms);	// W2WFP: the receiver's audio for the pager and MDC decoders
 #endif
 	radio_status_t st = { 0 };	// dcs_turnoff and others a board leaves unset read false

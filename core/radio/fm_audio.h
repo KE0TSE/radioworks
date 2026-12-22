@@ -16,6 +16,10 @@
 // which starts or stops the board's path
 void fm_audio_want(bool on);
 bool fm_audio_active(void);
+// KE0TSE (docs/spec/noaa-alert.md 3): the NOAA 1050 Hz detector on this audio, on a weather channel; true once per
+// alert tone heard. CONFIG_NOAA_ALERT builds only (no-ops otherwise)
+void fm_audio_noaa(bool on);
+bool fm_audio_take_noaa(void);
 // The radio task, every poll: start or stop the path, drain what it has and feed the decoders
 void fm_audio_service(uint32_t now_ms);
 // A burst the MDC decoder has just read: true once, and it is cleared. CONFIG_MDC builds only

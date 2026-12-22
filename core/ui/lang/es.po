@@ -838,6 +838,16 @@ msgid "That zone was deleted"
 msgstr "Esa zona fue borrada"
 
 #: core/ui/ui_app.c
+msgctxt "WX_BANNER_TONE_ON"
+msgid "Alert tone on "
+msgstr "Tono de alerta en "
+
+#: core/ui/ui_app.c
+msgctxt "WX_BANNER_TITLE"
+msgid "NOAA weather alert"
+msgstr "Alerta meteorológica NOAA"
+
+#: core/ui/ui_app.c
 msgctxt "ROAM_TOAST_MOVED_TO"
 msgid "Moved to "
 msgstr "Movido a "

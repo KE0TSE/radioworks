@@ -298,6 +298,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | `SIG_TONES` | ● | ● | ● | ● | ○ | ● | ● | ● | ○ | ● | ● |
 | `PAGER` | ○ | ● | ● | ● | ○ | ● | ● | ● | ● | ● | ○ |
 | `MDC` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
+| `NOAA_ALERT` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
 | `FM_TX_TONES` | ● | ● | ● | ● | … | ● | ● | ● | ● | ● | ● |
 | `DTMF` | ● | ● | ● | ● | … | ● | ● | ● | ● | ✕ | ● |
 | `RX_EXT` | ● | ● | ● | ● | … | ● | … | ● | ● | ● | ● |

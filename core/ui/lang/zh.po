@@ -840,6 +840,16 @@ msgid "That zone was deleted"
 msgstr "该区域已删除"
 
 #: core/ui/ui_app.c
+msgctxt "WX_BANNER_TONE_ON"
+msgid "Alert tone on "
+msgstr "警报音 "
+
+#: core/ui/ui_app.c
+msgctxt "WX_BANNER_TITLE"
+msgid "NOAA weather alert"
+msgstr "NOAA 天候警报"
+
+#: core/ui/ui_app.c
 msgctxt "ROAM_TOAST_MOVED_TO"
 msgid "Moved to "
 msgstr "已移至 "

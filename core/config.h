@@ -320,6 +320,9 @@
 #ifndef CONFIG_MDC
 #define CONFIG_MDC			CONFIG_FM
 #endif
+#ifndef CONFIG_NOAA_ALERT
+#define CONFIG_NOAA_ALERT		CONFIG_FM	// KE0TSE: NOAA weather alerts (docs/spec/noaa-alert.md)
+#endif
 #if CONFIG_SIG_TONES && !CONFIG_BEEP
 #error "CONFIG_SIG_TONES needs CONFIG_BEEP"
 #endif

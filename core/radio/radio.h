@@ -509,6 +509,12 @@ typedef struct {
 	uint32_t air_dst_id, air_talk_id;
 	char air_dst_name[CODEPLUG_NAME_LEN + 1];
 	char air_talk_name[CODEPLUG_NAME_LEN + 1];
+#if CONFIG_NOAA_ALERT
+	// KE0TSE (docs/spec/noaa-alert.md 3): NOAA weather alerts heard (the 1050 Hz tone on a weather channel), counted
+	// from start-up, and when the last one came (| 1: never 0). The UI raises one alert per new count
+	uint16_t wx_alerts;
+	uint32_t wx_alert_ms;
+#endif
 #if CONFIG_MDC
 	// W2WFP MDC-1200 (mdc1200.md 6): the ID the last burst heard on this FM channel carried, the contact that names it,
 	// and when it came. Shown as the caller while it is fresh

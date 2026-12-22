@@ -6,16 +6,23 @@
 // together: the radio core keeps APRS off while a paging channel is being listened to (radio_sm.c's APRSTICK).
 #include "config.h"
 
-#if (CONFIG_PAGER || CONFIG_MDC) && CONFIG_FM
+#if (CONFIG_PAGER || CONFIG_MDC || CONFIG_NOAA_ALERT) && CONFIG_FM
 #include "radio/fm_audio.h"
 #include "radio/pager.h"
 #include "mdc/mdc1200.h"
+#if CONFIG_NOAA_ALERT
+#include "noaa/noaa_tone.h"
+#endif
 #include "board.h"
 
 #define FM_AUDIO_RETRY_MS	1000u	// a refused start (no memory, the audio path busy) is tried this much later
 #define FM_AUDIO_BLOCK		160u	// samples drained per read: 20 ms
 
 static bool want, running;
+#if CONFIG_NOAA_ALERT
+static bool noaa_on, noaa_heard;
+static noaa_tone_t noaa;
+#endif
 static uint8_t refusals;
 static uint32_t retry_ms;
 static uint32_t blocks;
@@ -30,6 +37,29 @@ void fm_audio_want(bool on)
 {
 	want = on;
 }
+
+#if CONFIG_NOAA_ALERT
+// KE0TSE: the 1050 Hz detector on this audio (docs/spec/noaa-alert.md 3), on a weather channel. Off, or the path
+// restarting, starts it over: a tone is counted only from contiguous audio
+void fm_audio_noaa(bool on)
+{
+	if (on != noaa_on) {
+		noaa_tone_reset(&noaa);
+		noaa_heard = false;
+	}
+	noaa_on = on;
+}
+
+bool fm_audio_take_noaa(void)
+{
+	bool h = noaa_heard;
+	noaa_heard = false;
+	return h;
+}
+#else
+void fm_audio_noaa(bool on) { (void)on; }
+bool fm_audio_take_noaa(void) { return false; }
+#endif
 
 bool fm_audio_active(void)
 {
@@ -71,6 +101,9 @@ void fm_audio_service(uint32_t now_ms)
 		}
 #endif
 		running = h->rx_start();
+#if CONFIG_NOAA_ALERT
+		noaa_tone_reset(&noaa);	// a new stretch of audio
+#endif
 		if (!running) {
 			if (refusals < 255u) {
 				refusals++;
@@ -104,6 +137,13 @@ void fm_audio_service(uint32_t now_ms)
 			fresh = true;	// the radio task takes it on its next poll
 		}
 #endif
+#if CONFIG_NOAA_ALERT
+		if (noaa_on && (h->rx_rate_hz == 0 || h->rx_rate_hz == 8000u)) {	// the detector's windows are 8 kHz ones
+			for (uint16_t i = 0; i < k; i++) {
+				noaa_heard |= noaa_tone_sample(&noaa, buf[i]);
+			}
+		}
+#endif
 	}
 }
 
@@ -115,6 +155,8 @@ void fm_audio_stats(uint32_t *n, uint32_t *refused)
 #else
 #include "radio/fm_audio.h"
 
+void fm_audio_noaa(bool on) { (void)on; }
+bool fm_audio_take_noaa(void) { return false; }
 void fm_audio_want(bool on) { (void)on; }
 bool fm_audio_active(void) { return false; }
 void fm_audio_service(uint32_t now_ms) { (void)now_ms; }

@@ -266,6 +266,11 @@ TESTS   += pagerTest
 pagerTest: pagerTest.c $(CORE)/radio/pager.c $(CORE)/radio/pager.h $(CORE)/radio/beep.h $(ROOT)/hal/hal_audio.h
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -o $@ pagerTest.c $(CORE)/radio/pager.c -lm
 
+# KE0TSE: the NOAA weather alert's 1050 Hz detector and the weather channels (docs/spec/noaa-alert.md)
+TESTS   += noaaToneTest
+noaaToneTest: noaaToneTest.c $(CORE)/noaa/noaa_tone.h $(CORE)/noaa/noaa_channels.h
+	$(CC) $(CFLAGS) -Wshadow -o $@ noaaToneTest.c -lm
+
 TESTS   += mdcTest
 mdcTest: mdcTest.c $(CORE)/mdc/mdc1200.c $(CORE)/mdc/mdc1200.h
 	$(CC) $(CFLAGS) -Wshadow -o $@ mdcTest.c $(CORE)/mdc/mdc1200.c
@@ -1270,13 +1275,14 @@ paKeyrunTest: paKeyrunTest.c $(CORE)/radio/pa_keyrun.c $(CORE)/radio/pa_keyrun.h
 	$(CC) $(CFLAGS) -Wshadow -o $@ paKeyrunTest.c $(CORE)/radio/pa_keyrun.c
 
 run: run-ambe
-run-ambe: voiceAudioTest ambeFecTest ambeVoiceTest ambeVoiceCaptureTest sigToneTest micGainTest miclimitTest refTrimTest speakerOutTest paKeyupTest paSweepTest paKeyrunTest
+run-ambe: voiceAudioTest ambeFecTest ambeVoiceTest ambeVoiceCaptureTest sigToneTest micGainTest miclimitTest refTrimTest speakerOutTest paKeyupTest paSweepTest paKeyrunTest noaaToneTest
 	./ambeFecTest
 	./ambeVoiceTest
 	./ambeVoiceCaptureTest
 	./sigToneTest
 	./pagerTest
 	./mdcTest
+	./noaaToneTest
 	./micGainTest
 	./voiceAudioTest
 	./miclimitTest

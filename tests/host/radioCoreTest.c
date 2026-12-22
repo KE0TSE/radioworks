@@ -3,6 +3,7 @@
 // The radio core's state machine (core/radio/radio_sm.c) against a fake board and a fake codeplug
 #include "input/input.h"
 #include "input/keyassign.h"
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 // The caps change at run time here (the status LED's colors): defined writable, the core sees it const
@@ -1222,6 +1223,81 @@ static void start(void)
 	now = 1000;
 	radio_sm_init(&sm, now);
 }
+
+#if CONFIG_NOAA_ALERT
+// KE0TSE (noaa-alert.md 3, 4): the FM audio a board copies for the CPU, a tone at wx_tone_hz (0: silence)
+static double wx_tone_hz;
+static unsigned long wx_t;
+static bool wx_running;
+static bool wx_rx_start(void) { wx_running = true; return true; }
+static void wx_rx_stop(void) { wx_running = false; }
+static uint16_t wx_rx_read(int16_t *buf, uint16_t max)
+{
+	static uint32_t last;	// one 20 ms block per radio poll: what 8 kHz gives in that time
+	if (!wx_running || now == last) {
+		return 0;
+	}
+	last = now;
+	uint16_t n = max < 160 ? max : 160;
+	for (uint16_t i = 0; i < n; i++, wx_t++) {
+		buf[i] = wx_tone_hz == 0 ? 0 : (int16_t)(12000.0 * sin(6.283185307179586 * wx_tone_hz * (double)wx_t / 8000.0));
+	}
+	return n;
+}
+static const hal_afsk_t wx_afsk = { .rx_rate_hz = 8000, .rx_start = wx_rx_start, .rx_read = wx_rx_read, .rx_stop = wx_rx_stop };
+
+// A NOAA weather channel: its audio goes to the 1050 Hz detector, an alert comes from the tone (one per tone), not
+// from voice or another tone, and not on another channel; and the weather frequencies never transmit, even on a
+// channel the codeplug lets transmit
+static void test_noaa_alert(void)
+{
+	setup_codeplug();
+	chans[2].rx_only = false;	// the frequency itself refuses, not the channel's flag
+	const hal_afsk_t *was = board.afsk;
+	board.afsk = &wx_afsk;
+	wx_tone_hz = 0;
+	start();
+	// Simplex (146.52): not a weather channel, the audio isn't routed for this (no MDC, no pager)
+	poll_for(200);
+	CHECK(!wx_running);
+	wx_tone_hz = 1050;
+	poll_for(5000);
+	CHECK(sm.view.wx_alerts == 0);
+	// The weather channel: the audio runs, 1 kHz (voice-band tone) gives nothing
+	wx_tone_hz = 1000;
+	req(RREQ_ZONE_POS, 1);
+	poll_for(200);
+	CHECK(sm.view.ch.rx_hz == 162550000 && wx_running);
+	poll_for(6000);
+	CHECK(sm.view.wx_alerts == 0);
+	// The alert tone: one alert after about 3 s, however long it lasts
+	wx_tone_hz = 1050;
+	poll_for(2000);
+	CHECK(sm.view.wx_alerts == 0);
+	poll_for(2000);
+	CHECK(sm.view.wx_alerts == 1 && sm.view.wx_alert_ms != 0);
+	poll_for(6000);
+	CHECK(sm.view.wx_alerts == 1);
+	// PTT on the weather frequency: refused as receive-only, nothing keyed
+	req(RREQ_PTT, 1);
+	poll_for(100);
+	CHECK(sm.view.state == RS_TX_DENIED && sm.view.tx_deny == TXDENY_RX_ONLY && hw.tx_calls == 0);
+	req(RREQ_PTT, 0);
+	poll_for(300);
+	// The tone ends and comes again (a second alert)
+	wx_tone_hz = 0;
+	poll_for(1000);
+	wx_tone_hz = 1050;
+	poll_for(5000);
+	CHECK(sm.view.wx_alerts == 2);
+	// Back to Simplex: the audio path stops
+	req(RREQ_ZONE_POS, 0);
+	poll_for(200);
+	CHECK(!wx_running && sm.view.wx_alerts == 2);
+	board.afsk = was;
+	chans[2].rx_only = true;
+}
+#endif
 
 static void test_startup(void)
 {
@@ -16127,6 +16203,9 @@ int main(void)
 #endif
 	test_tx_limit_op();
 	test_startup();
+#if CONFIG_NOAA_ALERT
+	test_noaa_alert();
+#endif
 #if CONFIG_SATELLITE_TLE
 	test_satellite_override();
 #if CONFIG_FM_TX_TONES
