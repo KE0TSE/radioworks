@@ -50,10 +50,49 @@ uint32_t codeplug_dmr_id(void)
 	return dmr_id;
 }
 
+// KE0TSE: the radio name, the callsign's fallback
+static char radio_name[CODEPLUG_NAME_LEN + 1];
+void codeplug_radio_name(char out[CODEPLUG_NAME_LEN + 1])
+{
+	memcpy(out, radio_name, sizeof radio_name);
+}
+
+static int call(const char *name, char *out)
+{
+	strncpy(radio_name, name, sizeof radio_name - 1);
+	return codeplug_callsign(out, CODEPLUG_CALLSIGN_MAX + 1);
+}
+
+// KE0TSE: the callsign with no Identity callsign set: the radio name when it is one (before any 0x8058 is set)
+static void test_callsign_fallback(void)
+{
+	char c[CODEPLUG_CALLSIGN_MAX + 1];
+	CHECK(call("KE0TSE", c) == 6 && !strcmp(c, "KE0TSE"));
+	CHECK(call("ke0tse", c) == 6 && !strcmp(c, "KE0TSE"));
+	CHECK(call("  KE0TSE Joe", c) == 6 && !strcmp(c, "KE0TSE"));
+	CHECK(call("KE0TSE-7", c) == 6 && !strcmp(c, "KE0TSE"));
+	CHECK(call("W1AW", c) == 4 && call("9A1AA", c) == 5 && call("VE3/KE0TSE", c) == 10 && call("KE0TSE/P", c) == 8);
+	CHECK(call("2E0ABC", c) == 6 && call("K1A", c) == 3);
+	// not callsigns: nothing sent
+	static const char *no[] = { "", "Joe's radio", "DM32", "Radio 1", "N0CALL1", "12345", "ABCDEF", "KE0TSEXYZ", "K/E/0", "MMCOMTECH" };
+	for (unsigned i = 0; i < sizeof no / sizeof no[0]; i++) {
+		memset(radio_name, 0, sizeof radio_name);
+		CHECK(call(no[i], c) == 0 && c[0] == '\0');
+	}
+	memset(radio_name, 0, sizeof radio_name);
+}
+
 int main(void)
 {
 	char a[CODEPLUG_IDENT_DMR_ALIAS_MAX + 1];
 	char nx[CODEPLUG_IDENT_NXDN_ALIAS_MAX];
+
+	test_callsign_fallback();
+	// Identity's callsign wins over the radio name
+	strcpy(radio_name, "W1AW");
+	kv_set(CODEPLUG_KEY_W2_CALLSIGN, "KE0TSE", 6);
+	CHECK(codeplug_callsign(a, CODEPLUG_CALLSIGN_MAX + 1) == 6 && !strcmp(a, "KE0TSE"));
+	memset(radio_name, 0, sizeof radio_name);
 
 	// Nothing per zone: the global DMR ID, no zone IDs, the global aliases
 	static const char g_nx[] = "W2WFP PORT";

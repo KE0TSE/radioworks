@@ -358,6 +358,7 @@ bool codeplug_zone(uint16_t i, zone_t *out)
 }
 static const contact_t contacts[] = { { "Local", 9, CONTACT_GROUP, 0 }, { "Net", 99, CONTACT_GROUP, 0 } };
 uint32_t codeplug_dmr_id(void) { return 9996543; }
+void codeplug_radio_name(char out[CODEPLUG_NAME_LEN + 1]) { out[0] = '\0'; }	// KE0TSE: the callsign's fallback
 // The settings area holds the Settings > Sound tone keys (one-byte bools, -1 absent; kv_tone_set) and, for the W2WFP scan
 // lists (docs/spec/w2wfp.md 18), four byte-string lists and a zone map
 static int16_t kv_tone[CODEPLUG_KEY_TX_DENY_TONE - CODEPLUG_KEY_CALL_END_TONE + 1] = { -1, -1, -1, -1 };

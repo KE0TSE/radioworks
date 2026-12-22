@@ -101,7 +101,7 @@ static bool rf_send(void)
 static const char *why_text(uint8_t block)
 {
 	switch (block) {
-	case APRS_NO_CALL: return TR(APRS_WHY_NO_CALLSIGN, "Set your callsign (the radio name) in qdmr.");
+	case APRS_NO_CALL: return TR(APRS_WHY_NO_CALLSIGN, "Make the radio name your callsign in the codeplug editor.");
 	case APRS_NO_FREQ: return TR(APRS_WHY_NO_FREQUENCY, "No APRS frequency: pick a region.");
 	case APRS_NOT_AMATEUR: return TR(APRS_WHY_NOT_HAM_BAND, "Pick a frequency in a ham band this radio sends on.");
 	case APRS_NO_AFSK: return TR(APRS_WHY_NO_TONES, "No APRS tones on this radio; DMR positions work.");

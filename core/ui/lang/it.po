@@ -959,8 +959,8 @@ msgstr "Personal."
 
 #: core/ui/ui_aprs.c
 msgctxt "APRS_WHY_NO_CALLSIGN"
-msgid "Set your callsign (the radio name) in qdmr."
-msgstr "Imposta il nominativo (il nome radio) in qdmr."
+msgid "Make the radio name your callsign in the codeplug editor."
+msgstr "Metti il tuo nominativo come nome radio nell'editor del codeplug."
 
 #: core/ui/ui_aprs.c
 msgctxt "APRS_WHY_NO_FREQUENCY"

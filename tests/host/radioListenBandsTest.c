@@ -208,6 +208,7 @@ bool codeplug_zone(uint16_t i, zone_t *out)
 	return true;
 }
 uint32_t codeplug_dmr_id(void) { return 9996543; }
+void codeplug_radio_name(char out[CODEPLUG_NAME_LEN + 1]) { out[0] = '\0'; }	// KE0TSE: the callsign's fallback
 // W2WFP: the scan lists live in the settings area (w2wfp.md 18), which this test's fake codeplug has none of
 int codeplug_kv_get_at(uint16_t key, uint16_t offset, void *buf, uint16_t max)
 {

@@ -1487,7 +1487,9 @@ Radio tab has an Identity section with a sub-tab per mode (DMR, NXDN, P25, MDC-1
   case. The SFR CW ID and APRS send it (`codeplug_callsign`). None set: no CW ID (counted as cut) and APRS has no
   callsign.
 - **Radio name.** A label for the codeplug, to tell files apart. It is never transmitted: not the CW ID, not APRS,
-  not a talk alias. The network host name and SNMP still show it, on the wire to a computer only.
+  not a talk alias. KE0TSE's fork: with no Identity callsign, `codeplug_callsign` takes the radio name's first word
+  when it has a callsign's shape (`codeplug_callsign_shape`: a prefix with a letter, a digit, 1 to 4 letters), because
+  the MM ComTech editor and the stock CPS keep the callsign there; any other name is still never sent (`identTest`). The network host name and SNMP still show it, on the wire to a computer only.
 
 Tests: `identTest` (the zone's values, the fallbacks, the VFO), site `ident.test.mjs` (round trip, keys cut, values
 follow a moved zone, the Problems checks, the decimal and hexadecimal entry).
