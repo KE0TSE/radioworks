@@ -1307,6 +1307,13 @@ static const flow_t flows[] = {
 	// W2WFP: key 4 is Encryption, where basic privacy was
 #if CONFIG_ENCRYPTION
 	{ "S Encryption opens on key 4", "ok 7", "4", "screen=group shows=Ignore_encrypted", 1, false },
+#elif CONFIG_DMR && CONFIG_DMR_PRIVACY
+	// KE0TSE: a build with basic privacy opens it: the privacy key, and with AES the codeplug's keys
+	{ "S Encryption opens on key 4", "ok 7", "4", "screen=group shows=Privacy_key_type", 1, false },
+	{ "S Encryption: Location keeps key 5", "ok 7", "5", "screen=group hides=Privacy_key_type", 1, false },
+#if CONFIG_DMR_AES
+	{ "S Encryption: AES keys, none in the codeplug", "ok 7 4 up", "ok", "toast=No_AES_keys", 1, false },
+#endif
 #else
 	// Not built: Settings > Encryption is dimmed and OK says why instead of opening it
 	{ "S Encryption not built: its key", "ok 7", "4", "screen=settings toast=Encryption:_not_in_this_build", 1, false },

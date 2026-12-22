@@ -94,8 +94,16 @@ Some settings are on the menu before the feature behind them exists, or don't ap
 
 ### Encryption (key 4)
 
-Not in this release. The row is dimmed and OK on it shows "Encryption: not in this build"; the groups after it keep
-their keys.
+In a build with basic privacy (the flasher's **Basic privacy** switch, on in the full build):
+
+| Setting | Options | Default | What it does |
+|---|---|---|---|
+| Privacy key type | Off, 8-bit (1-255), 16-bit (0-65535) | Off | The radio's basic privacy key ([DMR: Privacy](09-dmr.md#privacy)) |
+| Privacy key | 1 to 255, or 0 to 65535 | 1 | The key itself |
+| AES keys | | | With the **AES-256** switch: how many AES keys the codeplug holds. They come from the Codeplug Editor's **Systems** tab, and a DMR channel takes one in its **AES key** row (Channels > the channel > Edit) |
+
+Without basic privacy the row is dimmed and OK on it shows "Encryption: not in this build"; the groups after it keep
+their keys. Read [Encryption on amateur frequencies](04-programming.md#encryption-on-amateur-frequencies) first.
 
 ### Location (key 5)
 

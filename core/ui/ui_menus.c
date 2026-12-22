@@ -7117,7 +7117,8 @@ enum { SA_DIAG, SA_FIRMWARE, SA_CODEPLUG, SA_RESET, SA_MY_RADIO, SA_CRASH, SA_LA
 	SA_SAVE_GPS_POS, SA_DATA_SERVICES, SA_BL_TEST, SA_SIG_BEGIN, SA_SIG_END, SA_SIG_IDLE,	// signaling tone steps, by sig_event_t
 	SA_DSTAR_RX, SA_DSTAR_MESSAGE, SA_DSTAR_SUFFIX,	// D-STAR: the last caller, the text and the suffix sent
 	SA_DIG_RESET,	// KE0TSE digital tuning: every row back to the mode's own
-	SA_EM_TARGET };	// KE0TSE: Settings > Talk & listen > Emergency TG
+	SA_EM_TARGET,	// KE0TSE: Settings > Talk & listen > Emergency TG
+	SA_AES_KEYS };	// KE0TSE: Settings > Encryption > AES keys, how many the codeplug holds
 
 typedef struct {
 	tr_id_t name;			// TRN; TR_NONE for a key's row (set_name)
@@ -7915,14 +7916,38 @@ static const set_item_t s_digital[] = {
 };
 #endif
 
+#if CONFIG_DMR && CONFIG_DMR_PRIVACY
+// KE0TSE: Settings > Encryption in a build with basic privacy (and AES): the radio's privacy key, and where the AES
+// keys come from. W2WFP's line left the row a placeholder whatever the build had
+static const int16_t v_ptype[] = { 0, 1, 2 };	// dmrPrivacyType_t
+// Basic privacy key types, named by key size with the key's range (set_range follows the type)
+static const tr_id_t n_ptype[] = { TRN(VALUE_OFF, "Off"), TRN(SET_VALUE_KEY_TYPE_8_BIT,
+	TEXT_ALT_OPEN "8-bit (1-255)" TEXT_ALT_NEXT "8-bit" TEXT_ALT_CLOSE),
+	TRN(SET_VALUE_KEY_TYPE_16_BIT, TEXT_ALT_OPEN "16-bit (0-65535)" TEXT_ALT_NEXT "16-bit" TEXT_ALT_CLOSE) };
+static const set_item_t s_encryption[] = {
+	LIST(TRN(SET_LABEL_PRIVACY_KEY_TYPE, "Privacy key type"), "basic privacy encryption", UI_SET_PRIVACY_TYPE, v_ptype,
+	     n_ptype),
+	// the range follows the type (set_range)
+	NUMBER(TRN(SET_LABEL_PRIVACY_KEY, "Privacy key"), "privacy BP", UI_SET_PRIVACY_KEY, 1, 255, 1, NULL),
+#if CONFIG_DMR_AES
+	// AES-256 keys come in the codeplug (the editor's Systems tab); a channel takes one in its AES key row
+	ACTION(TRN(SET_ROW_AES_KEYS, "AES keys"), "AES-256 encryption keys", SA_AES_KEYS),
+#endif
+};
+#endif
+
 #define GROUP(nm, a)		{ nm, nm, a, sizeof a / sizeof a[0] }
 #define GROUP_T(nm, t, a)	{ nm, t, a, sizeof a / sizeof a[0] }
 static const set_group_t groups[] = {
 	GROUP(TRN(SET_ROW_SOUND, "Sound"), s_sound), GROUP(TRN(SET_ROW_DISPLAY, "Display"), s_display),
 	GROUP_T(TRN(SET_ROW_TALK_LISTEN, "Talk & listen"), TRN(SET_TITLE_TALK_LISTEN, "Talk & Listen"), s_talk),
-	// W2WFP: key 4 is Encryption, where basic privacy was. Not in this line's builds: the row is dimmed, so the groups
-	// after it stay on their keys
+	// W2WFP: key 4 is Encryption, where basic privacy was. Not built (no basic privacy): the row is dimmed, so the
+	// groups after it stay on their keys
+#if CONFIG_DMR && CONFIG_DMR_PRIVACY
+	GROUP(TRN(SET_ROW_ENCRYPTION, "Encryption"), s_encryption),
+#else
 	{ TRN(SET_ROW_ENCRYPTION, "Encryption"), TRN(SET_ROW_ENCRYPTION, "Encryption"), NULL, 0 },
+#endif
 	GROUP(TRN(SET_ROW_LOCATION, "Location"), s_location), GROUP(TRN(SET_ROW_CONNECTIONS, "Connections"),
 		s_connections),
 	GROUP_T(TRN(SET_ROW_POWER_SAVING, "Power saving"), TRN(SET_TITLE_POWER_SAVING, "Power Saving"), s_power),
@@ -8644,6 +8669,26 @@ static void group_select(uint16_t i, bool hold)
 		case SA_RESET: ui_push(SCR_CONFIRM, 0); break;
 #if CONFIG_DMR && CONFIG_DMR_EMERGENCY
 		case SA_EM_TARGET: ui_push(SCR_EM_TARGET, 0); break;
+#endif
+#if CONFIG_DMR && CONFIG_DMR_AES
+		case SA_AES_KEYS: {
+			// the codeplug's AES keys, counted by stepping through them as a channel's AES key row does
+			static char msg[48];
+			channel_t c = { 0 };
+			unsigned n = 0;
+			for (ui_svc_next_aes_key(&c); c.kind == CODEPLUG_KIND_DMR_AES && n < 1000u; ui_svc_next_aes_key(&c))
+				n++;
+			if (n == 0) {
+				ui_toast(TR(SET_TOAST_AES_NONE, "No AES keys: add them with the codeplug editor"));
+				break;
+			}
+			sbuf_t b;
+			sb_init(&b, msg, sizeof msg);
+			sb_u32(&b, n, 1);
+			sb_str(&b, TR(SET_TOAST_AES_COUNT, " AES keys: pick one in a channel's AES key"));
+			ui_toast(msg);
+			break;
+		}
 #endif
 #if CONFIG_AIR
 		case SA_DIG_RESET: {

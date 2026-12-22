@@ -5113,6 +5113,31 @@ msgid "Reset to defaults"
 msgstr "Valori predefiniti"
 
 #: core/ui/ui_menus.c
+msgctxt "SET_VALUE_KEY_TYPE_8_BIT"
+msgid "{8-bit (1-255)|8-bit}"
+msgstr "{8 bit (1-255)|8 bit}"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_KEY_TYPE_16_BIT"
+msgid "{16-bit (0-65535)|16-bit}"
+msgstr "{16 bit (0-65535)|16 bit}"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_PRIVACY_KEY_TYPE"
+msgid "Privacy key type"
+msgstr "Tipo chiave privacy"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_PRIVACY_KEY"
+msgid "Privacy key"
+msgstr "Chiave privacy"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_ROW_AES_KEYS"
+msgid "AES keys"
+msgstr "Chiavi AES"
+
+#: core/ui/ui_menus.c
 msgctxt "SET_ROW_SOUND"
 msgid "Sound"
 msgstr "Suono"
@@ -5376,6 +5401,16 @@ msgstr "Diretta + 3s"
 msgctxt "WHY_DIAGNOSTICS_NOT_IN_BUILD"
 msgid "Diagnostics: not in this build"
 msgstr "Diagnostica: non in questa build"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_TOAST_AES_NONE"
+msgid "No AES keys: add them with the codeplug editor"
+msgstr "Nessuna chiave AES: aggiungile con l'editor del codeplug"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_TOAST_AES_COUNT"
+msgid " AES keys: pick one in a channel's AES key"
+msgstr " chiavi AES: scegline una nella chiave AES del canale"
 
 #: core/ui/ui_menus.c
 msgctxt "TUNE_TOAST_RESET"
