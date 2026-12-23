@@ -61,6 +61,20 @@ static inline uint16_t dm32_level_drive(const bf_cal_power_points_t *rows, uint3
 	return drive > floor ? drive : floor;	// rows out of order: never under the lowest level
 }
 
+// KE0TSE: a level's drive with the user's power trim, pct per cent more (or less), never under the lowest level's
+// drive (the PA's turn-on, which a trim down must not cross) nor past the DAC's top
+static inline uint16_t dm32_trimmed(uint16_t drive, uint16_t floor, int8_t pct)
+{
+	int32_t v = ((int32_t)drive * (100 + pct) + 50) / 100;
+	if (pct == 0) {
+		return drive;
+	}
+	if (v < (int32_t)floor) {
+		v = drive < floor ? drive : floor;
+	}
+	return (uint16_t)(v > 4095 ? 4095 : v);
+}
+
 // A level's drive at a TX frequency on this radio's held rows (bf_cal_power_held). Without calibration the levels take
 // the rows of the radio the levels were set on (its held rows at 440 and 155 MHz) but never more than the fallback
 // drive (11.3, about 2 W), the most an uncalibrated radio was given before: 500 mW and 1 W stay under it, 2.5 W and up

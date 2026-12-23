@@ -5038,6 +5038,16 @@ msgid "RX past bands"
 msgstr "RX hors bandes"
 
 #: core/ui/ui_menus.c
+msgctxt "SET_ROW_POWER_TRIM_VHF"
+msgid "Power trim VHF"
+msgstr "Ajust. puiss. VHF"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_ROW_POWER_TRIM_UHF"
+msgid "Power trim UHF"
+msgstr "Ajust. puiss. UHF"
+
+#: core/ui/ui_menus.c
 msgctxt "SET_ROW_FREQ_TRIM"
 msgid "Freq trim"
 msgstr "Ajustement fréq."
@@ -7071,6 +7081,11 @@ msgstr "Horloge non enregistrée : pour l'instant seulement"
 msgctxt "STORE_ERR_STYLE_NOT_SAVED"
 msgid "Couldn't save the style: for now only"
 msgstr "Style non enregistré : pour l'instant seulement"
+
+#: core/ui/ui_svc_storage.c
+msgctxt "STORE_ERR_POWER_TRIM_NOT_SAVED"
+msgid "Couldn't save the power trim"
+msgstr "Ajustement de puissance non enregistré"
 
 #: core/ui/ui_svc_storage.c
 msgctxt "STORE_ERR_CALLSIGN_NOT_SAVED"

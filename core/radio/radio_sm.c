@@ -14,6 +14,7 @@
 #include "settings/settings.h"
 #include "config.h"
 #include "hal_dtmf.h"
+#include "codeplug/codeplug_kv.h"	// KE0TSE: the power trim
 #include "codeplug/codeplug_ident.h"
 #include "codeplug/codeplug_modes.h"	// channel kinds (docs/spec/channel-modes.md): parked channels, in every build
 #include "codeplug/codeplug_tag.h"	// CODEPLUG_SYSTEM_NONE
@@ -2245,6 +2246,19 @@ static bool key_tx(const radio_sm_t *sm, uint32_t hz, radio_bw_t bw, uint8_t pow
 	// W2WFP (w2wfp.md 36.4): this mode's own microphone gain, in force before the transmitter opens (the board's gain
 	// or the voice path's scaling; radio/mic_gain.h)
 	radio_mic_gain_use(sm->view.ch.mode);
+#if CONFIG_POWER_TRIM
+	// KE0TSE: the codeplug's power trim, read at every keying so a change takes the next transmission
+	if (board.radio->power_trim != NULL) {
+		int8_t t[2] = { 0, 0 };
+		if (codeplug_kv_get(CODEPLUG_KEY_KE_POWER_TRIM, t, sizeof t) != 2) {
+			t[0] = t[1] = 0;
+		}
+		for (unsigned i = 0; i < 2u; i++) {
+			t[i] = t[i] < POWER_TRIM_MIN ? (int8_t)POWER_TRIM_MIN : t[i] > POWER_TRIM_MAX ? (int8_t)POWER_TRIM_MAX : t[i];
+		}
+		board.radio->power_trim(t[0], t[1]);
+	}
+#endif
 	return board.radio->tx(hz, bw, power, tone);
 }
 

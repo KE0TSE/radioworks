@@ -815,11 +815,28 @@ static uint16_t drive_at(uint32_t hz, uint8_t level)
 
 // A level the radio offers (board.power_names) as its drive. W2WFP: the DM-32UV offers three of the five
 // (DM32_USER_LEVELS); a board with BOARD_POWER_CAL_STEPS offers all five
+// KE0TSE: the user's power trim (Settings > Advanced > Power trim), VHF and UHF, set before each tx()
+static int8_t power_trim_pct[2];
+
+#if CONFIG_POWER_TRIM
+static void power_trim(int8_t vhf_pct, int8_t uhf_pct)
+{
+	power_trim_pct[0] = vhf_pct;
+	power_trim_pct[1] = uhf_pct;
+}
+#endif
+
 static uint16_t level_drive(uint32_t hz, uint8_t level)
 {
 #ifndef BOARD_POWER_CAL_STEPS
 	static const uint8_t user[] = DM32_USER_LEVELS;
 	level = user[level < sizeof(user) ? level : sizeof(user) - 1u];
+	// The trim only on a calibrated radio: one without stays at the fallback drive (power_levels.h)
+	bf_cal_power_points_t rows;
+	int8_t pct = power_trim_pct[hz >= UHF_FROM_HZ ? 1 : 0];
+	if (pct != 0 && bf_cal_power_held(hz, &rows) && rows.high != 0u) {
+		return dm32_trimmed(drive_at(hz, level), drive_at(hz, 0u), pct);
+	}
 #endif
 	return drive_at(hz, level);
 }
@@ -1387,6 +1404,9 @@ const hal_radio_t dm32_radio = {
 	.status = status,
 	.audio = audio,
 	.speaker_mute = speaker_mute,
+#if CONFIG_POWER_TRIM
+	.power_trim = power_trim,
+#endif
 #ifdef BOARD_VOLUME_HEADER
 	.volume = volume,
 	.volume_pcm = true,	// the line out gain scales DMR voice and beeps

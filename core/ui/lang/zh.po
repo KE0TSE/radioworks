@@ -5040,6 +5040,16 @@ msgid "RX past bands"
 msgstr "超频段接收"
 
 #: core/ui/ui_menus.c
+msgctxt "SET_ROW_POWER_TRIM_VHF"
+msgid "Power trim VHF"
+msgstr "VHF 功率微调"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_ROW_POWER_TRIM_UHF"
+msgid "Power trim UHF"
+msgstr "UHF 功率微调"
+
+#: core/ui/ui_menus.c
 msgctxt "SET_ROW_FREQ_TRIM"
 msgid "Freq trim"
 msgstr "频率微调"
@@ -7073,6 +7083,11 @@ msgstr "时钟未保存：仅本次有效"
 msgctxt "STORE_ERR_STYLE_NOT_SAVED"
 msgid "Couldn't save the style: for now only"
 msgstr "风格未保存：仅本次有效"
+
+#: core/ui/ui_svc_storage.c
+msgctxt "STORE_ERR_POWER_TRIM_NOT_SAVED"
+msgid "Couldn't save the power trim"
+msgstr "无法保存功率微调"
 
 #: core/ui/ui_svc_storage.c
 msgctxt "STORE_ERR_CALLSIGN_NOT_SAVED"

@@ -74,6 +74,10 @@ typedef struct {
 	// reaching a decoder. A board whose decoder reads that audio through the path audio() gates (an I2S tap behind the
 	// FM feed-through) needs it; without it the core mutes with audio(false)
 	void (*speaker_mute)(bool mute);
+	// KE0TSE, optional (CONFIG_POWER_TRIM): the user's power trim for the next transmission, per cent of every level's
+	// PA drive on VHF and on UHF (POWER_TRIM_MIN..MAX, 0 none), set before each tx(). For a radio that gives less
+	// than its factory calibration promises (Settings > Advanced > Power trim)
+	void (*power_trim)(int8_t vhf_pct, int8_t uhf_pct);
 	// Optional: speakers the radio has besides its own, which the user switches on beside it (SPK_OUT_* above). The
 	// radio's own speaker is never in the set and always plays. 0 with speaker_select NULL: only its own speaker
 	uint8_t speaker_outputs;

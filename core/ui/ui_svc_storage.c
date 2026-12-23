@@ -30,6 +30,12 @@
 #include "aprs/aprs.h"
 #endif
 #include "codeplug/codeplug_keys.h"
+#if CONFIG_POWER_TRIM
+// KE0TSE: Settings > Advanced > Power trim (below)
+static void power_trim_now(int8_t t[2]);
+static int8_t power_trim_new[2];
+static bool power_trim_dirty;
+#endif
 #include "radio/radio_keys.h"
 #include "dmr/dmr_emergency.h"	// the emergency tone (Settings > Sound); stubs without CONFIG_DMR_EMERGENCY
 #include "hal_time.h"
@@ -481,6 +487,14 @@ static __attribute__((noinline)) int32_t setting_get_flash(uint8_t id)
 	}
 	case UI_SET_W2_RX_SENS:
 		return (SETTINGS_FIELD(w2_audio[0]) >> 2) & 3u;
+#if CONFIG_POWER_TRIM
+	case UI_SET_POWER_TRIM_VHF:
+	case UI_SET_POWER_TRIM_UHF: {	// KE0TSE: the codeplug's two bytes, or the trim waiting to be written
+		int8_t t[2];
+		power_trim_now(t);
+		return t[id == UI_SET_POWER_TRIM_UHF ? 1 : 0];
+	}
+#endif
 	case UI_SET_WX_MODE: {	// KE0TSE (noaa-alert.md 8)
 		uint8_t v = SETTINGS_FIELD(wx_mode);
 		return v < RADIO_WX_MODES ? v : RADIO_WX_ALERT;
@@ -1017,6 +1031,18 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 	case UI_SET_DMR_ID:
 		return dmr_id_post((uint32_t)value);
 #endif
+#if CONFIG_POWER_TRIM
+	case UI_SET_POWER_TRIM_VHF:
+	case UI_SET_POWER_TRIM_UHF: {	// KE0TSE: written by a storage job; the radio reads it at the next keying
+		if (value < POWER_TRIM_MIN || value > POWER_TRIM_MAX) {
+			return false;
+		}
+		power_trim_now(power_trim_new);
+		power_trim_new[id == UI_SET_POWER_TRIM_UHF ? 1 : 0] = (int8_t)value;
+		power_trim_dirty = true;
+		return true;
+	}
+#endif
 	case UI_SET_WX_MODE:	// KE0TSE (noaa-alert.md 8); ui_svc_apply hands it on
 		st = settings_begin();
 		st->wx_mode = (uint8_t)clamp16(value, 0, RADIO_WX_MODES - 1);
@@ -1290,6 +1316,9 @@ static void key_write_job(void *ctx);
 static void style_write_job(void *ctx);
 static void clock_write_job(void *ctx);
 static void callsign_write_job(void *ctx);
+#if CONFIG_POWER_TRIM
+static void power_trim_write_job(void *ctx);
+#endif
 #endif
 static void (*const cp_jobs[])(void *ctx) = {
 	save_channel_job, write_channel_job, name_job,
@@ -1307,6 +1336,9 @@ static void (*const cp_jobs[])(void *ctx) = {
 #endif
 #if CONFIG_W2_STYLES && CONFIG_KEY_ASSIGN
 	style_write_job, clock_write_job, callsign_write_job,
+#if CONFIG_POWER_TRIM
+	power_trim_write_job,
+#endif
 #endif
 };
 
@@ -2512,6 +2544,39 @@ void ui_svc_w2_ts_learned(uint8_t seq, uint16_t ch, uint8_t ts)
 static char callsign_new[CODEPLUG_CALLSIGN_MAX + 1];
 static bool callsign_dirty;
 
+#if CONFIG_POWER_TRIM
+// KE0TSE: Settings > Advanced > Power trim: VHF and UHF in one key (power_trim_new, power_trim_dirty above), written
+// by a storage job
+
+static void power_trim_now(int8_t t[2])
+{
+	if (power_trim_dirty) {
+		t[0] = power_trim_new[0];
+		t[1] = power_trim_new[1];
+		return;
+	}
+	if (codeplug_kv_get(CODEPLUG_KEY_KE_POWER_TRIM, t, 2) != 2) {
+		t[0] = t[1] = 0;
+	}
+	for (unsigned i = 0; i < 2u; i++) {
+		if (t[i] < POWER_TRIM_MIN || t[i] > POWER_TRIM_MAX) {
+			t[i] = 0;
+		}
+	}
+}
+
+static void power_trim_write_job(void *ctx)
+{
+	(void)ctx;
+	int8_t t[2] = { power_trim_new[0], power_trim_new[1] };
+	bool ok = t[0] == 0 && t[1] == 0 ? (codeplug_kv_remove(CODEPLUG_KEY_KE_POWER_TRIM), true) :
+		codeplug_kv_set(CODEPLUG_KEY_KE_POWER_TRIM, t, 2);
+	if (!ok) {
+		save_failed(TRN(STORE_ERR_POWER_TRIM_NOT_SAVED, "Couldn't save the power trim"));
+	}
+}
+#endif
+
 static void callsign_write_job(void *ctx)
 {
 	(void)ctx;
@@ -2569,6 +2634,13 @@ void ui_svc_keys_poll(void)
 			callsign_dirty = false;
 		return;
 	}
+#if CONFIG_POWER_TRIM
+	if (power_trim_dirty && !job_busy()) {
+		if (cp_post(power_trim_write_job))
+			power_trim_dirty = false;
+		return;
+	}
+#endif
 #if CONFIG_W2_STYLES
 	if (w2_style_dirty && !job_busy()) {
 		if (cp_post(style_write_job))

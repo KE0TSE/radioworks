@@ -17,6 +17,7 @@
 #include "font.h"
 #include "fmt.h"
 #include "text_edit.h"
+#include "codeplug/codeplug_kv.h"	// KE0TSE: the power trim's range
 #include "codeplug/codeplug.h"
 #include "codeplug/codeplug_modes.h"
 #include "codeplug/codeplug_tag.h"
@@ -7846,6 +7847,14 @@ static const set_item_t s_advanced[] = {
 	// After Factory reset, so its place (and its tests' key presses) stays
 #if CONFIG_CRASH_SCREEN
 	ACTION(TRN(SET_ROW_CRASH_LOG, "Crash log"), "crash report fault debug", SA_CRASH),
+#endif
+#if CONFIG_POWER_TRIM
+	// KE0TSE: every level's PA drive, per cent, on each band: for a radio under its factory power on a wattmeter.
+	// Above RX past bands and Freq trim, whose flows count Up from the top
+	NUMBER(TRN(SET_ROW_POWER_TRIM_VHF, "Power trim VHF"), "transmit power output watts drive calibration",
+	       UI_SET_POWER_TRIM_VHF, POWER_TRIM_MIN, POWER_TRIM_MAX, POWER_TRIM_STEP, "%"),
+	NUMBER(TRN(SET_ROW_POWER_TRIM_UHF, "Power trim UHF"), "transmit power output watts drive calibration",
+	       UI_SET_POWER_TRIM_UHF, POWER_TRIM_MIN, POWER_TRIM_MAX, POWER_TRIM_STEP, "%"),
 #endif
 #if CONFIG_RX_EXT
 	TOGGLE(TRN(SET_LABEL_RX_PAST_BANDS, "RX past bands"), "extended out of band receive range", UI_SET_RX_EXT),

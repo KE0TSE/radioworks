@@ -502,7 +502,8 @@ Three power levels: **L** 1 W, **M** 5 W and **H** full power, the radio's own f
 (about 10 W on VHF and 8 to 9 W on UHF, as the stock firmware gives). L and M read within about 1 dB over each band.
 Every level is set from the radio's own factory calibration, so a radio whose amplifier needs more drive gets more
 ([how](../spec/hardware-dm32.md#114-power-levels)). H on long transmissions (APRS beacons, long DMR overs) warms the
-radio and drains the battery fastest. A radio without a valid factory calibration gives about 1 W at L and about 2 W
+radio and drains the battery fastest. A radio that reads under its rated power on a wattmeter can be brought up with
+Settings > Advanced > **Power trim VHF** and **Power trim UHF** (per cent of the drive, for every level on that band). A radio without a valid factory calibration gives about 1 W at L and about 2 W
 at M and H. A channel without a power in the codeplug
 uses L. Press **\***, then **1**, to step through the levels.
 

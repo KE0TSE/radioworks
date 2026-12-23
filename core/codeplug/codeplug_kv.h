@@ -94,6 +94,12 @@
 #define CODEPLUG_KEY_W2_IDENT_ZONE	0x8050u	// string, one byte (read as a uint): what is per zone: bits 0-3 the DMR, NXDN, P25, MDC ID; 4 the DMR alias, 5 the NXDN alias
 #define CODEPLUG_KEY_W2_DMR_ALIAS	0x8051u	// string: the DMR talker alias, up to 16 characters; absent = none
 #define CODEPLUG_KEY_W2_CALLSIGN	0x8058u	// string: the callsign the CW ID and APRS send, up to 10; absent = none
+// KE0TSE: the power trim (Settings > Advanced > Power trim, CONFIG_POWER_TRIM): two int8, VHF then UHF, per cent of
+// every level's PA drive (POWER_TRIM_MIN..MAX); absent = 0
+#define CODEPLUG_KEY_KE_POWER_TRIM	0x8059u
+#define POWER_TRIM_MIN			(-30)
+#define POWER_TRIM_MAX			40
+#define POWER_TRIM_STEP			2
 #define CODEPLUG_KEY_W2_ZONE_DMR_ID	0x8052u	// bytes: each zone's DMR ID, u32 LE
 #define CODEPLUG_KEY_W2_ZONE_NXDN_ID	0x8053u	// bytes: each zone's NXDN unit ID, u16 LE
 #define CODEPLUG_KEY_W2_ZONE_P25_ID	0x8054u	// bytes: each zone's P25 unit ID, u32 LE

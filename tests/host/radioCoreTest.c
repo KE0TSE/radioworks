@@ -172,7 +172,16 @@ static bool r_ref_trim(int16_t ppb) { ref_trim_ppb = ppb; return true; }
 static bool (*direct_q)(void);	// hal_radio_t.dmr_direct_query: what the board asks as it keys a burst
 static void r_dmr_direct_query(bool (*q)(void)) { direct_q = q; }
 static int direct_now(void) { return direct_q != NULL ? direct_q() : -1; }	// the board's answer at a burst now
-static hal_radio_t fake_radio = { .init = r_init, .set_mode = r_set_mode, .rx = r_rx, .tx = r_tx, .tx_off = r_tx_off,
+// KE0TSE: the power trim the core hands the board before each keying
+static int8_t trim_got[2];
+static unsigned trim_calls;
+static void r_power_trim(int8_t vhf, int8_t uhf)
+{
+	trim_got[0] = vhf;
+	trim_got[1] = uhf;
+	trim_calls++;
+}
+static hal_radio_t fake_radio = { .power_trim = r_power_trim, .init = r_init, .set_mode = r_set_mode, .rx = r_rx, .tx = r_tx, .tx_off = r_tx_off,
 					.status = r_status, .audio = r_audio, .tx_tone = r_tx_tone,
 					.tx_tone_key = r_tx_tone_key, .tx_dtmf = r_tx_dtmf, .ref_trim = r_ref_trim,
 					.dmr_direct_query = r_dmr_direct_query };
@@ -800,8 +809,16 @@ static int kv_colors_len = -1;
 
 static const char *kv_dmr_alias;	// W2WFP: CODEPLUG_KEY_W2_DMR_ALIAS (w2wfp.md 50), NULL absent
 static const char *kv_callsign;		// W2WFP: CODEPLUG_KEY_W2_CALLSIGN, NULL absent
+static int8_t kv_trim[2];
+static bool kv_trim_set;
 int codeplug_kv_get(uint16_t key, void *buf, uint16_t max)
 {
+	if (key == CODEPLUG_KEY_KE_POWER_TRIM) {
+		if (!kv_trim_set || max < 2)
+			return -1;
+		memcpy(buf, kv_trim, 2);
+		return 2;
+	}
 	if (key == CODEPLUG_KEY_W2_CALLSIGN) {
 		if (kv_callsign == NULL)
 			return -1;
@@ -916,6 +933,11 @@ static char kv_callsign_buf[CODEPLUG_CALLSIGN_MAX + 1];	// KE0TSE: APRS > Callsi
 static unsigned kv_callsign_writes;
 bool codeplug_kv_set(uint16_t key, const void *value, uint16_t len)
 {
+	if (key == CODEPLUG_KEY_KE_POWER_TRIM && len == 2) {
+		memcpy(kv_trim, value, 2);
+		kv_trim_set = true;
+		return true;
+	}
 	if (key == CODEPLUG_KEY_W2_CALLSIGN) {
 		if (len == 0 || len > CODEPLUG_CALLSIGN_MAX)
 			return false;
@@ -950,6 +972,10 @@ bool codeplug_kv_set(uint16_t key, const void *value, uint16_t len)
 }
 bool codeplug_kv_remove(uint16_t key)
 {
+	if (key == CODEPLUG_KEY_KE_POWER_TRIM) {
+		kv_trim_set = false;
+		return true;
+	}
 	if (key == CODEPLUG_KEY_W2_CALLSIGN) {
 		kv_callsign = NULL;
 		kv_callsign_writes++;
@@ -7497,6 +7523,44 @@ static void test_soft_volume(void)
 #if CONFIG_W2_STYLES
 // W2WFP display styles (w2wfp.md 30): the style, the clock's offset and the extras follow the codeplug's keys at every
 // load; the mode sets the theme only when it changes from the one last seen, so the Bright / Dark key's choice stands
+// KE0TSE: Settings > Advanced > Power trim: the rows read and take the codeplug's key (in range only, one storage
+// job), and the core hands it to the board before each keying, clamped; without the key, 0
+static void test_power_trim(void)
+{
+	setup_codeplug();
+	kv_trim_set = false;
+	start();
+	CHECK(ui_svc_setting_get(UI_SET_POWER_TRIM_VHF) == 0 && ui_svc_setting_get(UI_SET_POWER_TRIM_UHF) == 0);
+	CHECK(!ui_svc_setting_set(UI_SET_POWER_TRIM_UHF, POWER_TRIM_MAX + 1) && !ui_svc_setting_set(UI_SET_POWER_TRIM_VHF, POWER_TRIM_MIN - 1));
+	CHECK(ui_svc_setting_set(UI_SET_POWER_TRIM_VHF, 12) && ui_svc_setting_set(UI_SET_POWER_TRIM_UHF, 24));
+	CHECK(ui_svc_setting_get(UI_SET_POWER_TRIM_UHF) == 24);	// before the write too
+	ui_svc_keys_poll();
+	storage_job_poll();
+	CHECK(kv_trim_set && kv_trim[0] == 12 && kv_trim[1] == 24);
+	trim_calls = 0;
+	req(RREQ_PTT, 1);
+	poll_for(200);
+	CHECK(trim_calls == 1 && trim_got[0] == 12 && trim_got[1] == 24);
+	req(RREQ_PTT, 0);
+	poll_for(300);
+	// a codeplug's value out of range is held to it; none is 0
+	kv_trim[1] = 100;
+	req(RREQ_PTT, 1);
+	poll_for(200);
+	CHECK(trim_got[1] == POWER_TRIM_MAX);
+	req(RREQ_PTT, 0);
+	poll_for(300);
+	CHECK(ui_svc_setting_set(UI_SET_POWER_TRIM_VHF, 0) && ui_svc_setting_set(UI_SET_POWER_TRIM_UHF, 0));
+	ui_svc_keys_poll();
+	storage_job_poll();
+	CHECK(!kv_trim_set);
+	req(RREQ_PTT, 1);
+	poll_for(200);
+	CHECK(trim_got[0] == 0 && trim_got[1] == 0);
+	req(RREQ_PTT, 0);
+	poll_for(300);
+}
+
 // KE0TSE: APRS > Callsign: what the row shows (Identity's, else the radio name standing in), what it takes, the write
 // (a storage job, once) and the removal
 static void test_callsign_setting(void)
@@ -16448,6 +16512,9 @@ int main(void)
 #if CONFIG_W2_STYLES
 	test_w2_style_keys();
 	test_callsign_setting();
+#if CONFIG_POWER_TRIM
+	test_power_trim();
+#endif
 #endif
 	test_rx_ext();
 	test_error_paths();

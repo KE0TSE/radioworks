@@ -338,6 +338,10 @@
 #ifndef CONFIG_VOX
 #define CONFIG_VOX			CONFIG_FM
 #endif
+// KE0TSE: Settings > Advanced > Power trim (hal_radio_t.power_trim): on for the boards that offer it (the DM-32UV)
+#ifndef CONFIG_POWER_TRIM
+#define CONFIG_POWER_TRIM		1
+#endif
 #ifndef CONFIG_REF_TRIM
 #define CONFIG_REF_TRIM			1
 #endif

@@ -614,6 +614,9 @@ typedef enum {
 	UI_SET_W2_DST,
 	// KE0TSE: Settings > Weather alerts, RADIO_WX_* (docs/spec/noaa-alert.md 8; settings_t.wx_mode)
 	UI_SET_WX_MODE,
+	// KE0TSE: Settings > Advanced > Power trim, per cent of the PA drive (CODEPLUG_KEY_KE_POWER_TRIM)
+	UI_SET_POWER_TRIM_VHF,
+	UI_SET_POWER_TRIM_UHF,
 	UI_SET_COUNT
 } ui_setting_t;
 
