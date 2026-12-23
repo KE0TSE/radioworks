@@ -251,6 +251,34 @@ static inline bool ysf_ok(void)
 #endif
 }
 
+#if CONFIG_NOAA_ALERT
+// KE0TSE weather check (docs/spec/noaa-alert.md 9): while the radio is idle on any FM or DMR channel it looks at a
+// weather channel every WXC_EVERY_MS for WXC_LOOK_MS, speaker held, for the 1050 Hz tone. A look that hears it
+// follows it until the detector decides; an alert plays there until its end, then the radio tunes back. In plain RAM
+// (radio_sm_t's RAM is full on some radios)
+#define WXC_EVERY_MS	2500u	// from one look to the next
+#define WXC_LOOK_MS	480u	// a look: six of the detector's 80 ms windows
+#define WXC_FOLLOW_MS	6000u	// a look that heard the tone stays this long for the detector's 3 s ...
+#define WXC_GONE_MS	1000u	// ... or this long once the tone is gone
+#define WXC_QUIET_MS	3000u	// no look this soon after a reception ends (a reply)
+enum { WXC_OFF, WXC_LOOK, WXC_FOLLOW, WXC_ALERT };
+static uint8_t wxc_phase;		// WXC_*
+static bool wxc_on;			// the setting (CODEPLUG_KEY_KE_WX_CHECK)
+static uint8_t wxc_wx = 1u;		// the weather channel, WX1-WX7
+static uint32_t wxc_ms, wxc_next_ms;	// the phase's start; the next look
+static uint32_t wxc_until;		// an alert plays until then (0: none)
+#if CONFIG_DMR
+// The DMR talk target and hear all latch for now: leaving DMR for a look drops them (dmr_end), the return keeps them
+static struct {
+	bool manual, manual_private, manual_vfo, hear_all_latch, latch_vfo;
+	uint8_t manual_ts;
+	uint16_t manual_ch, latch_ch;
+	uint32_t manual_id;
+} wxc_keep;
+#endif
+static void wxc_back(radio_sm_t *sm, uint32_t now_ms);
+#endif
+
 // An air-framed mode this build runs (P25, NXDN, YSF, D-STAR): the radio core runs it with the board in its digital mode
 static inline bool air_mode(uint8_t mode)
 {
@@ -595,9 +623,16 @@ static uint8_t ts_auto_of(const radio_sm_t *sm)
 static void dmr_reconfigure(radio_sm_t *sm);
 #endif
 
+#if CONFIG_NOAA_ALERT
+static void wxc_load(void);
+#endif
+
 static void kv_load(radio_sm_t *sm, uint32_t now_ms)
 {
 	kv_seen = codeplug_kv_serial();
+#if CONFIG_NOAA_ALERT
+	wxc_load();	// KE0TSE: the weather check's setting
+#endif
 	bool sig = false;
 #if CONFIG_SIG_TONES
 	sig = sig_apply(&sm->set);
@@ -1193,8 +1228,35 @@ static void rx_sens_gate(radio_sm_t *sm, uint32_t now_ms)
 // FM: the board's speaker path follows the squelch (or the monitor). DMR voice goes out as PCM from the vocoder
 // (core/dmr/ambe routes the speaker itself), except with a modem that plays the voice itself (CAP_MODEM_VOICE): its
 // voice reaches the speaker through the board's path, open while a call is played. The green LED shows a call played
+#if CONFIG_NOAA_ALERT
+// A weather check has the receiver: the receive audio path open for the detector, the speaker held unless an alert
+// plays (speaker_mute: the board keeps the path open for the decoders)
+static void wxc_outputs(radio_sm_t *sm)
+{
+	bool play = wxc_phase == WXC_ALERT;
+	if (sm->speaker_mute_out != (int8_t)!play) {
+		sm->speaker_mute_out = (int8_t)!play;
+		board.radio->speaker_mute(!play);
+	}
+	if (board.radio->rx_open != NULL && sm->rx_open_out != (int8_t)play) {
+		sm->rx_open_out = (int8_t)play;
+		board.radio->rx_open(play);
+	}
+	if (sm->audio_out != 1) {
+		sm->audio_out = 1;
+		board.radio->audio(true);
+	}
+}
+#endif
+
 static void outputs(radio_sm_t *sm)
 {
+#if CONFIG_NOAA_ALERT
+	if (wxc_phase != WXC_OFF) {
+		wxc_outputs(sm);
+		return;
+	}
+#endif
 	bool tx = sm->view.state == RS_TX;
 	bool fm = sm->view.ch.mode == RADIO_MODE_FM && !sm->hotspot && !parked(&sm->view.ch);
 	bool open = !tx && fm && (sm->view.monitor || sm->view.state == RS_RX || (sm->view.state == RS_TX_DENIED && sm->deny_rx));
@@ -1500,6 +1562,13 @@ static void tune(radio_sm_t *sm, uint32_t now_ms)
 	}
 	#endif
 	sm->retune_pending = sm->retune_due = false;	// this tune is the one they wait for
+#if CONFIG_NOAA_ALERT
+	if (wxc_phase != WXC_OFF) {
+		wxc_phase = WXC_OFF;	// any tune ends a weather check: the channel below is the radio's again
+		wxc_until = 0;
+		wxc_next_ms = now_ms + WXC_EVERY_MS;
+	}
+#endif
 #if CONFIG_SFR_CWID
 	cw_cancel(sm);		// the repeater's ID: the board is set up for the channel below
 #endif
@@ -9016,6 +9085,11 @@ static void ptt_down(radio_sm_t *sm, uint32_t now_ms)
 	}
 	fmr_off(sm, true, now_ms);	// W2WFP FM radio: PTT talks on the channel or VFO the station replaced
 	aprs_listen_off(sm, true, now_ms);	// the APRS map's tracking: the same
+#if CONFIG_NOAA_ALERT
+	if (wxc_phase != WXC_OFF) {
+		wxc_back(sm, now_ms);	// a weather check, an alert playing too: PTT talks on the channel
+	}
+#endif
 #if CONFIG_DMR_TRUNK
 	if (sm->t3_fb == 2) {
 		t3_to_fallback(sm, now_ms);	// looking for the TSCC from the fallback channel: PTT talks on the fallback
@@ -10754,6 +10828,10 @@ void radio_sm_init(radio_sm_t *sm, uint32_t now_ms)
 #endif
 
 	memset(sm, 0, sizeof(*sm));
+#if CONFIG_NOAA_ALERT
+	wxc_phase = WXC_OFF;	// KE0TSE weather check: kv_load reads its setting
+	wxc_until = wxc_next_ms = 0;
+#endif
 	sm->safe_start = boot_safe;	// decided before this call: the saved channel and VFO are not restored in it
 #if CONFIG_DMR_AES
 	radio_aes_start(st.aes_mi_res);
@@ -13206,7 +13284,7 @@ static void w2_fm_audio_tick(radio_sm_t *sm, uint32_t now_ms)
 	// stops included, unless Settings > Weather alerts is Off
 	bool wx_ch = sm->view.ch.mode == RADIO_MODE_FM && noaa_is_channel_hz(sm->view.ch.rx_hz) && !sm->view.am &&
 		     !sm->view.bcast;
-	bool wx = fm_rx && wx_ch && sm->set.wx_mode != RADIO_WX_OFF;
+	bool wx = (fm_rx && wx_ch && sm->set.wx_mode != RADIO_WX_OFF) || wxc_phase != WXC_OFF;	// or a weather check
 	want = want || wx;
 	fm_audio_noaa(wx);
 #endif
@@ -13226,6 +13304,9 @@ static void w2_fm_audio_tick(radio_sm_t *sm, uint32_t now_ms)
 #endif
 #if CONFIG_NOAA_ALERT
 	if (fm_audio_take_noaa()) {
+		if (wxc_phase != WXC_OFF) {
+			wxc_until = (now_ms + WX_OPEN_MS) | 1u;	// a weather check heard it: the alert plays there
+		}
 		sm->view.wx_alerts++;
 		sm->view.wx_alert_ms = now_ms | 1u;
 		sm->wx_open_until = (now_ms + WX_OPEN_MS) | 1u;	// standby: the speaker plays the alert
@@ -13242,10 +13323,18 @@ static void w2_fm_audio_tick(radio_sm_t *sm, uint32_t now_ms)
 		sm->view.wx_duration_min = h.duration_min;
 		if (strcmp(h.event, "RWT") != 0) {
 			sm->wx_open_until = (now_ms + WX_OPEN_MS) | 1u;	// the weekly test stays silent in standby
+			if (wxc_phase != WXC_OFF) {
+				wxc_until = sm->wx_open_until;	// and a weather check doesn't stay for it
+			}
 		}
 		changed(sm);
-	} else if (same == NOAA_SAME_EOM && sm->wx_open_until != 0) {
-		sm->wx_open_until = (now_ms + WX_EOM_TAIL_MS) | 1u;	// the end of the message: a moment more, then silent
+	} else if (same == NOAA_SAME_EOM) {
+		if (sm->wx_open_until != 0) {
+			sm->wx_open_until = (now_ms + WX_EOM_TAIL_MS) | 1u;	// the end of the message: a moment more, then silent
+		}
+		if (wxc_until != 0) {
+			wxc_until = (now_ms + WX_EOM_TAIL_MS) | 1u;	// ... and back to the channel
+		}
 	}
 	// Weather standby: silent on a weather channel unless an alert plays; leaving the channel closes it
 	if (!wx_ch || sm->set.wx_mode != RADIO_WX_STANDBY) {
@@ -13614,6 +13703,187 @@ static int16_t rssi_service(radio_sm_t *sm, int16_t rssi_dbm, uint32_t now_ms)
 	return rssi_dbm;
 }
 
+#if CONFIG_NOAA_ALERT
+// The weather check's setting, from its key (kv_load)
+static void wxc_load(void)
+{
+	uint8_t v[2] = { 0, 1 };
+	if (codeplug_kv_get(CODEPLUG_KEY_KE_WX_CHECK, v, sizeof v) != 2) {
+		v[0] = 0;
+		v[1] = 1;
+	}
+	wxc_on = v[0] == 1u;
+	wxc_wx = v[1] >= 1u && v[1] <= NOAA_CHANNEL_COUNT ? v[1] : 1u;
+}
+
+// A look may start: the setting on, the radio idle on an FM or DMR channel (not a weather channel: that one hears
+// the alerts itself), nothing else holding the receiver, and the last reception over a while
+static bool wxc_may(const radio_sm_t *sm, uint32_t now_ms)
+{
+	if (!wxc_on || sm->set.wx_mode == RADIO_WX_OFF || board.radio->speaker_mute == NULL ||
+	    (int32_t)(now_ms - wxc_next_ms) < 0) {
+		return false;
+	}
+	const channel_t *ch = &sm->view.ch;
+	if (sm->ptt || sm->view.state != RS_IDLE || sm->view.monitor || sm->hotspot || sm->host_audio ||
+	    now_ms - sm->view.last_rx_ms < WXC_QUIET_MS || parked(ch) || air_mode(ch->mode) ||
+	    noaa_is_channel_hz(ch->rx_hz) || sm->view.am || sm->view.bcast || BENCH_HELD(sm) || sm->retune_due) {
+		return false;
+	}
+	if (ch->mode != RADIO_MODE_FM && !(CONFIG_DMR && ch->mode == RADIO_MODE_DMR)) {
+		return false;
+	}
+#if CONFIG_DMR
+	if (ch->mode == RADIO_MODE_DMR && (sm->view.dmr.state != RDMR_IDLE || sm->view.dmr.reply_active || sm->one_shot ||
+					   !sm->dmr_running)) {
+		return false;	// a call, its reply window, or no stack to come back to
+	}
+#endif
+#if CONFIG_SFR
+	if (sm->sfr_rpt) {
+		return false;
+	}
+#endif
+#if CONFIG_SCAN
+	if (scan_on(&sm->scan)) {
+		return false;	// a scan or dual watch moves the receiver itself
+	}
+#endif
+#if CONFIG_APRS_AFSK
+	if (sm->aprs_phase != APRS_RF_OFF) {
+		return false;
+	}
+#endif
+#if CONFIG_FREQ_SEARCH
+	if (sm->fsearch.state != FS_OFF) {
+		return false;
+	}
+#endif
+#if CONFIG_SIG_TONES
+	if (sm->fm_pre_ms != 0) {
+		return false;
+	}
+#endif
+#if RADIO_SM_CW
+	if (sm->cw_phase != 0) {
+		return false;
+	}
+#endif
+#if CONFIG_RADIO_DETOUR
+	if (sm->view.detour.armed) {
+		return false;
+	}
+#endif
+	return true;
+}
+
+// Off the channel onto the weather channel, FM, wide, no tone, the speaker held
+static void wxc_look(radio_sm_t *sm, uint32_t now_ms)
+{
+	static const subtone_t none = { TONE_NONE, 0 };
+#if CONFIG_DMR
+	wxc_keep.manual = sm->manual;
+	wxc_keep.manual_id = sm->manual_id;
+	wxc_keep.manual_private = sm->manual_private;
+	wxc_keep.manual_ts = sm->manual_ts;
+	wxc_keep.manual_ch = sm->manual_ch;
+	wxc_keep.manual_vfo = sm->manual_vfo;
+	wxc_keep.hear_all_latch = sm->hear_all_latch;
+	wxc_keep.latch_ch = sm->latch_ch;
+	wxc_keep.latch_vfo = sm->latch_vfo;
+#endif
+	wxc_phase = WXC_LOOK;
+	wxc_ms = now_ms;
+	wxc_until = 0;
+	outputs(sm);		// the speaker held before the receiver moves
+#if CONFIG_DMR
+	if (sm->board_mode == RADIO_MODE_DMR) {
+		dmr_end(sm);
+	}
+#endif
+	if (sm->board_mode != RADIO_MODE_FM) {
+		sm->board_mode = RADIO_MODE_FM;
+		board.radio->set_mode(RADIO_MODE_FM);
+	}
+#if CONFIG_BATTERY_SAVE
+	sm->save_on = sm->save_asleep = false;	// rx() below wakes the receiver; the tune back starts saving over
+	sm->view.rx_sleeping = false;
+#endif
+	board.radio->rx(noaa_channel_hz(wxc_wx), RADIO_BW_25K, &none);
+}
+
+// Back on the channel, its DMR talk target and hear all latch kept
+static void wxc_back(radio_sm_t *sm, uint32_t now_ms)
+{
+	wxc_phase = WXC_OFF;
+	wxc_until = 0;
+	wxc_next_ms = now_ms + WXC_EVERY_MS;
+#if CONFIG_DMR
+	sm->manual = wxc_keep.manual;
+	sm->manual_id = wxc_keep.manual_id;
+	sm->manual_private = wxc_keep.manual_private;
+	sm->manual_ts = wxc_keep.manual_ts;
+	sm->manual_ch = wxc_keep.manual_ch;
+	sm->manual_vfo = wxc_keep.manual_vfo;
+	sm->hear_all_latch = wxc_keep.hear_all_latch;
+	sm->latch_ch = wxc_keep.latch_ch;
+	sm->latch_vfo = wxc_keep.latch_vfo;
+	sm->view.dmr.target_manual = sm->manual;
+	sm->view.dmr.hear_all_latch = sm->hear_all_latch;
+#endif
+	tune(sm, now_ms);
+}
+
+// Every poll: true while a weather check has the receiver (this poll's readings are the weather channel's)
+static bool wxc_service(radio_sm_t *sm, uint32_t now_ms)
+{
+	if (wxc_phase == WXC_OFF) {
+		if (!wxc_may(sm, now_ms)) {
+			return false;
+		}
+		wxc_look(sm, now_ms);
+		return true;
+	}
+	if (sm->ptt || !wxc_on || sm->set.wx_mode == RADIO_WX_OFF || sm->hotspot) {
+		wxc_back(sm, now_ms);
+		return true;
+	}
+	bool alert = wxc_until != 0 && (int32_t)(now_ms - wxc_until) < 0;
+	uint32_t since = now_ms - wxc_ms;
+	if (alert && wxc_phase != WXC_ALERT) {
+		wxc_phase = WXC_ALERT;	// the alert plays on the weather channel, the banner up (view.wx_alert_ms)
+		wxc_ms = now_ms;
+		outputs(sm);
+		changed(sm);
+		return true;
+	}
+	switch (wxc_phase) {
+	case WXC_LOOK:
+		if (since < WXC_LOOK_MS) {
+			return true;
+		}
+		if (fm_audio_noaa_run() >= 2u) {
+			wxc_phase = WXC_FOLLOW;	// the tone, or something like it: stay for the detector
+			wxc_ms = now_ms;
+			return true;
+		}
+		break;
+	case WXC_FOLLOW:
+		if (since < WXC_FOLLOW_MS && (since < WXC_GONE_MS || fm_audio_noaa_run() != 0u)) {
+			return true;
+		}
+		break;
+	default:
+		if (alert) {
+			return true;
+		}
+		break;
+	}
+	wxc_back(sm, now_ms);
+	return true;
+}
+#endif
+
 void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms)
 {
 #if CONFIG_RSSI_GRAPH
@@ -13681,6 +13951,11 @@ void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms)
 			tune(sm, now_ms);
 		}
 	}
+#if CONFIG_NOAA_ALERT
+	if (wxc_service(sm, now_ms)) {
+		return;		// a weather check has the receiver: no squelch, scan or time-out here (outputs: its own)
+	}
+#endif
 #if CONFIG_BATTERY_SAVE
 	if (save_poll(sm, now_ms)) {
 		outputs(sm);

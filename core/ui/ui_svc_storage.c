@@ -25,6 +25,7 @@
 #include "crash/crash.h"
 #include "codeplug/codeplug.h"
 #include "codeplug/codeplug_kv.h"
+#include "noaa/noaa_channels.h"	// KE0TSE: the weather check's channels
 #include "codeplug/codeplug_ident.h"
 #if CONFIG_APRS
 #include "aprs/aprs.h"
@@ -35,6 +36,12 @@
 static void power_trim_now(int8_t t[2]);
 static int8_t power_trim_new[2];
 static bool power_trim_dirty;
+#endif
+#if CONFIG_NOAA_ALERT
+// KE0TSE: Settings > Talk & listen > Weather check (below)
+static void wx_check_now(uint8_t v[2]);
+static uint8_t wx_check_new[2];
+static bool wx_check_dirty;
 #endif
 #include "radio/radio_keys.h"
 #include "dmr/dmr_emergency.h"	// the emergency tone (Settings > Sound); stubs without CONFIG_DMR_EMERGENCY
@@ -493,6 +500,14 @@ static __attribute__((noinline)) int32_t setting_get_flash(uint8_t id)
 		int8_t t[2];
 		power_trim_now(t);
 		return t[id == UI_SET_POWER_TRIM_UHF ? 1 : 0];
+	}
+#endif
+#if CONFIG_NOAA_ALERT
+	case UI_SET_WX_CHECK:
+	case UI_SET_WX_CHANNEL: {	// KE0TSE (noaa-alert.md 9): the codeplug's two bytes, or what waits to be written
+		uint8_t v[2];
+		wx_check_now(v);
+		return v[id == UI_SET_WX_CHANNEL ? 1 : 0];
 	}
 #endif
 	case UI_SET_WX_MODE: {	// KE0TSE (noaa-alert.md 8)
@@ -1043,6 +1058,18 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 		return true;
 	}
 #endif
+#if CONFIG_NOAA_ALERT
+	case UI_SET_WX_CHECK:
+	case UI_SET_WX_CHANNEL: {	// KE0TSE (noaa-alert.md 9): written by a storage job; the radio takes it from the key
+		if (id == UI_SET_WX_CHECK ? (value != 0 && value != 1) : (value < 1 || value > (int32_t)NOAA_CHANNEL_COUNT)) {
+			return false;
+		}
+		wx_check_now(wx_check_new);
+		wx_check_new[id == UI_SET_WX_CHANNEL ? 1 : 0] = (uint8_t)value;
+		wx_check_dirty = true;
+		return true;
+	}
+#endif
 	case UI_SET_WX_MODE:	// KE0TSE (noaa-alert.md 8); ui_svc_apply hands it on
 		st = settings_begin();
 		st->wx_mode = (uint8_t)clamp16(value, 0, RADIO_WX_MODES - 1);
@@ -1319,6 +1346,9 @@ static void callsign_write_job(void *ctx);
 #if CONFIG_POWER_TRIM
 static void power_trim_write_job(void *ctx);
 #endif
+#if CONFIG_NOAA_ALERT
+static void wx_check_write_job(void *ctx);
+#endif
 #endif
 static void (*const cp_jobs[])(void *ctx) = {
 	save_channel_job, write_channel_job, name_job,
@@ -1338,6 +1368,9 @@ static void (*const cp_jobs[])(void *ctx) = {
 	style_write_job, clock_write_job, callsign_write_job,
 #if CONFIG_POWER_TRIM
 	power_trim_write_job,
+#endif
+#if CONFIG_NOAA_ALERT
+	wx_check_write_job,
 #endif
 #endif
 };
@@ -2577,6 +2610,38 @@ static void power_trim_write_job(void *ctx)
 }
 #endif
 
+#if CONFIG_NOAA_ALERT
+// KE0TSE: Settings > Talk & listen > Weather check: on and the weather channel in one key (wx_check_new,
+// wx_check_dirty above), written by a storage job
+static void wx_check_now(uint8_t v[2])
+{
+	if (wx_check_dirty) {
+		v[0] = wx_check_new[0];
+		v[1] = wx_check_new[1];
+		return;
+	}
+	if (codeplug_kv_get(CODEPLUG_KEY_KE_WX_CHECK, v, 2) != 2) {
+		v[0] = 0;
+		v[1] = 1;
+	}
+	v[0] = v[0] == 1u ? 1u : 0u;
+	if (v[1] < 1u || v[1] > NOAA_CHANNEL_COUNT) {
+		v[1] = 1;
+	}
+}
+
+static void wx_check_write_job(void *ctx)
+{
+	(void)ctx;
+	uint8_t v[2] = { wx_check_new[0], wx_check_new[1] };
+	bool ok = v[0] == 0 && v[1] == 1 ? (codeplug_kv_remove(CODEPLUG_KEY_KE_WX_CHECK), true) :
+		codeplug_kv_set(CODEPLUG_KEY_KE_WX_CHECK, v, 2);
+	if (!ok) {
+		save_failed(TRN(STORE_ERR_WX_CHECK_NOT_SAVED, "Couldn't save the weather check"));
+	}
+}
+#endif
+
 static void callsign_write_job(void *ctx)
 {
 	(void)ctx;
@@ -2638,6 +2703,13 @@ void ui_svc_keys_poll(void)
 	if (power_trim_dirty && !job_busy()) {
 		if (cp_post(power_trim_write_job))
 			power_trim_dirty = false;
+		return;
+	}
+#endif
+#if CONFIG_NOAA_ALERT
+	if (wx_check_dirty && !job_busy()) {
+		if (cp_post(wx_check_write_job))
+			wx_check_dirty = false;
 		return;
 	}
 #endif

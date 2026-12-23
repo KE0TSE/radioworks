@@ -78,6 +78,8 @@ Some settings are on the menu before the feature behind them exists, or don't ap
 | Hot mic | 0-60 s | 10 s | After the alarm, the radio transmits your microphone by itself for this long, without PTT. 0: you key the emergency call yourself | DMR emergency |
 | ETSI alarm | On, Off | Off | Sends the alarm in the ETSI form (FID 0x00) instead of Motorola's (0x10) | DMR emergency |
 | FM busy lockout | Off, Carrier, Wrong tone | Off | Blocks a busy FM channel or a mismatched receive tone | FM |
+| Weather check | On, Off | Off | Checks the weather channel for the alert tone every 2.5 s while you're idle on another FM or DMR channel, and plays the alert when it hears one ([FM](08-fm.md#noaa-weather-alerts)). Can clip the start of a call now and then | Untested on air |
+| Weather channel | WX1 to WX7 | WX1 | The NOAA station Weather check listens to | Untested on air |
 | Weather alerts | Alert, Standby, Off | Alert | NOAA weather alerts on the weather channels ([FM](08-fm.md#noaa-weather-alerts)). Standby keeps a weather channel silent until an alert | Untested on air |
 | Reply window | 0 to 30 s | The codeplug's hang time, else 10 s | How long **PTT** answers the last call ([DMR](09-dmr.md#replying)). 0 turns it off | Works |
 | TX timeout | Off, 30 s, 1, 2, 3, 5, 10 min | 3 min | Longest transmission, for channels without their own timeout in the codeplug | Works |

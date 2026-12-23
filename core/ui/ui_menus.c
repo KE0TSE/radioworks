@@ -7538,6 +7538,10 @@ static const tr_id_t n_bcl[] = {
 static const int16_t v_wx_mode[] = { RADIO_WX_ALERT, RADIO_WX_STANDBY, RADIO_WX_OFF };
 static const tr_id_t n_wx_mode[] = { TRN(SET_VALUE_WX_ALERT, "Alert"), TRN(SET_VALUE_WX_STANDBY, "Standby"),
 	TRN(SET_VALUE_WX_OFF, "Off") };
+static const int16_t v_wx_ch[] = { 1, 2, 3, 4, 5, 6, 7 };
+static const tr_id_t n_wx_ch[] = { TRN(SET_VALUE_WX1, "WX1 162.550"), TRN(SET_VALUE_WX2, "WX2 162.400"),
+	TRN(SET_VALUE_WX3, "WX3 162.475"), TRN(SET_VALUE_WX4, "WX4 162.425"), TRN(SET_VALUE_WX5, "WX5 162.450"),
+	TRN(SET_VALUE_WX6, "WX6 162.500"), TRN(SET_VALUE_WX7, "WX7 162.525") };
 #endif
 static const set_item_t s_talk[] = {
 	NUMBER(TRN(SET_LABEL_REPLY_WINDOW, "Reply window"), NULL, UI_SET_REPLY_S, 0, 30, 1, " s"),
@@ -7596,6 +7600,11 @@ static const set_item_t s_talk[] = {
 #endif
 #if CONFIG_NOAA_ALERT
 	// KE0TSE (noaa-alert.md 8): the NOAA weather channels' alerts; Standby keeps the speaker silent until one
+	// KE0TSE (noaa-alert.md 9): the radio looks at the weather channel in the background on any channel. Above
+	// Weather alerts, the last row, whose flows count Up from the top
+	TOGGLE(TRN(SET_LABEL_WX_CHECK, "Weather check"), "NOAA weather alert background watch priority", UI_SET_WX_CHECK),
+	LIST(TRN(SET_LABEL_WX_CHANNEL, "Weather channel"), "NOAA WX frequency station", UI_SET_WX_CHANNEL, v_wx_ch,
+	     n_wx_ch),
 	LIST(TRN(SET_LABEL_WX_MODE, "Weather alerts"), "NOAA weather radio alert tone SAME standby mute", UI_SET_WX_MODE,
 	     v_wx_mode, n_wx_mode),
 #endif

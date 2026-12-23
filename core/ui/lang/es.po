@@ -4608,6 +4608,41 @@ msgid "Off"
 msgstr "Apagado"
 
 #: core/ui/ui_menus.c
+msgctxt "SET_VALUE_WX1"
+msgid "WX1 162.550"
+msgstr "WX1 162.550"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_WX2"
+msgid "WX2 162.400"
+msgstr "WX2 162.400"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_WX3"
+msgid "WX3 162.475"
+msgstr "WX3 162.475"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_WX4"
+msgid "WX4 162.425"
+msgstr "WX4 162.425"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_WX5"
+msgid "WX5 162.450"
+msgstr "WX5 162.450"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_WX6"
+msgid "WX6 162.500"
+msgstr "WX6 162.500"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_WX7"
+msgid "WX7 162.525"
+msgstr "WX7 162.525"
+
+#: core/ui/ui_menus.c
 msgctxt "SET_LABEL_REPLY_WINDOW"
 msgid "Reply window"
 msgstr "Ventana resp"
@@ -4716,6 +4751,16 @@ msgstr "Bloqueo FM ocupado"
 msgctxt "SET_LABEL_WX_MODE"
 msgid "Weather alerts"
 msgstr "Alertas meteorológicas"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_WX_CHECK"
+msgid "Weather check"
+msgstr "Vigilancia meteo"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_WX_CHANNEL"
+msgid "Weather channel"
+msgstr "Canal meteorológico"
 
 #: core/ui/ui_menus.c
 msgctxt "AUDIO_VALUE_LOW"
@@ -5033,11 +5078,6 @@ msgid "Crash log"
 msgstr "Log de fallos"
 
 #: core/ui/ui_menus.c
-msgctxt "SET_LABEL_RX_PAST_BANDS"
-msgid "RX past bands"
-msgstr "RX fuera de banda"
-
-#: core/ui/ui_menus.c
 msgctxt "SET_ROW_POWER_TRIM_VHF"
 msgid "Power trim VHF"
 msgstr "Ajuste potencia VHF"
@@ -5046,6 +5086,11 @@ msgstr "Ajuste potencia VHF"
 msgctxt "SET_ROW_POWER_TRIM_UHF"
 msgid "Power trim UHF"
 msgstr "Ajuste potencia UHF"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_RX_PAST_BANDS"
+msgid "RX past bands"
+msgstr "RX fuera de banda"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_ROW_FREQ_TRIM"
@@ -7086,6 +7131,11 @@ msgstr "No se guardó el estilo: solo por ahora"
 msgctxt "STORE_ERR_POWER_TRIM_NOT_SAVED"
 msgid "Couldn't save the power trim"
 msgstr "No se pudo guardar el ajuste de potencia"
+
+#: core/ui/ui_svc_storage.c
+msgctxt "STORE_ERR_WX_CHECK_NOT_SAVED"
+msgid "Couldn't save the weather check"
+msgstr "No se pudo guardar la vigilancia meteo"
 
 #: core/ui/ui_svc_storage.c
 msgctxt "STORE_ERR_CALLSIGN_NOT_SAVED"

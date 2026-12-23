@@ -4610,6 +4610,41 @@ msgid "Off"
 msgstr "关"
 
 #: core/ui/ui_menus.c
+msgctxt "SET_VALUE_WX1"
+msgid "WX1 162.550"
+msgstr "WX1 162.550"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_WX2"
+msgid "WX2 162.400"
+msgstr "WX2 162.400"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_WX3"
+msgid "WX3 162.475"
+msgstr "WX3 162.475"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_WX4"
+msgid "WX4 162.425"
+msgstr "WX4 162.425"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_WX5"
+msgid "WX5 162.450"
+msgstr "WX5 162.450"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_WX6"
+msgid "WX6 162.500"
+msgstr "WX6 162.500"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_WX7"
+msgid "WX7 162.525"
+msgstr "WX7 162.525"
+
+#: core/ui/ui_menus.c
 msgctxt "SET_LABEL_REPLY_WINDOW"
 msgid "Reply window"
 msgstr "回复窗口"
@@ -4718,6 +4753,16 @@ msgstr "FM 忙信道锁定"
 msgctxt "SET_LABEL_WX_MODE"
 msgid "Weather alerts"
 msgstr "天候警报"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_WX_CHECK"
+msgid "Weather check"
+msgstr "天候监听"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_WX_CHANNEL"
+msgid "Weather channel"
+msgstr "天候频道"
 
 #: core/ui/ui_menus.c
 msgctxt "AUDIO_VALUE_LOW"
@@ -5035,11 +5080,6 @@ msgid "Crash log"
 msgstr "崩溃日志"
 
 #: core/ui/ui_menus.c
-msgctxt "SET_LABEL_RX_PAST_BANDS"
-msgid "RX past bands"
-msgstr "超频段接收"
-
-#: core/ui/ui_menus.c
 msgctxt "SET_ROW_POWER_TRIM_VHF"
 msgid "Power trim VHF"
 msgstr "VHF 功率微调"
@@ -5048,6 +5088,11 @@ msgstr "VHF 功率微调"
 msgctxt "SET_ROW_POWER_TRIM_UHF"
 msgid "Power trim UHF"
 msgstr "UHF 功率微调"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_RX_PAST_BANDS"
+msgid "RX past bands"
+msgstr "超频段接收"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_ROW_FREQ_TRIM"
@@ -7088,6 +7133,11 @@ msgstr "风格未保存：仅本次有效"
 msgctxt "STORE_ERR_POWER_TRIM_NOT_SAVED"
 msgid "Couldn't save the power trim"
 msgstr "无法保存功率微调"
+
+#: core/ui/ui_svc_storage.c
+msgctxt "STORE_ERR_WX_CHECK_NOT_SAVED"
+msgid "Couldn't save the weather check"
+msgstr "无法保存天候监听"
 
 #: core/ui/ui_svc_storage.c
 msgctxt "STORE_ERR_CALLSIGN_NOT_SAVED"

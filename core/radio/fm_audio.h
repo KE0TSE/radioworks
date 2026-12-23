@@ -21,6 +21,8 @@ bool fm_audio_active(void);
 // alert tone heard. CONFIG_NOAA_ALERT builds only (no-ops otherwise)
 void fm_audio_noaa(bool on);
 bool fm_audio_take_noaa(void);
+// KE0TSE weather check (noaa-alert.md 9): the 1050 Hz detector's run of 80 ms windows with the tone, now
+uint16_t fm_audio_noaa_run(void);
 // KE0TSE (noaa-alert.md 7): a SAME header read since the last call (NOAA_SAME_HEADER, *out filled), an end of message
 // (NOAA_SAME_EOM), or NOAA_SAME_NONE
 uint8_t fm_audio_take_same(noaa_same_header_t *out);

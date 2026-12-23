@@ -78,10 +78,11 @@ typedef struct {
 	  "txid=9991234 txpriv=1", 1, false },
 #define TALK_BACK	"ok 7 3 down down down down down down down ok long:back quick 7 ctx 3 5 ok "	// on, and A 3 / B 5
 
-// KE0TSE: Settings > Talk & listen ends with Weather alerts (noaa-alert.md 8): one more Up to the rows above it
+// KE0TSE: Settings > Talk & listen ends with Weather check, Weather channel and Weather alerts (noaa-alert.md 8, 9):
+// three more Ups to the rows above them
 #if CONFIG_NOAA_ALERT
-#define WX_UP	" up"
-#define WX_ROWS	1
+#define WX_UP	" up up up"
+#define WX_ROWS	3
 #else
 #define WX_UP	""
 #define WX_ROWS	0
@@ -1880,6 +1881,9 @@ static const flow_t flows_k[] = {
 	// KE0TSE: Weather alerts, the last row of Talk & listen (noaa-alert.md 8): Alert, Standby, Off
 	{ "Weather alerts standby", "", "ok 7 3 up ok", "focus=Weather_alerts shows=Standby", 5, false },
 	{ "Weather alerts off", "", "ok 7 3 up ok ok", "focus=Weather_alerts shows=Off", 6, false },
+	// KE0TSE: Weather check and Weather channel just above it (noaa-alert.md 9)
+	{ "Weather channel WX2", "", "ok 7 3 up up ok", "focus=Weather_channel shows=WX2_162.400", 6, false },
+	{ "Weather check on", "", "ok 7 3 up up up ok", "focus=Weather_check shows=On", 7, false },
 #endif
 #endif
 #if CONFIG_DMR && CONFIG_DMR_EMERGENCY && CONFIG_FM

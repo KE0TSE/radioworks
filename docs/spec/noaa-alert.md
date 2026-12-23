@@ -114,3 +114,37 @@ alert" when it starts.
 `radioCoreTest` (`test_noaa_alert`) checks standby on the 162.550 MHz channel: silent with the squelch open, a TOR
 header read once and played, the tone after it, silent again after "NNNN", an RWT read but silent, Monitor playing
 it, and Off decoding nothing.
+
+## 9. Weather check
+
+Settings > Talk & listen > **Weather check** (Off, the default, or On) and **Weather channel** (WX1 to WX7, default
+WX1) are one codeplug key, `CODEPLUG_KEY_KE_WX_CHECK` (0x805A: on, 1 or 0, then the channel; absent = off, WX1; the
+key goes when both are back at their defaults). The radio core reads it in `kv_load`, so a change applies at once.
+
+With it on, and Weather alerts not Off, the radio looks at the weather channel in the background (`wxc_*` in
+`core/radio/radio_sm.c`, kept in plain RAM):
+
+- **When.** Every 2.5 s, while the radio is idle on an FM or DMR channel: squelch closed, no call, no DMR reply window
+  or one-shot target, the last reception over for 3 s, no PTT, Monitor off. Never while scanning or in dual watch
+  (they move the receiver themselves), on a weather channel (it hears the alerts itself, section 3), on a P25, NXDN,
+  YSF, D-STAR, trunked or AM channel, in hotspot mode, during an APRS job, a frequency search, a start tone, a CW ID or
+  a debug link detour. A board without `speaker_mute` doesn't look (the hold below needs it).
+- **A look.** 480 ms (six of the detector's windows) on the weather channel, FM, 25 kHz, no tone, with the speaker held
+  by `speaker_mute` and the FM receive audio open for the detector. On DMR the stack stops for the look (`dmr_end`);
+  the channel's talk target for now and hear all latch are kept and come back. Then the radio tunes back (`tune`).
+- **The tone.** A look whose last two windows or more held the 1050 Hz tone stays on the weather channel for up to
+  6 s, or until the tone has been gone 1 s after the first second, so the detector can count its 3 s (section 2). The
+  tone lasts 8 to 10 s, so a look every 2.5 s catches it.
+- **The alert.** The tone, or a SAME header that isn't the weekly test, starts the alert as on the weather channel
+  (section 5): the banner, and the speaker plays the weather channel for 5 minutes after the last tone or header, or 3 s
+  after the end of message. The screen still shows the channel. Then the radio tunes back and the looks go on.
+- **PTT** at any time, or any tune (a channel or zone change), ends a look or an alert at once: PTT talks on the
+  channel. The setting off, or Weather alerts Off, ends it too.
+
+What it costs: the receiver is off the channel 480 ms in every 2.5 s, so a call that starts then can lose its first
+half second, and on DMR the call may need a moment more to be picked up. Turn the check off where that matters.
+
+`radioCoreTest` (`test_wx_check`) checks the setting's write and read, the looks on an FM and a DMR channel and the
+channel coming back each time, none during a reception or 3 s after it, a tone heard on a look becoming an alert that
+plays and ends with its end of message, PTT during an alert transmitting on the channel, no look on the weather
+channel, and none once it is off.

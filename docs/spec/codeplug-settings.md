@@ -178,6 +178,7 @@ as absent, and the radio keeps its own values (4). A channel tag absent that way
 | 0x8056 | Zone DMR aliases | string | each zone's DMR talker alias, 16 bytes padded with NULs (as 0x8052); empty = the global alias | CPS Radio tab, Identity | `CONFIG_DMR_TALKER_ALIAS` |
 | 0x8057 | Zone NXDN aliases | string | each zone's NXDN alias, 14 bytes padded with NULs (as 0x8056) | CPS Radio tab, Identity | `CONFIG_NXDN` |
 | 0x8058 | Callsign | string | W2WFP build: the callsign the SFR CW ID and APRS send, A-Z, 0-9 and /, at most 10; absent = none (the radio name is never sent) ([w2wfp.md](w2wfp.md) 50) | CPS Radio tab, Identity | none |
+| 0x805A | Weather check | 2 bytes | KE0TSE: on (1) or off, then the weather channel 1-7 Weather check looks at (Settings > Talk & listen, [noaa-alert.md](noaa-alert.md) 9); absent = off, WX1 | the radio's Settings > Talk & listen | off, WX1 |
 | 0x8059 | Power trim | 2 × int8 | KE0TSE: VHF then UHF, per cent of every power level's PA drive (-30 to +40; out of range is held to it) on a calibrated DM-32UV (hal_radio_t.power_trim, `CONFIG_POWER_TRIM`); absent = 0 | the radio's Settings > Advanced | 0, 0 |
 | 0x8047 | MDC sidetone | enum | W2WFP build: a short beep after a release burst, 1 on, 0 or absent off ([mdc1200.md](mdc1200.md) 2) | none | `CONFIG_BEEP` and `CONFIG_FM` |
 | 0x803D | Channel MDC mode | string | W2WFP build: byte n - 1 is channel n's MDC-1200 mode: 0 off, 1 on PTT press, 2 on release, 3 both ([mdc1200.md](mdc1200.md) 3) | none | `CONFIG_FM` |

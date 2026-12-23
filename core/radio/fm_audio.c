@@ -66,6 +66,11 @@ uint8_t fm_audio_take_same(noaa_same_header_t *out)
 	return r;
 }
 
+uint16_t fm_audio_noaa_run(void)
+{
+	return noaa_on ? noaa.consecutive : 0u;
+}
+
 bool fm_audio_take_noaa(void)
 {
 	bool h = noaa_heard;
@@ -75,6 +80,7 @@ bool fm_audio_take_noaa(void)
 #else
 void fm_audio_noaa(bool on) { (void)on; }
 bool fm_audio_take_noaa(void) { return false; }
+uint16_t fm_audio_noaa_run(void) { return 0; }
 uint8_t fm_audio_take_same(noaa_same_header_t *out) { (void)out; return 0; }
 #endif
 
@@ -182,6 +188,7 @@ void fm_audio_stats(uint32_t *n, uint32_t *refused)
 
 void fm_audio_noaa(bool on) { (void)on; }
 bool fm_audio_take_noaa(void) { return false; }
+uint16_t fm_audio_noaa_run(void) { return 0; }
 uint8_t fm_audio_take_same(noaa_same_header_t *out) { (void)out; return 0; }
 void fm_audio_want(bool on) { (void)on; }
 bool fm_audio_active(void) { return false; }

@@ -617,6 +617,9 @@ typedef enum {
 	// KE0TSE: Settings > Advanced > Power trim, per cent of the PA drive (CODEPLUG_KEY_KE_POWER_TRIM)
 	UI_SET_POWER_TRIM_VHF,
 	UI_SET_POWER_TRIM_UHF,
+	// KE0TSE: Settings > Talk & listen > Weather check and Weather channel (CODEPLUG_KEY_KE_WX_CHECK, noaa-alert.md 9)
+	UI_SET_WX_CHECK,
+	UI_SET_WX_CHANNEL,
 	UI_SET_COUNT
 } ui_setting_t;
 

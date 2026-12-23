@@ -82,6 +82,8 @@ static struct {
 	bool keyed;		// between a tx() that keyed and the next tx_off()
 	bool rx_since_tx;	// an rx() since the last tx(): a retune ends a DMR keying (the boards disarm in rx())
 	bool audio;
+	bool spk_held;		// speaker_mute (only while a test plugs it in)
+	int wx_looks;		// rx() on WX1
 	bool led[3];
 	radio_status_t st;
 } hw;
@@ -93,6 +95,8 @@ static void r_set_mode(radio_mode_t m) { hw_mode = m; hw.set_mode_calls++; sim.r
 static bool r_rx(uint32_t hz, radio_bw_t bw, const subtone_t *t)
 {
 	hw.rx_hz = hz;
+	if (hz == 162550000u)
+		hw.wx_looks++;
 	hw.rx_bw = bw;
 	hw.rx_tone = *t;
 	hw.rx_calls++;
@@ -960,6 +964,10 @@ bool codeplug_kv_set(uint16_t key, const void *value, uint16_t len)
 		return true;
 	}
 #endif
+	if (key == CODEPLUG_KEY_KE_WX_CHECK) {	// KE0TSE weather check: kept with the records
+		kv_t3_set(key, value, (uint8_t)len);
+		return true;
+	}
 #if CONFIG_DSTAR
 	// D-STAR: its channels' tags (the route) and the MYCALL suffix, kept with the Tier III records
 	if (key >= 0x100u || key == CODEPLUG_KEY_DSTAR_SUFFIX) {
@@ -979,6 +987,16 @@ bool codeplug_kv_remove(uint16_t key)
 	if (key == CODEPLUG_KEY_W2_CALLSIGN) {
 		kv_callsign = NULL;
 		kv_callsign_writes++;
+		return true;
+	}
+	if (key == CODEPLUG_KEY_KE_WX_CHECK) {
+		for (uint8_t i = 0; i < kv_t3_n; i++) {
+			if (kv_t3[i].key == key) {
+				memmove(&kv_t3[i], &kv_t3[i + 1], (kv_t3_n - i - 1u) * sizeof(kv_t3[0]));
+				kv_t3_n--;
+				kv_serial++;
+			}
+		}
 		return true;
 	}
 #if CONFIG_DSTAR
@@ -1270,6 +1288,7 @@ static void start(void)
 #if CONFIG_NOAA_ALERT
 // KE0TSE (noaa-alert.md 3, 4): the FM audio a board copies for the CPU, a tone at wx_tone_hz (0: silence)
 static double wx_tone_hz;
+static uint32_t wx_tone_at;
 static unsigned long wx_t;
 static bool wx_running;
 static bool wx_rx_start(void) { wx_running = true; return true; }
@@ -1313,7 +1332,9 @@ static uint16_t wx_rx_read(int16_t *buf, uint16_t max)
 			buf[i] = wx_rec[wx_rec_at++];
 			continue;
 		}
-		buf[i] = wx_tone_hz == 0 ? 0 : (int16_t)(12000.0 * sin(6.283185307179586 * wx_tone_hz * (double)wx_t / 8000.0));
+		// wx_tone_at: the tone only on that frequency (a weather check's looks); 0 everywhere
+		bool here = wx_tone_at == 0 || hw.rx_hz == wx_tone_at;
+		buf[i] = wx_tone_hz == 0 || !here ? 0 : (int16_t)(12000.0 * sin(6.283185307179586 * wx_tone_hz * (double)wx_t / 8000.0));
 	}
 	return n;
 }
@@ -7560,6 +7581,115 @@ static void test_power_trim(void)
 	req(RREQ_PTT, 0);
 	poll_for(300);
 }
+
+#if CONFIG_NOAA_ALERT
+static void r_speaker_mute(bool m) { hw.spk_held = m; }
+
+// KE0TSE weather check (noaa-alert.md 9): on an FM or DMR channel the radio looks at its weather channel every 2.5 s,
+// speaker held, and comes back; a look that hears the tone stays, the alert plays there until its end of message,
+// then the channel is back as it was. PTT, the setting off, and a weather channel of its own end or stop the looks
+static void test_wx_check(void)
+{
+	setup_codeplug();
+	const hal_afsk_t *was = board.afsk;
+	board.afsk = &wx_afsk;
+	fake_radio.speaker_mute = r_speaker_mute;
+	wx_tone_hz = 0;
+	wx_tone_at = 162550000u;
+	start();
+	// the setting: off, WX1 until written
+	CHECK(ui_svc_setting_get(UI_SET_WX_CHECK) == 0 && ui_svc_setting_get(UI_SET_WX_CHANNEL) == 1);
+	CHECK(!ui_svc_setting_set(UI_SET_WX_CHANNEL, 8) && !ui_svc_setting_set(UI_SET_WX_CHECK, 2));
+	poll_for(6000);
+	CHECK(hw.wx_looks == 0);	// off: no looks
+	CHECK(ui_svc_setting_set(UI_SET_WX_CHECK, 1));
+	ui_svc_keys_poll();
+	storage_job_poll();
+	uint8_t v[2] = { 0, 0 };
+	CHECK(codeplug_kv_get(CODEPLUG_KEY_KE_WX_CHECK, v, 2) == 2 && v[0] == 1 && v[1] == 1);
+	CHECK(ui_svc_setting_get(UI_SET_WX_CHECK) == 1);
+	radio_sm_tick(&sm, now);	// the key's change reaches the radio
+	// FM (Simplex): looks, each back on the channel, nothing heard, nothing played
+	CHECK(sm.view.ch.rx_hz == 146520000);
+	poll_for(10000);
+	CHECK(hw.wx_looks >= 3 && hw.wx_looks <= 5);
+	poll_for(600);	// past any look
+	CHECK(hw.rx_hz == 146520000 && sm.view.ch.rx_hz == 146520000 && sm.view.wx_alerts == 0 && !hw.audio);
+	// a reception on the channel: no look while it plays, nor for 3 s after
+	rx_signal(10, true);
+	poll_for(200);
+	int looks = hw.wx_looks;
+	poll_for(6000);
+	CHECK(sm.view.state == RS_RX && hw.wx_looks == looks && hw.rx_hz == 146520000);
+	rx_signal(120, true);
+	poll_for(2500);
+	CHECK(hw.wx_looks == looks);
+	poll_for(3000);
+	CHECK(hw.wx_looks > looks);
+	// the alert tone on the weather channel: a look hears it and stays, the alert comes, the speaker plays it
+	wx_tone_hz = 1050;
+	poll_for(9000);
+	CHECK(sm.view.wx_alerts == 1 && hw.rx_hz == 162550000 && !hw.spk_held && hw.audio);
+	CHECK(sm.view.ch.rx_hz == 146520000);	// the channel is still the radio's
+	// the tone ends, the message plays on; its end of message: back on the channel
+	wx_tone_hz = 0;
+	poll_for(5000);
+	CHECK(hw.rx_hz == 162550000 && hw.audio);
+	wx_rec_n = wx_rec_at = 0;
+	for (int k = 0; k < 3; k++)
+		wx_same_burst("NNNN");
+	poll_for(8000);
+	bool home = false;
+	for (int i = 0; i < 40 && !home; i++) {
+		poll_for(20);
+		home = hw.rx_hz == 146520000;	// between looks
+	}
+	CHECK(home && sm.view.wx_alerts == 1 && !hw.audio);
+	// PTT during an alert: back on the channel and on the air there
+	wx_tone_hz = 1050;
+	poll_for(9000);
+	CHECK(sm.view.wx_alerts == 2 && hw.rx_hz == 162550000);
+	hw.tx_calls = 0;
+	req(RREQ_PTT, 1);
+	poll_for(200);
+	CHECK(sm.view.state == RS_TX && hw.tx_calls == 1 && hw.tx_hz == 146520000);
+	looks = hw.wx_looks;
+	poll_for(5000);
+	CHECK(hw.wx_looks == looks);	// none while transmitting
+	req(RREQ_PTT, 0);
+	wx_tone_hz = 0;
+	poll_for(300);
+	// DMR: looks too, and the stack is back after each
+	req(RREQ_ZONE_POS, 3);
+	poll_for(4000);
+	CHECK(sm.view.ch.mode == RADIO_MODE_DMR);
+	looks = hw.wx_looks;
+	poll_for(6000);
+	CHECK(hw.wx_looks > looks);
+	poll_for(600);
+	CHECK(hw.rx_hz == 438500000 && sm.dmr_running);
+	// the weather channel itself: no looks (it hears the alerts as before)
+	req(RREQ_ZONE_POS, 1);
+	poll_for(4000);
+	looks = hw.wx_looks;
+	poll_for(6000);
+	CHECK(hw.wx_looks == looks && hw.rx_hz == 162550000);
+	// off again: the key goes, no more looks
+	req(RREQ_ZONE_POS, 0);
+	CHECK(ui_svc_setting_set(UI_SET_WX_CHECK, 0));
+	ui_svc_keys_poll();
+	storage_job_poll();
+	radio_sm_tick(&sm, now);
+	CHECK(codeplug_kv_get(CODEPLUG_KEY_KE_WX_CHECK, v, 2) < 0);
+	poll_for(1000);
+	looks = hw.wx_looks;
+	poll_for(6000);
+	CHECK(hw.wx_looks == looks && hw.rx_hz == 146520000);
+	fake_radio.speaker_mute = NULL;
+	wx_tone_at = 0;
+	board.afsk = was;
+}
+#endif
 
 // KE0TSE: APRS > Callsign: what the row shows (Identity's, else the radio name standing in), what it takes, the write
 // (a storage job, once) and the removal
@@ -16514,6 +16644,9 @@ int main(void)
 	test_callsign_setting();
 #if CONFIG_POWER_TRIM
 	test_power_trim();
+#if CONFIG_NOAA_ALERT
+	test_wx_check();
+#endif
 #endif
 #endif
 	test_rx_ext();
