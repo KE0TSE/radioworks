@@ -55,8 +55,8 @@ static const band_t bands[] = {
 #endif
 };
 
-// W2WFP: three levels, the same on both bands: L 1 W, M 2.5 W, H 5 W (DM32_USER_LEVELS in power_levels.h, set with a
-// wattmeter, hardware-dm32.md 11.4)
+// Three levels: L 1 W, M 5 W, H the factory calibration's full power (about 10 W VHF, 8-9 W UHF). KE0TSE: W2WFP's
+// line had L 1 W, M 2.5 W, H 5 W (DM32_USER_LEVELS in power_levels.h, hardware-dm32.md 11.4)
 static const char *const power_names[] = { "L", "M", "H" };
 _Static_assert(sizeof(power_names) / sizeof(power_names[0]) == sizeof((const uint8_t[])DM32_USER_LEVELS),
 	       "a name for each user level");

@@ -1449,8 +1449,9 @@ For a UHF frequency below 400 MHz an unsigned subtraction gives idx 4. Clamp to 
 ### 11.4 Power levels
 
 RadioFoundry has five levels: 500 mW, 1 W, 2.5 W, 5 W, and the high row H at the top (8 W on UHF, 9 W on VHF). The
-lower four are the same power on both bands. RadioWorks offers three of them on both bands, L 1 W, M 2.5 W and H 5 W (`DM32_USER_LEVELS`,
-`board.power_names` L, M, H); 500 mW stays the PA ramps' floor (`dm32_knee_drive`). The drives are in `boards/dm32/power_levels.h`
+lower four are the same power on both bands. KE0TSE's build offers three of them, as Baofeng rates the radio: L 1 W, M 5 W
+and H the high row, the factory calibration's full power (`DM32_USER_LEVELS` { 1, 3, 4 }, `board.power_names` L, M, H;
+W2WFP's line offered L 1 W, M 2.5 W, H 5 W); 500 mW stays the PA ramps' floor (`dm32_knee_drive`). The drives are in `boards/dm32/power_levels.h`
 (`dm32_floor_drive`, `dm32_level_drive`), on the rows of 11.3 with one change: past the last point (470 MHz) the rows
 are held at that point, not extrapolated (`bf_cal_power_held`). Extrapolated, the falling low row put the two lowest
 levels at 479.975 MHz at 639 and 790, where the PA gives nothing.

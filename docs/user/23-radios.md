@@ -498,10 +498,12 @@ hold), or change the power with **\***, **1**.
 
 ### DM-32UV power levels
 
-Three power levels, the same on both bands: **L** 1 W, **M** 2.5 W and **H** 5 W, measured into a dummy load. Over
-each band they read within about 1 dB of those powers. Every level is set from the radio's own factory calibration, so
-a radio whose amplifier needs more drive gets more ([how](../spec/hardware-dm32.md#114-power-levels)). A radio without
-a valid factory calibration gives about 1 W at L and about 2 W at M and H. A channel without a power in the codeplug
+Three power levels: **L** 1 W, **M** 5 W and **H** full power, the radio's own factory calibration of its high level
+(about 10 W on VHF and 8 to 9 W on UHF, as the stock firmware gives). L and M read within about 1 dB over each band.
+Every level is set from the radio's own factory calibration, so a radio whose amplifier needs more drive gets more
+([how](../spec/hardware-dm32.md#114-power-levels)). H on long transmissions (APRS beacons, long DMR overs) warms the
+radio and drains the battery fastest. A radio without a valid factory calibration gives about 1 W at L and about 2 W
+at M and H. A channel without a power in the codeplug
 uses L. Press **\***, then **1**, to step through the levels.
 
 ### DM-32UV battery

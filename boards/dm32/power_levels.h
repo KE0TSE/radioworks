@@ -13,9 +13,11 @@
 #include "radio/pa_level.h"
 
 #define DM32_POWER_LEVELS	5u
-// W2WFP: the levels the radio offers (L, M, H in board.c), as indexes into the five: 1 W, 2.5 W and 5 W. The 500 mW
-// level stays the ramps' floor (dm32_floor_drive) and isn't offered; the high row isn't offered either
-#define DM32_USER_LEVELS	{ 1u, 2u, 3u }
+// The levels the radio offers (L, M, H in board.c), as indexes into the five. KE0TSE: 1 W, 5 W and the high row, the
+// radio's own factory calibration of its full power (about 10 W VHF, 8-9 W UHF), as Baofeng rates the DM-32UV (10 W
+// high, 5 W mid, 1 W low). W2WFP's line stopped at 5 W ({ 1, 2, 3 }: 1 W, 2.5 W, 5 W). 500 mW stays the ramps' floor
+// (dm32_floor_drive) and isn't offered. A radio without a valid calibration stays at the fallback drive, about 2 W
+#define DM32_USER_LEVELS	{ 1u, 3u, 4u }
 #define DM32_UHF_FROM_HZ	280000000u	// the PA / LNA band split (8.5): the levels follow it
 
 // The levels over the lowest: 1 W, 2.5 W, 5 W, then the high row (8 W UHF, 9 W VHF). VHF: places on the rows
