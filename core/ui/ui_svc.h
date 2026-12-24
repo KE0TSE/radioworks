@@ -463,6 +463,15 @@ bool ui_svc_zone_offer_import(uint32_t serial, uint16_t zone);
 #define UI_DUAL_CLASSIC 0x40000
 #define UI_DUAL_HOLD_SHIFT 19
 #define UI_DUAL_V2 0x200000
+// KE0TSE: Duty is UI_DUAL_CLASSIC and UI_DUAL_V2 together (a firmware before it reads Classic)
+#define UI_DUAL_DUTY (UI_DUAL_CLASSIC | UI_DUAL_V2)
+enum { UI_DUAL_STYLE_PRO, UI_DUAL_STYLE_PRO2, UI_DUAL_STYLE_DUTY, UI_DUAL_STYLE_CLASSIC, UI_DUAL_STYLES };
+static inline uint8_t ui_dual_style_of(int32_t code)
+{
+	if ((code & UI_DUAL_DUTY) == UI_DUAL_DUTY)
+		return UI_DUAL_STYLE_DUTY;
+	return (code & UI_DUAL_CLASSIC) ? UI_DUAL_STYLE_CLASSIC : (code & UI_DUAL_V2) ? UI_DUAL_STYLE_PRO2 : UI_DUAL_STYLE_PRO;
+}
 #define UI_DUAL_HOLD_MASK 0x180000
 #define UI_DUAL_DISPLAY 0x3C0000 // dual_state bits 2..5 in the upper half
 

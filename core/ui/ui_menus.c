@@ -8577,7 +8577,7 @@ static void group_item(uint16_t i, ui_item_t *it)
 		int32_t code = ui_svc_setting_get(UI_SET_DUAL_B);
 		int hold = (code & UI_DUAL_HOLD_MASK) >> UI_DUAL_HOLD_SHIFT;
 		const char *value = s->id == SA_DUAL_PRO ?
-			(code & UI_DUAL_CLASSIC ? "Classic" : code & UI_DUAL_V2 ? "2.0" : "1.0") :
+			(const char *[]){ "1.0", "2.0", "Duty", "Classic" }[ui_dual_style_of(code)] :
 			hold == 2 ? TR(VALUE_OFF, "Off") : hold == 1 ? TR(SET_CARD_LIVE, "Live only") :
 			TR(SET_CARD_HOLD, "Live + 3s");
 		str_copy(it->value, sizeof it->value, value);

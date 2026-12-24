@@ -131,6 +131,129 @@ void ui_draw_command(const radio_view_t *v, const ui_state_t *s, unsigned focus,
 	}
 }
 
+// --- KE0TSE: Duty, a public-safety portable's look on Modern Pro 2.0's panes (two channels, the same cards) ---
+// Black, a status bar of signal bars, clock and battery, square panes with the zone in blue over the channel in large
+// white, its mode and power in boxed tags, and a full-width RECEIVING (green) or TRANSMITTING (red) bar in the pane
+#define DUTY_BG RGB565(0, 0, 0)
+#define DUTY_PANEL RGB565(4, 12, 24)
+#define DUTY_BAR RGB565(15, 40, 71)
+#define DUTY_BUSY RGB565(239, 159, 39)
+
+// Four rising bars, lit by the signal (dBm; 0: none)
+static void duty_bars(int x, int y, int h, int dbm, color_t on)
+{
+	int n = dbm < 0 && dbm != INT16_MIN ? (dbm + 125) / 12 + 1 : 0;
+	if (n > 4)
+		n = 4;
+	for (int i = 0; i < 4; i++) {
+		int bh = h * (i + 1) / 4;
+		gfx_fill(x + i * 5, y + h - bh, 4, bh, i < n ? on : PRO_LINE);
+	}
+}
+
+// A word in a box: inverted (fill) or outlined
+static int duty_tag(const font_t *f, int x, int y, int h, const char *word, color_t c, bool fill)
+{
+	if (!word || !word[0])
+		return 0;
+	int w = gfx_text_width(f, word) + 6;
+	if (fill)
+		gfx_fill(x, y, w, h, c);
+	else
+		gfx_rect(x, y, w, h, c);
+	gfx_text(f, x + 3, y + (h - f->h) / 2, word, fill ? DUTY_BG : c);
+	return w;
+}
+
+static void duty_strip(const radio_view_t *v, const ui_state_t *s, int h)
+{
+	int w = gfx_width();
+	const font_t *f = &font_aa_8x16;
+	if (s->locked || s->unread || s->no_battery || s->battery_pct <= 15 || v->state == RS_TX) {
+		ui_draw_top(v, s, NULL, NULL);
+		return;
+	}
+	gfx_fill(0, 0, w, h - 1, DUTY_BAR);
+	const ui_dual_t *d = &s->dual;
+	unsigned at = d->rx != UI_DUAL_NONE && d->rx < 2 ? d->rx : d->sel < 2 ? d->sel : 0;
+	duty_bars(5, 3, h - 7, d->pane[at].rx ? d->pane[at].rssi_dbm : 0, PRO_RX);
+	char buf[16];
+	sbuf_t b;
+	sb_init(&b, buf, sizeof buf);
+	ui_position_t pos;
+	if (s->gps >= UI_GPS_SEARCH && ui_svc_position(&pos) && pos.utc_hms != 0xffffffffu) {
+		uint32_t mins = pos.utc_hms / 10000u * 60u + pos.utc_hms / 100u % 100u;
+		bool utc = true;
+#if CONFIG_W2_STYLES
+		uint8_t opts = ui_svc_w2_style_extras();
+		utc = (opts & 8u) != 0;
+		if (!utc)
+			mins = clock_local_minutes(pos.date, pos.utc_hms, s->w2_utc_off,
+				(opts & 16u) ? CLOCK_DST_US : (opts & 32u) ? CLOCK_DST_EU : CLOCK_DST_NONE);
+#endif
+		sb_u32(&b, mins / 60u % 24u, 2);
+		sb_chr(&b, ':');
+		sb_u32(&b, mins % 60u, 2);
+		if (utc)
+			sb_chr(&b, 'Z');
+	} else {
+		sb_str(&b, "DUAL");
+	}
+	pro_text(f, 0, 0, w, h, buf, 0, PRO_SOFT);
+	int bw = 2 * f->w + 4, bh = f->h / 2 + 1;
+	gfx_icon_battery(w - bw - 5, (h - bh) / 2, bw, bh, s->battery_pct, PRO_TEXT,
+			 s->battery_pct <= 30 ? DUTY_BUSY : PRO_RX);
+#if CONFIG_GPS
+	if (s->gps != UI_GPS_NONE) {
+		const gps_glyph_t *g = gps_glyph(bh);
+		gps_icon(w - bw - 10 - g->w, (h - g->h) / 2, g, s->gps, PRO_TEXT);
+	}
+#endif
+}
+
+static void duty_pane(const ui_state_t *s, int i, int y, int h, bool dim, bool tx)
+{
+	const ui_dual_pane_t *p = &s->dual.pane[i];
+	int w = gfx_width();
+	bool sel = s->dual.sel == i;
+	const font_t *f = ui_layout.small;
+	int margin = 4, x = 10, end = w - 10, row = 20;
+	color_t ink = dim ? PRO_LINE : PRO_TEXT, blue = dim ? PRO_LINE : PRO_BLUE, soft = dim ? PRO_LINE : PRO_SOFT;
+	color_t edge = dim ? PRO_LINE : tx ? PRO_TX : p->rx ? PRO_RX : sel ? PRO_BLUE : PRO_LINE;
+	pro_box(margin, y, w - 2 * margin, h, 2, edge, DUTY_PANEL);
+	if (sel && !dim)
+		pro_box(margin + 1, y + 1, w - 2 * margin - 2, h - 2, 2, edge, DUTY_PANEL);	// a 2 px edge on the selected one
+	int top = y + 5;
+	// The pane's letter, the zone in blue, the power right
+	int tw = duty_tag(f, x, top, row, i ? "B" : "A", sel ? blue : soft, sel);
+	const char *power = ui_power_name(p->power, p->tx_hz);
+	int pw = gfx_text_width(f, power) + 6;
+	pro_text(f, x + tw + 6, top, end - x - tw - pw - 12, row, p->vfo ? "VFO" : p->zone, -1, blue);
+	duty_tag(f, end - pw, top, row, power, soft, false);
+	// The channel, large
+	char buf[48];
+	dual_name(s, i, buf, sizeof buf);
+	int bar = 22, by = y + h - bar - 4;
+	int ny = top + row + 2;
+	pro_text(ui_layout.large, x, ny, end - x, by - ny - 2, buf, -1, ink);
+	// The bottom: the call's bar, else the mode in a box and the talk group or the channel's details
+	if (!dim && (tx || p->rx || p->busy)) {
+		color_t c = tx ? PRO_TX : p->rx ? PRO_RX : DUTY_BUSY;
+		gfx_fill(margin + 2, by, w - 2 * margin - 4, bar, c);
+		pro_text(ui_layout.small, x, by, end - x - 30, bar, tx ? "TRANSMITTING" : p->rx ? "RECEIVING" : "BUSY", -1, DUTY_BG);
+		if (p->rx && !tx)
+			duty_bars(end - 20, by + 4, bar - 8, p->rssi_dbm, DUTY_BG);
+		return;
+	}
+	int mw = duty_tag(f, x, by + 1, bar - 2, dual_mode_word(p), blue, true);
+	if (p->target[0] || p->detail[0])
+		pro_text(f, x + mw + 6, by, end - x - mw - 6, bar, p->target[0] ? p->target : p->detail, -1, soft);
+	else {
+		pro_freq(buf, sizeof buf, "", p->rx_hz);
+		pro_text(f, x + mw + 6, by, end - x - mw - 6, bar, buf, -1, soft);
+	}
+}
+
 static void pro_strip(const radio_view_t *v, const ui_state_t *s, int h)
 {
 	int w = gfx_width();
@@ -246,7 +369,7 @@ static void pro_pane(const ui_state_t *s, int i, int y, int h, bool dim, bool tx
 		sb_str(&b, p->target);
 	}
 	int dy = y + h - row - 2, mw = big ? 78 : 40;
-	if (s->dual.pro2 && !big) {
+	if ((s->dual.pro2 || s->dual.duty) && !big) {
 		pro_text(f, x, dy, end - x - 35, row, buf, -1, dim ? PRO_LINE : PRO_SOFT);
 		if (p->rx && p->rssi_dbm < 0 && p->rssi_dbm != INT16_MIN) {
 			sb_init(&b, buf, sizeof buf);
@@ -354,7 +477,7 @@ static void __attribute__((noinline)) pro_card(const radio_view_t *v, const ui_s
 	if (!name[0])
 		str_copy(name, sizeof value, dual_mode_word(p));
 	int title = big ? 40 : mono ? 9 : 18;
-		bool timer = d->pro2 && tx && big && v->tot_s && !mono;
+		bool timer = (d->pro2 || d->duty) && tx && big && v->tot_s && !mono;
 	if (timer) {
 		unsigned used = v->tx_elapsed_ms / 1000u;
 		unsigned left = used < v->tot_s ? v->tot_s - used : 0;
@@ -447,7 +570,8 @@ static bool pro_home(const radio_view_t *v, const ui_state_t *s)
 		pro_card(v, s, tx);
 		return true;
 	}
-	gfx_clear(PRO_BG);
+	bool duty = d->duty && big;	// KE0TSE: Duty on a big screen (a small one draws it as 2.0)
+	gfx_clear(duty ? DUTY_BG : PRO_BG);
 	int top = big ? 23 : 13, gap = big ? 5 : 2;
 	// The panes keep the full height whatever shows at the bottom: the key lock, talk back, a toast and a banner draw
 	// over the last heard list. Reserving room for them shrank the panes below their minimum, so Home went back to
@@ -461,11 +585,17 @@ static bool pro_home(const radio_view_t *v, const ui_state_t *s)
 	if (!status && bars >= top) {
 		// Keep the pane fonts and use space from the history while the bars cover the strip.
 		top = bars + 1;
+	} else if (duty) {
+		duty_strip(v, s, top - 1);
 	} else {
 		pro_strip(v, s, top - 1);
 	}
-	for (int i = 0; i < 2; i++)
-		pro_pane(s, i, top + i * (ph + gap), ph, show, tx && i == d->sel);
+	for (int i = 0; i < 2; i++) {
+		if (duty)
+			duty_pane(s, i, top + i * (ph + gap), ph, show, tx && i == d->sel);
+		else
+			pro_pane(s, i, top + i * (ph + gap), ph, show, tx && i == d->sel);
+	}
 	pro_history(s, top + 2 * (ph + gap), h - 1, show);
 	if (show)
 		pro_card(v, s, tx);

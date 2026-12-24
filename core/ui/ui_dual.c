@@ -140,7 +140,8 @@ static void state_save(void)
 {
 	const ui_dual_t *d = dual();
 	uint8_t sel = d->back_to != UI_DUAL_NONE ? d->back_to : d->sel;
-	int32_t style = (d->classic ? UI_DUAL_CLASSIC : d->pro2 ? UI_DUAL_V2 : 0) | ((int32_t)d->hold << UI_DUAL_HOLD_SHIFT);
+	int32_t style = (d->duty ? UI_DUAL_DUTY : d->classic ? UI_DUAL_CLASSIC : d->pro2 ? UI_DUAL_V2 : 0) |
+			((int32_t)d->hold << UI_DUAL_HOLD_SHIFT);
 	if (!d->on)
 		ui_svc_setting_set(UI_SET_DUAL_B, style | (b_known ? pane_code(1) : 0));
 	else
@@ -584,25 +585,27 @@ void ui_dual_stop(void)
 void ui_dual_display_toggle(bool card)
 {
 	int32_t code = ui_svc_setting_get(UI_SET_DUAL_B);
-	bool classic = (code & UI_DUAL_CLASSIC) != 0;
-	bool pro2 = !classic && (code & UI_DUAL_V2) != 0;
+	// The styles in turn, Modern Pro, Classic, Modern Pro 2.0, then (KE0TSE) Duty
+	static const uint8_t next[UI_DUAL_STYLES] = { [UI_DUAL_STYLE_PRO] = UI_DUAL_STYLE_CLASSIC,
+		[UI_DUAL_STYLE_CLASSIC] = UI_DUAL_STYLE_PRO2, [UI_DUAL_STYLE_PRO2] = UI_DUAL_STYLE_DUTY,
+		[UI_DUAL_STYLE_DUTY] = UI_DUAL_STYLE_PRO };
+	uint8_t style = ui_dual_style_of(code);
 	uint8_t hold = (uint8_t)((code & UI_DUAL_HOLD_MASK) >> UI_DUAL_HOLD_SHIFT);
 	if (hold > 2)
 		hold = 0;
 	if (card)
 		hold = (uint8_t)((hold + 1u) % 3u);
-	else {
-		bool was_classic = classic;
-		classic = !classic && !pro2;
-		pro2 = was_classic;
-	}
-	code = (code & ~UI_DUAL_DISPLAY) | (classic ? UI_DUAL_CLASSIC : pro2 ? UI_DUAL_V2 : 0) | ((int32_t)hold << UI_DUAL_HOLD_SHIFT);
+	else
+		style = next[style];
+	static const int32_t bits[UI_DUAL_STYLES] = { 0, UI_DUAL_V2, UI_DUAL_DUTY, UI_DUAL_CLASSIC };
+	code = (code & ~UI_DUAL_DISPLAY) | bits[style] | ((int32_t)hold << UI_DUAL_HOLD_SHIFT);
 	if (!ui_svc_setting_set(UI_SET_DUAL_B, code)) {
 		ui_toast(TR(TOAST_SAVE_FAILED, "Couldn't save: try again"));
 		return;
 	}
-	dual()->classic = classic;
-	dual()->pro2 = pro2;
+	dual()->classic = style == UI_DUAL_STYLE_CLASSIC;
+	dual()->pro2 = style == UI_DUAL_STYLE_PRO2;
+	dual()->duty = style == UI_DUAL_STYLE_DUTY;
 	dual()->hold = hold;
 }
 
@@ -1151,8 +1154,10 @@ static bool resume_poll(ui_dual_t *d, const radio_view_t *v)
 		return false;	// not on a channel yet
 	resume = false;
 	int32_t code = ui_svc_setting_get(UI_SET_DUAL_B);
-	d->classic = (code & UI_DUAL_CLASSIC) != 0;
-	d->pro2 = !d->classic && (code & UI_DUAL_V2) != 0;
+	uint8_t style = ui_dual_style_of(code);
+	d->classic = style == UI_DUAL_STYLE_CLASSIC;
+	d->pro2 = style == UI_DUAL_STYLE_PRO2;
+	d->duty = style == UI_DUAL_STYLE_DUTY;
 	d->hold = (uint8_t)((code & UI_DUAL_HOLD_MASK) >> UI_DUAL_HOLD_SHIFT);
 	if (d->hold > 2)
 		d->hold = 0;
@@ -1470,7 +1475,7 @@ static void actions_item(uint16_t i, ui_item_t *it)
 	case DA_COMMAND: sb_str(&b, TR(MM_COMMAND, "Command Center")); break;
 	case DA_STYLE:
 		sb_str(&b, "Home style");
-		sb_str(&vb, d->classic ? "Classic" : d->pro2 ? "Modern Pro 2.0" : "Modern Pro");
+		sb_str(&vb, d->duty ? "Duty" : d->classic ? "Classic" : d->pro2 ? "Modern Pro 2.0" : "Modern Pro");
 		break;
 	case DA_OVERLAY:
 		sb_str(&b, "Caller card");

@@ -92,7 +92,8 @@ typedef struct {
 	} hist[4];		// the last calls, newest first: Home lists them where there is room
 	ui_dual_pane_t pane[2];
 	// Dual watch presentation, style and hold saved in dual_state. Hold 0 = three seconds, 1 = live, 2 = off.
-	bool classic, pro2, buddy, card, dismissed, live, group;
+	// KE0TSE: duty, the Duty style (a public-safety portable's look, Modern Pro 2.0's panes and cards)
+	bool classic, pro2, duty, buddy, card, dismissed, live, group;
 	uint8_t hold, source_pane;
 	int16_t signal;
 	uint32_t src, dst, began, seconds;

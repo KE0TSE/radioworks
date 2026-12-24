@@ -129,6 +129,14 @@ and both names in one font (the largest both fit, never smaller than row 2; a lo
 
 Every screen in every class is in the gallery (`docs/ux/screens/*/home_dual*.png`, `dual_*.png`).
 
+**Home styles** (KE0TSE, color displays in the Dark theme; Settings > Display > Modern Pro, or the dual watch menu's
+Home style, steps through them): Modern Pro (1.0), Classic (the layout above), Modern Pro 2.0 (a round signal dial
+in each pane) and Duty. Duty is a public-safety portable's look on the 240x320 class: black, a status bar of signal
+bars, clock and battery, square panes with the zone in blue over the channel in large white, the mode and power in
+boxed tags, and a full-width RECEIVING (green), TRANSMITTING (red) or BUSY (amber) bar in the pane; a smaller display
+draws it as Modern Pro 2.0. Every style keeps the live caller and transmit cards. Duty is saved as the Classic and 2.0
+bits together (`UI_DUAL_DUTY`), which a firmware before it reads as Classic.
+
 ## 4. Keys while it runs
 
 | Key | Does |

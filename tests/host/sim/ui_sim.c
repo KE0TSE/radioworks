@@ -4091,6 +4091,22 @@ static bool run_token(char *t, char *err, size_t len)
 		return true;
 	}
 #if CONFIG_W2_STYLES
+#if CONFIG_DUAL_WATCH
+	if (strcmp(t, "dualstyle") == 0 && arg != NULL) {	// KE0TSE: the dual watch Home style: pro, pro2, duty, classic
+		static const char *const names[UI_DUAL_STYLES] = { "pro", "pro2", "duty", "classic" };
+		for (int k = 0; k < UI_DUAL_STYLES; k++) {
+			if (strcmp(arg, names[k]) == 0) {
+				int32_t code = ui_svc_setting_get(UI_SET_DUAL_B);
+				while (ui_dual_style_of(code) != k) {
+					ui_dual_display_toggle(false);
+					code = ui_svc_setting_get(UI_SET_DUAL_B);
+				}
+				return true;
+			}
+		}
+		return false;
+	}
+#endif
 	if (strcmp(t, "style") == 0 && arg != NULL) {	// W2WFP: the display style (w2wfp.md 30): standard, tactical, modern
 		int v = strcmp(arg, "tactical") == 0 ? UI_W2_STYLE_TACTICAL : strcmp(arg, "modern") == 0 ?
 			UI_W2_STYLE_MODERN : UI_W2_STYLE_STANDARD;
