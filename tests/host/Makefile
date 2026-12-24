@@ -65,6 +65,10 @@ dmrDataTest: $(SOURCES) $(CORE)/dmr/dmrData.h $(CORE)/hotspot/dmrDataFrame.h
 
 HSDATA  := hotspotDataTest.c $(CORE)/hotspot/hotspotData.c $(DATA) $(FRAME)
 
+# KE0TSE: the rate 3/4 trellis decode from soft values (dmrFecTrellis34DecodeSoft)
+dmrTrellis34Test: dmrTrellis34Test.c $(FRAME) $(CORE)/dmr/fec/dmrFec.h
+	$(CC) $(CFLAGS) -o $@ dmrTrellis34Test.c $(FRAME) -lm
+
 hotspotDataTest: $(HSDATA) $(CORE)/hotspot/hotspotData.h
 	$(CC) $(CFLAGS) -o $@ $(HSDATA) $(CRC16)
 
@@ -116,6 +120,7 @@ dmrDataServiceTestNoTms: $(SVC) $(CORE)/dmr/dmrDataService.c $(CORE)/dmr/dmrData
 
 # LRRP on its own: request decoding (malformed and mutated too), the answers' bounds, the distance
 TESTS   += lrrpTest
+TESTS   += dmrTrellis34Test
 lrrpTest: lrrpTest.c fuzz.h $(CORE)/dmr/dmrLrrp.c $(CORE)/dmr/dmrLrrp.h $(CORE)/dmr/call/dmr_lc.c $(CORE)/dmr/fec/dmrFec.c $(CORE)/dmr/fec/dmrSoftComb.c
 	$(CC) $(CFLAGS) -Wshadow -o $@ lrrpTest.c $(CORE)/dmr/dmrLrrp.c $(CORE)/dmr/call/dmr_lc.c $(CORE)/dmr/fec/dmrFec.c $(CORE)/dmr/fec/dmrSoftComb.c -lm $(CRC16)
 
@@ -329,6 +334,7 @@ run: $(TESTS)
 	./dmrFecTest
 	./dmrSoftBptcTest
 	./dmrSoftCombTest
+	./dmrTrellis34Test
 	./dmrDataTest > dmrDataTest.out; status=$$?; grep -E "^(FAIL|# (PASSED|FAILED))" dmrDataTest.out; exit $$status
 	./dmrDataServiceTest
 	./dmrDataServiceTestNoTms

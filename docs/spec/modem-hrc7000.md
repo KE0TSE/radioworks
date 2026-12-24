@@ -834,6 +834,14 @@ sent exactly. SEND_TYPE b8 makes no difference, and the register map has no enco
 ([dmr-data.md](dmr-data.md) 12.9). Rate 3/4 blocks the radio relays (hotspot, repeater) keep their rate and
 have the same fault.
 
+**Receiving rate 3/4 (KE0TSE).** The chip's own trellis decode of a received rate 3/4 block fails the same way on some
+blocks: a TYT's 5-block confirmed text arrived with one block failing its check on every try, its selective retries
+too, while the same text at rate 1/2 came through first time (measured). So every rate 3/4 block's 196 soft values
+are staged from the tap (5.4) and `hrc7000_dmr_pop` decodes them again (`dmrFecTrellis34DecodeSoft`, from state 0 as
+the standard has it). The decode replaces the chip's payload only when it fits the soft values better than the chip's
+does (`dmrFecTrellis34Fit`) and has at most 6 bit errors on its path (noise decodes with 9 or more). The diagnostics
+line with C and D counts them: `t` blocks decoded, after the slash those changed.
+
 ### 6.5 BS activation (repeater wake)
 
 No layer-3 BS activation: LAYER2_BS_MODE, BS_* registers and WORK_MODE values 0x73/0x76/0x77 are not used. What they do when written is in 2.9 (measured).

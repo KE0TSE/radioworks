@@ -107,6 +107,12 @@ static dmrSoftSet_t *join(dmrSoftComb_t *c, dmrSoftSet_t *sets, const int8_t *l)
 	return near;
 }
 
+const int8_t *dmrSoftCombStaged(const dmrSoftComb_t *c, uint8_t tag)
+{
+	uint8_t i = tag % DMR_SOFT_STAGES;
+	return (tag != 0 && c->stage_tag[i] == tag) ? c->stage[i] : NULL;
+}
+
 bool dmrSoftCombTake(dmrSoftComb_t *c, uint8_t tag, uint8_t slot, uint8_t *payload)
 {
 	uint8_t i = tag % DMR_SOFT_STAGES;

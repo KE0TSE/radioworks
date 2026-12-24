@@ -98,4 +98,14 @@ void dmrFecRcField(uint8_t colorCode, uint8_t command, uint8_t field[6]);
 // (EMB and RC), or -1 when the field carries no RC
 int dmrFecRcFromField(const uint8_t *field, uint8_t colorCode, uint8_t *command);
 
+// KE0TSE: rate 3/4 trellis decode (B.2.2, tables B.7-B.9) from the 196 info bits' soft values (one int8 per bit, in
+// burst order, positive for a 1: dmrSoftComb.h's form), hard decision Viterbi starting and ending in state 0. For a
+// modem whose own decode is unreliable (the HR_C7000, modem-hrc7000.md 6.4). out: 18 bytes. Returns the bit errors
+// on the best path (0..196)
+#define DMR_FEC_TRELLIS34_BYTES		18
+int dmrFecTrellis34DecodeSoft(const int8_t *soft, uint8_t *out);
+// The bit errors between payload (18 bytes) encoded as the standard has it (from state 0) and the soft values' hard bits,
+// counted the same way: a decode to keep or replace is judged by it
+int dmrFecTrellis34Fit(const int8_t *soft, const uint8_t *payload);
+
 #endif

@@ -60,6 +60,10 @@ int8_t *dmrSoftCombStage(dmrSoftComb_t *c, uint8_t *tag);
 // carried (non-zero on some systems) are kept for the comparison
 bool dmrSoftCombTake(dmrSoftComb_t *c, uint8_t tag, uint8_t slot, uint8_t *payload);
 
+// KE0TSE: the staged burst tag's soft values as they were staged, for a decoder of its own (rate 3/4 trellis on the
+// HR_C7000), not combined: NULL when the stage was reused for a later burst
+const int8_t *dmrSoftCombStaged(const dmrSoftComb_t *c, uint8_t tag);
+
 // A combiner held only while DMR runs, for the modem glue: what the memory comes from, and the lock that keeps the
 // diag line's read of the counters off a combiner being freed (the glue's own, ctx NULL)
 typedef struct {

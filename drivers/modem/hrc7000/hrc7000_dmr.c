@@ -774,12 +774,15 @@ static void rx_tick(hrc7000_dmr_t *e)
 // The soft values of a control burst whose CRC failed, for hrc7000_dmr_pop to combine (dmr-modem.md 2.2.1). The tap
 // holds the burst just deframed at RX 0x48 (modem-hrc7000.md 5.4); while we send it reads another way, so not then
 #define TAP_SOFT_0	(C7_RX_RAM + 0x48u + HRC_SOFT_INFO_OFS)
+#define HRC7000_R34_MAX_ERRORS	6	// KE0TSE: bit errors on the best path a rate 3/4 decode of ours may have (of 196)
 TAP_FLASHFUNC static void soft_stage(hrc7000_dmr_t *e, const dmr_burst_t *b, uint8_t *tag)
 {
 	dmrSoftComb_t *c = e->soft;
 	bool control = b->kind == DMR_BURST_CSBK || b->kind == DMR_BURST_MBC_HEADER || b->kind == DMR_BURST_MBC_CONT ||
 		       b->kind == DMR_BURST_DATA_HEADER;
-	if (c == NULL || b->crc_ok || !control || e->tx_state != TXS_IDLE) {
+	// KE0TSE: every rate 3/4 block too, for hrc7000_dmr_pop's own trellis decode (modem-hrc7000.md 6.4)
+	bool r34 = b->kind == DMR_BURST_RATE_34_DATA;
+	if (c == NULL || e->tx_state != TXS_IDLE || !(r34 || (control && !b->crc_ok))) {
 		return;
 	}
 	int8_t *v = dmrSoftCombStage(c, tag);
@@ -1164,7 +1167,23 @@ bool hrc7000_dmr_pop(hrc7000_dmr_t *e, dmr_event_t *ev, dmr_burst_t *burst)
 		ev->burst = burst;
 #if CONFIG_DMR
 		dmrSoftComb_t *c = e->soft;
-		if (s->soft_tag != 0 && c != NULL) {
+		if (s->soft_tag != 0 && c != NULL && burst->kind == DMR_BURST_RATE_34_DATA) {
+			// KE0TSE: the chip's trellis decoder doesn't start each rate 3/4 block in state 0, as its encoder doesn't
+			// (modem-hrc7000.md 6.4): a block from another make's radio, BrandMeister or a TYT failed its CRC-9 (and
+			// its retries the same way) and the text never came through. Decoded again here from the block's soft
+			// values, as the standard has it. Ours replaces the chip's only when it fits the soft values better and
+			// closely (noise decodes with 9 or more errors: the tap not this burst's stays out)
+			const int8_t *v = dmrSoftCombStaged(c, s->soft_tag);
+			uint8_t mine[DMR_FEC_TRELLIS34_BYTES];
+			int err = v != NULL ? dmrFecTrellis34DecodeSoft(v, mine) : HRC7000_R34_MAX_ERRORS + 1;
+			if (err <= HRC7000_R34_MAX_ERRORS) {
+				e->st.rx_r34_soft++;
+				if (memcmp(mine, burst->payload, sizeof mine) != 0 && dmrFecTrellis34Fit(v, burst->payload) > err) {
+					memcpy(burst->payload, mine, sizeof mine);
+					e->st.rx_r34_fixed++;
+				}
+			}
+		} else if (s->soft_tag != 0 && c != NULL) {
 			(void)dmrSoftCombTake(c, s->soft_tag, burst->ts == 2 ? 1u : 0u, burst->payload);
 		}
 #endif

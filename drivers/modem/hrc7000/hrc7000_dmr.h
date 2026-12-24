@@ -102,6 +102,9 @@ typedef struct {
 	uint32_t slc_reads;	// CACH short LCs reported (DMR_EV_SHORT_LC), CRC not checked
 	uint32_t rc_tap;	// RCs decoded from the receive tap after a listen slot (rc_tap_read): DMR_EV_RC
 	uint32_t rc_tap_changed;	// tap areas found changed there (a new burst), RC or not
+	// KE0TSE: rate 3/4 blocks decoded from the tap's soft values (the chip's own trellis decode is unreliable,
+	// modem-hrc7000.md 6.4), and those where that decode replaced the chip's payload
+	uint32_t rx_r34_soft, rx_r34_fixed;
 	uint32_t last_rx_type_info;
 	uint32_t last_sys_list;
 	uint32_t last_l2_status;
