@@ -4340,6 +4340,16 @@ msgid "ETSI short"
 msgstr "ETSI 简码"
 
 #: core/ui/ui_menus.c
+msgctxt "SET_VALUE_TEXT_RATE_34"
+msgid "3/4 Motorola"
+msgstr "3/4 Motorola"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_TEXT_RATE_12"
+msgid "1/2 network"
+msgstr "1/2 网络"
+
+#: core/ui/ui_menus.c
 msgctxt "SET_VALUE_USB_ADDR_BY_DMR_ID"
 msgid "By DMR ID"
 msgstr "按 DMR ID"
@@ -4750,11 +4760,6 @@ msgid "FM busy lockout"
 msgstr "FM 忙信道锁定"
 
 #: core/ui/ui_menus.c
-msgctxt "SET_LABEL_WX_MODE"
-msgid "Weather alerts"
-msgstr "天候警报"
-
-#: core/ui/ui_menus.c
 msgctxt "SET_LABEL_WX_CHECK"
 msgid "Weather check"
 msgstr "天候监听"
@@ -4763,6 +4768,11 @@ msgstr "天候监听"
 msgctxt "SET_LABEL_WX_CHANNEL"
 msgid "Weather channel"
 msgstr "天候频道"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_WX_MODE"
+msgid "Weather alerts"
+msgstr "天候警报"
 
 #: core/ui/ui_menus.c
 msgctxt "AUDIO_VALUE_LOW"
@@ -4983,6 +4993,11 @@ msgstr "USB 地址"
 msgctxt "SET_ROW_DATA_SERVICES"
 msgid "Data services"
 msgstr "数据服务"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_TEXT_RATE"
+msgid "Text data rate"
+msgstr "消息速率"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_AUTO_POWER_OFF"

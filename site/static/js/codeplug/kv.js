@@ -69,6 +69,8 @@ export const KEYS = [
 	// Retired (update 19): the NXDN FM path test (w2wfp.md 14). Read as absent, deleted on the next write
 	{ name: "nxdnFm", key: 0x800C, type: "enum", size: 1, min: 0, max: 7, retired: true },
 	{ name: "nxdnFmAmp", key: 0x800D, type: "uint", size: 2, min: 0, max: 8000, retired: true },
+	// KE0TSE: Text data rate (dmr-data.md 12.10): 0 rate 3/4, 1 rate 1/2
+	{ name: "textRate", key: 0x805B, type: "enum", size: 1, min: 0, max: 1 },
 ];
 export const KEY = Object.fromEntries(KEYS.map((k) => [k.name, k.key]));
 

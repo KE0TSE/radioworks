@@ -103,6 +103,9 @@
 // KE0TSE: the weather check (Settings > Talk & listen > Weather check, noaa-alert.md 9): two bytes, on (1) or off,
 // then the weather channel WX1-WX7 the radio looks at; absent = off, WX1
 #define CODEPLUG_KEY_KE_WX_CHECK	0x805Au
+// KE0TSE: Text data rate (Settings > Connections, dmr-data.md 12.10): the block rate of confirmed IP packets, our
+// texts among them, enum: 0 rate 3/4 (MOTOTRBO's), 1 rate 1/2 (through a network's hotspot); absent = the radio's own
+#define CODEPLUG_KEY_KE_TEXT_RATE	0x805Bu
 #define CODEPLUG_KEY_W2_ZONE_DMR_ID	0x8052u	// bytes: each zone's DMR ID, u32 LE
 #define CODEPLUG_KEY_W2_ZONE_NXDN_ID	0x8053u	// bytes: each zone's NXDN unit ID, u16 LE
 #define CODEPLUG_KEY_W2_ZONE_P25_ID	0x8054u	// bytes: each zone's P25 unit ID, u32 LE

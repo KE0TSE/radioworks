@@ -717,6 +717,7 @@ uint32_t codeplug_dmr_id(void) { return own_dmr_id; }
 // The codeplug's settings area: the ARS server key (the gateway's is built out, CONFIG_DMR_IP_GATEWAY=0) and the
 // Settings > Sound tone keys, one-byte bools (kv_tone: -1 absent)
 static bool kv_ars_present;
+static int16_t kv_rate = -1;	// KE0TSE: CODEPLUG_KEY_KE_TEXT_RATE's byte, -1 absent
 static uint8_t kv_serial;
 static uint32_t kv_ars;
 static int16_t kv_tone[CODEPLUG_KEY_TX_DENY_TONE - CODEPLUG_KEY_CALL_END_TONE + 1] = { -1, -1, -1, -1 };
@@ -887,6 +888,15 @@ int codeplug_kv_get(uint16_t key, void *buf, uint16_t max)
 		}
 		return 1;
 	}
+	if (key == CODEPLUG_KEY_KE_TEXT_RATE) {
+		if (kv_rate < 0) {
+			return -1;
+		}
+		if (max > 0) {
+			*(uint8_t *)buf = (uint8_t)kv_rate;
+		}
+		return 1;
+	}
 	if (key != CODEPLUG_KEY_ARS_SERVER || !kv_ars_present) {
 		return -1;
 	}
@@ -918,6 +928,8 @@ static bool kv_set(uint16_t key, const uint8_t *v, uint16_t len)
 		kv_w2_delay = v[0] | v[1] << 8;
 	} else if (kv_is_tone(key) && len == 1) {
 		kv_tone[key - CODEPLUG_KEY_CALL_END_TONE] = v[0];
+	} else if (key == CODEPLUG_KEY_KE_TEXT_RATE && len == 1) {
+		kv_rate = v[0];
 	} else if (key == CODEPLUG_KEY_ARS_SERVER && len == 4) {
 		kv_ars_present = true;
 		kv_ars = v[0] | (uint32_t)v[1] << 8 | (uint32_t)v[2] << 16 | (uint32_t)v[3] << 24;
@@ -1024,13 +1036,17 @@ void codeplug_kv_begin(codeplug_kv_cursor_t *c, uint16_t lo, uint16_t hi)
 int codeplug_kv_next(codeplug_kv_cursor_t *c, uint16_t *key, void *buf, uint16_t max)
 {
 	for (; !c->done && c->at <= c->hi; c->at++) {
-		bool single = c->at <= CODEPLUG_KEY_SIG_IDLE || c->at == CODEPLUG_KEY_W2_PTT_DELAY;
+		bool single = c->at <= CODEPLUG_KEY_SIG_IDLE || c->at == CODEPLUG_KEY_W2_PTT_DELAY ||
+			      c->at == CODEPLUG_KEY_KE_TEXT_RATE;
 #if CONFIG_W2_STYLES
 		single = single || (c->at >= CODEPLUG_KEY_W2_STYLE && c->at <= CODEPLUG_KEY_W2_STYLE_EXTRA);
 #endif
 		if (!single) {
 			if (c->at > CODEPLUG_KEY_SIG_IDLE && c->at < CODEPLUG_KEY_W2_PTT_DELAY)
 				c->at = CODEPLUG_KEY_W2_PTT_DELAY - 1u;	// nothing stored between
+			else if (c->at > CODEPLUG_KEY_W2_PTT_DELAY && c->at < CODEPLUG_KEY_KE_TEXT_RATE &&
+				 !(CONFIG_W2_STYLES && c->at <= CODEPLUG_KEY_W2_STYLE_EXTRA))
+				c->at = CODEPLUG_KEY_KE_TEXT_RATE - 1u;
 			continue;
 		}
 		int n = codeplug_kv_get(c->at, buf, max);
@@ -4695,6 +4711,29 @@ static void test_persist(void)
 	dmrDataServiceGetSettings(&ds);
 	CHECK(ds.arsServer == 0);
 	CHECK(!ui_svc_setting_set(UI_SET_ARS_SERVER, CODEPLUG_DMR_ID_MAX + 1));
+	// KE0TSE: Text data rate (dmr-data.md 12.10): the menu writes the key, the data service sends confirmed IP at rate
+	// 1/2, the settings store keeps it, a reboot reads it back; a CPS write of the key sets it; out of range refused
+	CHECK(ui_svc_setting_get(UI_SET_TEXT_RATE) == DMR_IP_RATE_34);
+	CHECK(dmrDataServiceIpConfirmedRate() == DMR_TYPE_RATE_3_4);
+	CHECK(!ui_svc_setting_set(UI_SET_TEXT_RATE, 2));
+	CHECK(ui_svc_setting_set(UI_SET_TEXT_RATE, DMR_IP_RATE_12) && storage_job_busy());
+	storage_job_poll();
+	CHECK(kv_rate == DMR_IP_RATE_12 && !storage_job_busy());
+	run(100);
+	CHECK(ui_svc_setting_get(UI_SET_TEXT_RATE) == DMR_IP_RATE_12);
+	CHECK(dmrDataServiceIpConfirmedRate() == DMR_TYPE_RATE_1_2);
+	settings_read(&cur);
+	CHECK(cur.ds_ip_cnf & SETTINGS_DS_IP_RATE_12);
+	boot();
+	CHECK(dmrDataServiceIpConfirmedRate() == DMR_TYPE_RATE_1_2);
+	kv_rate = DMR_IP_RATE_34;	// as a CPS write
+	cp_serial++;
+	run(100);
+	CHECK(ui_svc_setting_get(UI_SET_TEXT_RATE) == DMR_IP_RATE_34);
+	CHECK(dmrDataServiceIpConfirmedRate() == DMR_TYPE_RATE_3_4);
+	settings_read(&cur);
+	CHECK(!(cur.ds_ip_cnf & SETTINGS_DS_IP_RATE_12));
+	kv_rate = -1;
 	// Absent (a codeplug from a tool that doesn't carry the area): the radio keeps what it has, and a change holds
 	kv_ars_present = false;
 	cp_serial++;

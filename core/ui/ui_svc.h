@@ -629,6 +629,9 @@ typedef enum {
 	// KE0TSE: Settings > Talk & listen > Weather check and Weather channel (CODEPLUG_KEY_KE_WX_CHECK, noaa-alert.md 9)
 	UI_SET_WX_CHECK,
 	UI_SET_WX_CHANNEL,
+	// KE0TSE: Settings > Connections > Text data rate, DMR_IP_RATE_34 / DMR_IP_RATE_12 (CODEPLUG_KEY_KE_TEXT_RATE,
+	// dmr-data.md 12.10)
+	UI_SET_TEXT_RATE,
 	UI_SET_COUNT
 } ui_setting_t;
 
