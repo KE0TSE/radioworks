@@ -7683,6 +7683,16 @@ static const tr_id_t n_wx_ch[] = { TRN(SET_VALUE_WX1, "WX1 162.550"), TRN(SET_VA
 	TRN(SET_VALUE_WX3, "WX3 162.475"), TRN(SET_VALUE_WX4, "WX4 162.425"), TRN(SET_VALUE_WX5, "WX5 162.450"),
 	TRN(SET_VALUE_WX6, "WX6 162.500"), TRN(SET_VALUE_WX7, "WX7 162.525") };
 #endif
+#if CONFIG_MM_MESH
+static const int16_t v_mesh_role[] = { 0, 1, 2, 3 };
+static const tr_id_t n_mesh_role[] = {
+	TRN(MESH_HUB_SPOKE, "Hub/Spoke"), TRN(MESH_CLIENT, "Client only"),
+	TRN(MESH_RELAY, "Relay only"), TRN(MESH_BOTH, "Client + relay")
+};
+static const set_item_t s_mesh[] = {
+	LIST(TRN(MESH_ROLE, "Role"), "mesh forward relay client", UI_SET_MESH_ROLE, v_mesh_role, n_mesh_role),
+};
+#endif
 static const set_item_t s_talk[] = {
 	NUMBER(TRN(SET_LABEL_REPLY_WINDOW, "Reply window"), NULL, UI_SET_REPLY_S, 0, 30, 1, " s"),
 	LIST(TRN(SET_LABEL_TX_TIMEOUT, "TX timeout"), "TOT", UI_SET_TOT_S, v_tot, n_tot),
@@ -8139,6 +8149,9 @@ static const set_group_t groups[] = {
 	// W2WFP (w2wfp.md 36): after the others, so they keep their keys; before Advanced, which stays last
 	GROUP(TRN(SET_ROW_AUDIO, "Audio"), s_audio),
 	GROUP(TRN(SET_ROW_ADVANCED, "Advanced"), s_advanced),
+#if CONFIG_MM_MESH
+	GROUP(TRN(SET_ROW_MESH, "Mesh"), s_mesh),
+#endif
 };
 #define GROUPS	(sizeof groups / sizeof groups[0])
 
