@@ -61,6 +61,9 @@ open them directly (1 Contacts, 2 Messages and so on). On a small screen it stay
 signal meter and a field color set over every screen: NVG green, Red light, Olive, Coyote, or the camouflage sets
 Woodland, Desert, Arctic and Blackout. **Off** brings your style and mode back.
 
+**Caller card** (MM ComTech): the dual watch caller card also comes up on a single channel, while you receive and while
+you transmit. Settings > Display > **Caller card**: Live + 3s, Live only or Off. Any key puts it away for that caller.
+
 **Home extras** (Radio tab) add a "LAST:" line with the last caller, and Modern's protocol line (`P25 TG 101 NAC 293`).
 
 **Clock**: Modern shows the time from GPS. Set **Clock** to your hours from UTC (for example UTC-5 for Eastern

@@ -3654,6 +3654,9 @@ static void __attribute__((noinline)) draw_home_single(const radio_view_t *v, co
 	ui_draw_bottom(s, home_hint(v, s));
 }
 
+#if CONFIG_DUAL_WATCH
+static bool pro_single(const radio_view_t *v, const ui_state_t *s);	// dual_pro.inc
+#endif
 void ui_draw_home(const radio_view_t *v, const ui_state_t *s)
 {
 #if CONFIG_DUAL_WATCH
@@ -3661,6 +3664,8 @@ void ui_draw_home(const radio_view_t *v, const ui_state_t *s)
 		ui_draw_home_dual(v, s);
 		return;
 	}
+	if (pro_single(v, s))
+		return;
 #endif
 	draw_home_single(v, s);
 }
