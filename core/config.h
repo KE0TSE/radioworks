@@ -281,6 +281,12 @@
 #ifndef CONFIG_W2_STYLES
 #define CONFIG_W2_STYLES		0
 #endif
+#ifndef CONFIG_FIELD_THEMES
+#define CONFIG_FIELD_THEMES	0	// KE0TSE: the tactical themes (docs/spec/w2wfp.md 53)
+#endif
+#if CONFIG_FIELD_THEMES && !CONFIG_W2_STYLES
+#error "CONFIG_FIELD_THEMES needs CONFIG_W2_STYLES"
+#endif
 // W2WFP audio: EQ styles and the receive sensitivity gate (docs/spec/w2wfp.md 36): off unless a board turns it on
 #ifndef CONFIG_W2_AUDIO
 #define CONFIG_W2_AUDIO		0

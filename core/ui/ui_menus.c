@@ -7182,6 +7182,15 @@ static const tr_id_t n_w2_style[] = { TRN(SET_VALUE_STYLE_TACTICAL, "Tactical"),
 #endif
 #endif
 #endif
+#if CONFIG_FIELD_THEMES
+// KE0TSE: the tactical themes (w2wfp.md 53)
+static const int16_t v_field[] = { UI_FIELD_OFF, UI_FIELD_NIGHT_VISION, UI_FIELD_RED_LIGHT, UI_FIELD_OLIVE, UI_FIELD_COYOTE,
+	UI_FIELD_WOODLAND, UI_FIELD_DESERT, UI_FIELD_ARCTIC, UI_FIELD_BLACKOUT };
+static const tr_id_t n_field[] = { TRN(VALUE_OFF, "Off"), TRN(FIELD_VALUE_NIGHT_VISION, "NVG green"),
+	TRN(FIELD_VALUE_RED_LIGHT, "Red light"), TRN(FIELD_VALUE_OLIVE, "Olive"), TRN(FIELD_VALUE_COYOTE, "Coyote"),
+	TRN(FIELD_VALUE_WOODLAND, "Woodland"), TRN(FIELD_VALUE_DESERT, "Desert"), TRN(FIELD_VALUE_ARCTIC, "Arctic"),
+	TRN(FIELD_VALUE_BLACKOUT, "Blackout") };
+#endif
 static const int16_t v_tot[] = { 0, 30, 60, 120, 180, 300, 600 };
 static const tr_id_t n_tot[] = { TRN(VALUE_OFF, "Off"), TRX(VALUE_30_S, "30 s"), TRN(VALUE_1_MIN, "1 min"),
 	TRN(VALUE_2_MIN, "2 min"), TRN(VALUE_3_MIN, "3 min"), TRN(VALUE_5_MIN, "5 min"), TRN(VALUE_10_MIN, "10 min") };
@@ -7503,6 +7512,10 @@ static const set_item_t s_display[] = {
 		UI_SET_LABEL_FIRST),
 #endif
 	// W2WFP: after the standard rows, so they keep their places (w2wfp.md 33)
+#if CONFIG_FIELD_THEMES
+	LIST(TRN(SET_LABEL_FIELD_THEME, "Tactical theme"), "look color camo military night vision olive desert woodland",
+	     UI_SET_FIELD_THEME, v_field, n_field),
+#endif
 #if CONFIG_W2_STYLES
 	LIST(TRN(SET_LABEL_DISPLAY_STYLE, "Display style"), W2_STYLE_WORDS, UI_SET_W2_STYLE, v_w2_style, n_w2_style),
 #endif

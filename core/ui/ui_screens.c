@@ -97,10 +97,20 @@ static void accent_apply(void)
 #define NIGHT_R2	RGB565(112, 0, 0)
 #define NIGHT_R1	RGB565(56, 0, 0)
 
+#if CONFIG_FIELD_THEMES
+static uint8_t theme_set;	// the theme as set, while a tactical theme covers it
+#endif
+
 void ui_theme_set(uint8_t theme)
 {
 	if (!CONFIG_UI_COLOR || theme >= UI_THEME_COUNT)
 		theme = UI_THEME_DARK;	// without color settings: the dark theme only
+#if CONFIG_FIELD_THEMES
+	theme_set = theme;
+	if (ui_field != NULL)
+		theme = UI_THEME_DARK;	// a tactical theme has its colors of its own; Dark's layouts
+	gfx_keep(NULL, 0);
+#endif
 	ui_theme = theme;
 #if CONFIG_W2_STYLES
 	gfx_text_upper(false);	// (a style's capitals and rounded bars: only where its colors are set, below)
@@ -174,31 +184,42 @@ void ui_theme_set(uint8_t theme)
 	ui_row_extra = ui_modern_lists ? 8 : 0;
 	ui_layout.row_h += ui_row_extra;
 #endif
+#if CONFIG_FIELD_THEMES
+	if (ui_field != NULL) {
+		ui_field_colors(&ui_col);
+		gfx_text_upper(true);
+		gfx_keep(&ui_field->bg, ui_field->camo ? 14 : 11);
+	}
+#endif
 }
 
 #if CONFIG_W2_STYLES
 void ui_style_set(uint8_t style)
 {
 	ui_menu_style = style;
-	ui_theme_set(ui_theme);
+	ui_theme_set(ui_theme_get());
 }
 #endif
 
 uint8_t ui_theme_get(void)
 {
+#if CONFIG_FIELD_THEMES
+	return theme_set;
+#else
 	return ui_theme;
+#endif
 }
 
 void ui_accent_set(uint8_t accent)
 {
 	ui_accent = accent;
-	ui_theme_set(ui_theme);
+	ui_theme_set(ui_theme_get());
 }
 
 void ui_strip_set(bool filled)
 {
 	ui_strip_fill = filled;
-	ui_theme_set(ui_theme);
+	ui_theme_set(ui_theme_get());
 }
 
 void ui_layout_init(void)
@@ -212,7 +233,7 @@ void ui_layout_init(void)
 		ui_col.hint_bg = 0;
 	}
 
-	ui_theme_set(ui_theme);
+	ui_theme_set(ui_theme_get());
 
 	// Display classes (P10): about 128 px wide, about 160 px wide, 240 px and wider. A narrow portrait panel (120x160)
 	// keeps the narrow class's small font, so lists and labels keep their 24 characters a line, and has the rows for
@@ -899,6 +920,12 @@ void ui_draw_hint(const char *text, bool toast)
 		bar = true;
 		bg = ui_menu_style == UI_W2_STYLE_TACTICAL ? ui_col.fg : RGB565(47, 111, 208);
 		fg = ui_menu_style == UI_W2_STYLE_TACTICAL ? ui_col.bg : RGB565(255, 255, 255);
+	}
+#endif
+#if CONFIG_FIELD_THEMES
+	if (ui_field != NULL) {
+		bg = ui_field->bar;
+		fg = ui_field->accent;
 	}
 #endif
 	gfx_fill(0, L->hint_y, w, gfx_height() - L->hint_y, bg);
@@ -3105,7 +3132,7 @@ static void draw_activity(const radio_view_t *v, const ui_state_t *s)
 		if (gfx_height() >= UI_TALL_PX) {
 			// KE0TSE: the last caller, whatever mode is on now; under it what a signal without a caller left
 			bool dark = ui_theme == UI_THEME_DARK;	// the other themes: the bar inverted, readable in any
-			const ui_last_call_look_t look = { dark ? RGB565(15, 40, 71) : ui_col.fg,
+			const ui_last_call_look_t look = { ui_field != NULL ? ui_col.idle : dark ? RGB565(15, 40, 71) : ui_col.fg,
 				dark ? ui_col.fg : ui_col.bg, ui_col.fg, ui_col.dim, false, s->w2_home };
 			int used = ui_draw_last_call(s, y + 2, room - 2, &look);
 			if (used) {
@@ -4714,6 +4741,10 @@ bool ui_draw_grid(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l
 	if (n < 24)
 		return false;	// too small for tiles: the list
 	static ui_item_t it;	// static: the UI task's stack (stack-check)
+#if CONFIG_FIELD_THEMES
+	if (ui_field != NULL)
+		ui_field_backdrop(y0);
+#endif
 	for (uint16_t k = 0; k < 9; k++) {
 		uint16_t i = (uint16_t)(page * 9u + k);
 		if (i >= l->count)
@@ -4723,10 +4754,24 @@ bool ui_draw_grid(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l
 		int cx = (k % 3) * cell_w + cell_w / 2, ty = y0 + (k / 3) * cell_h + 3;
 		int tx = cx - n / 2;
 		color_t tint = (it.flags & UI_ITEM_DIM) ? ui_col.dim : grid_tint(it.icon);
-		if (i == l->focus)
-			gfx_round_fill(tx - 3, ty - 3, n + 6, n + 6, ui_col.focus);
-		gfx_round_fill(tx, ty, n, n, tint);
-		grid_icon(it.icon, cx, ty + n / 2, n, RGB565(255, 255, 255), tint);
+		color_t ink = RGB565(255, 255, 255);
+#if CONFIG_FIELD_THEMES
+		// A tactical theme: cut-corner tiles in its own colors, the one in focus filled; the label on its own band,
+		// readable over the camouflage
+		if (ui_field != NULL) {
+			bool on = i == l->focus;
+			tint = on ? ui_col.focus : ui_field->panel;
+			ink = on ? ui_col.bg : (it.flags & UI_ITEM_DIM) ? ui_col.line : ui_col.fg;
+			ui_field_tile(tx - 2, ty - 1, n + 4, n + 3, 9, on ? ui_col.focus : ui_col.line, tint);
+			gfx_fill(cx - cell_w / 2 + 1, ty + n + 2, cell_w - 2, f->h + 2, ui_field->bar);
+		} else
+#endif
+		{
+			if (i == l->focus)
+				gfx_round_fill(tx - 3, ty - 3, n + 6, n + 6, ui_col.focus);
+			gfx_round_fill(tx, ty, n, n, tint);
+		}
+		grid_icon(it.icon, cx, ty + n / 2, n, ink, tint);
 		if (it.flags & UI_ITEM_WARN)	// something new (unread messages): a dot on the tile's corner
 			disc(tx + n - 4, ty + 4, 4, ui_col.warn);
 		char fit[16];

@@ -4200,6 +4200,46 @@ msgid "Modern"
 msgstr "新式"
 
 #: core/ui/ui_menus.c
+msgctxt "FIELD_VALUE_NIGHT_VISION"
+msgid "NVG green"
+msgstr "暗光"
+
+#: core/ui/ui_menus.c
+msgctxt "FIELD_VALUE_RED_LIGHT"
+msgid "Red light"
+msgstr "红光"
+
+#: core/ui/ui_menus.c
+msgctxt "FIELD_VALUE_OLIVE"
+msgid "Olive"
+msgstr "深林"
+
+#: core/ui/ui_menus.c
+msgctxt "FIELD_VALUE_COYOTE"
+msgid "Coyote"
+msgstr "深沙"
+
+#: core/ui/ui_menus.c
+msgctxt "FIELD_VALUE_WOODLAND"
+msgid "Woodland"
+msgstr "林地"
+
+#: core/ui/ui_menus.c
+msgctxt "FIELD_VALUE_DESERT"
+msgid "Desert"
+msgstr "沙地"
+
+#: core/ui/ui_menus.c
+msgctxt "FIELD_VALUE_ARCTIC"
+msgid "Arctic"
+msgstr "北地"
+
+#: core/ui/ui_menus.c
+msgctxt "FIELD_VALUE_BLACKOUT"
+msgid "Blackout"
+msgstr "黑色"
+
+#: core/ui/ui_menus.c
 msgctxt "VALUE_3_MIN"
 msgid "3 min"
 msgstr "3 分钟"
@@ -4548,6 +4588,11 @@ msgstr "大字体"
 msgctxt "SET_LABEL_HINT_ROW"
 msgid "Hint row"
 msgstr "提示行"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_FIELD_THEME"
+msgid "Tactical theme"
+msgstr "外色主题"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_DISPLAY_STYLE"
@@ -7213,3 +7258,23 @@ msgstr "电池 "
 msgctxt "W2_STYLE_PRESET"
 msgid "PRESET "
 msgstr "预设 "
+
+#: core/ui/ui_w2_styles.c
+msgctxt "FIELD_STATE_TRANSMIT"
+msgid "TRANSMIT"
+msgstr "发射"
+
+#: core/ui/ui_w2_styles.c
+msgctxt "FIELD_STATE_INCOMING"
+msgid "INCOMING"
+msgstr "接收"
+
+#: core/ui/ui_w2_styles.c
+msgctxt "FIELD_STATE_STANDBY"
+msgid "STANDBY"
+msgstr "待机"
+
+#: core/ui/ui_w2_styles.c
+msgctxt "FIELD_LABEL_SIGNAL"
+msgid "SIG"
+msgstr "信号"

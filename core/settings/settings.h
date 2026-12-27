@@ -288,6 +288,8 @@ typedef struct {
 	// Formerly reserved: 1..11 encode steps 0..10. Both zero and erased bytes mean inherit.
 	uint8_t mic_gain_dstar, mic_gain_ysf;
 	// KE0TSE (noaa-alert.md 8; was reserved_tune, 0 in an older record): Settings > Weather alerts, RADIO_WX_*
+	// in bits 0-3; bits 4-7 Settings > Display > Tactical theme, UI_FIELD_* (w2wfp.md 53): the record's two pages are full.
+	// A firmware from before the themes reads a theme's byte as Alert
 	uint8_t wx_mode;
 	// MM ComTech: zero means default disconnect destination, or an empty saved ID.
 	uint32_t disconnect_tg, mm_ids[8];	// four buddies, four manually pinned stations

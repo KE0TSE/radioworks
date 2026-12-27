@@ -511,8 +511,12 @@ static __attribute__((noinline)) int32_t setting_get_flash(uint8_t id)
 		return v[id == UI_SET_WX_CHANNEL ? 1 : 0];
 	}
 #endif
+	case UI_SET_FIELD_THEME: {	// KE0TSE (w2wfp.md 53)
+		uint8_t v = (uint8_t)SETTINGS_FIELD(wx_mode) >> 4;
+		return v < UI_FIELD_COUNT ? v : UI_FIELD_OFF;
+	}
 	case UI_SET_WX_MODE: {	// KE0TSE (noaa-alert.md 8)
-		uint8_t v = SETTINGS_FIELD(wx_mode);
+		uint8_t v = SETTINGS_FIELD(wx_mode) & 15u;
 		return v < RADIO_WX_MODES ? v : RADIO_WX_ALERT;
 	}
 	case UI_SET_W2_EQ_RX:
@@ -1072,9 +1076,14 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 		return true;
 	}
 #endif
+	case UI_SET_FIELD_THEME:	// KE0TSE (w2wfp.md 53)
+		st = settings_begin();
+		st->wx_mode = (uint8_t)((st->wx_mode & 15u) | (unsigned)clamp16(value, 0, UI_FIELD_COUNT - 1) << 4);
+		settings_end(hal_millis());
+		return true;
 	case UI_SET_WX_MODE:	// KE0TSE (noaa-alert.md 8); ui_svc_apply hands it on
 		st = settings_begin();
-		st->wx_mode = (uint8_t)clamp16(value, 0, RADIO_WX_MODES - 1);
+		st->wx_mode = (uint8_t)((st->wx_mode & 0xF0u) | (unsigned)clamp16(value, 0, RADIO_WX_MODES - 1));
 		settings_end(hal_millis());
 		return true;
 	case UI_SET_W2_MIC_SENS:	// W2WFP audio (w2wfp.md 36); ui_svc_apply hands them on

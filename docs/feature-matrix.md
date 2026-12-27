@@ -304,6 +304,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | `RX_EXT` | ● | ● | ● | ● | … | ● | … | ● | ● | ● | ● |
 | `VOX` | … | ● | ● | … | ● | ● | ● | ● | ● | … | … |
 | `REF_TRIM` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
+| `POWER_TRIM` | ● | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ● |
 | `SPEAKER_SELECT` | ✕ | ✕ | ✕ | ● | ✕ | ✕ | ✕ | ✕ | ✕ | ✕ | ✕ |
 | `BATTERY_SAVE` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
 | `VIBRATE` | ? | ✕ | ● | ✕ | ✕ | ✕ | ✕ | ? | ✕ | ✕ | … |
@@ -338,6 +339,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | `CONTACT_EDIT` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ✕ | ● |
 | `VOLUME_BAR` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
 | `W2_STYLES` | ● | ● | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ● |
+| `FIELD_THEMES` | ● | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ● |
 | `W2_STYLE_STANDARD` | ○ | ● | ● | ● | ● | ● | ● | ● | ● | ● | ○ |
 | `W2_AUDIO` | ● | ● | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ● |
 | `P25` | ● | ● | ● | ● | … | ● | ● | ● | ● | ● | ● |

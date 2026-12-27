@@ -305,6 +305,17 @@ color_t gfx_get_pixel(int x, int y)
 	return raw_pixel(x, y);
 }
 
+#if CONFIG_FIELD_THEMES
+static const color_t *keep_cols;
+static uint8_t keep_n;
+
+void gfx_keep(const color_t *c, uint8_t n)
+{
+	keep_cols = c;
+	keep_n = n;
+}
+#endif
+
 void gfx_clear(color_t c)
 {
 #ifdef GFX_FIT_TRACE
@@ -315,6 +326,10 @@ void gfx_clear(color_t c)
 	if (bpp == 4) {		// nothing drawn before is left: the palette starts over with c
 		pal_reset(c);
 		memset(fb_words, 0, (size_t)stride * (size_t)height);
+#if CONFIG_FIELD_THEMES
+		for (uint8_t i = 0; i < keep_n; i++)
+			(void)pal_index(keep_cols[i]);
+#endif
 		return;
 	}
 #endif

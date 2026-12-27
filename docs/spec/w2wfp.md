@@ -1545,3 +1545,29 @@ talk group with its name. A caller nobody names is shown by their ID.
 - It takes the place of the LAST line of style extras bits 0 and 2 (38) on tall displays. Dual watch keeps its own cards.
 
 Tests: `uiFlowTest`, the "LC" flows.
+
+## 53. KE0TSE: the tactical themes
+
+Settings > Display > Tactical theme (`UI_SET_FIELD_THEME`, `UI_FIELD_*`): Off (the default), NVG green, Red light, Olive,
+Coyote, and four with camouflage, Woodland, Desert, Arctic and Blackout. Build switch `CONFIG_FIELD_THEMES` (on for the
+DM-32UV and DM-36, off elsewhere; needs `CONFIG_W2_STYLES`), about 5.6 KB of flash. Color displays of 200 rows or more.
+
+- **Over everything.** While one is on it gives every screen its colors and takes the place of the display style's Home,
+  strip and hint row; the style, Bright or Dark mode and the highlight color come back when it is off. Night mode (15)
+  still tints what is drawn.
+- **Home (one channel).** The header band; the zone with the channel's place in it; the main panel (what is happening in a
+  tag, the mode and power, the channel, talk group and frequency; the caller while a call runs, whom we talk to and the
+  time out timer while transmitting) with the round signal meter; the last call (52). Simple mode (4) leaves the talk
+  groups out. The VFO, typed entry and APRS keep the standard screens in the theme's colors.
+- **Dual watch.** Modern Pro 1.0 and 2.0 and Duty draw their panes and cards as the theme's panels.
+- **The caller while a DMR call runs.** The last call's record (52) is filled from the call's start, not its end, so Home
+  shows the directory's callsign, name and city as they talk, in Modern too.
+- **16 colors.** A theme's colors get their palette entries at every clear (`gfx_keep`), before the text's soft edges can
+  take them. The camouflage is computed from the block's place, so it costs no image and doesn't move between screens.
+- **Reading.** On the panels and their camouflage the main text has at least 7:1, the other text colors 4.5:1 (warnings 3.5:1).
+- **Stored** in bits 4-7 of the settings record's `wx_mode` byte: the record's two pages are full.
+
+The idea of a tactical look with camouflage comes from Capsule+ by W5ADH (https://github.com/w5adh/CAPSULE-PLUS); none of
+its code, layouts or colors are used. Code: `core/ui/field_themes.inc`.
+
+Tests: `fieldThemeTest` (contrast), `uiFlowTest` (the "FT" flows), `radioCoreTest` (the shared byte).

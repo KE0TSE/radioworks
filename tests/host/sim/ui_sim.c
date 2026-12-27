@@ -78,7 +78,7 @@
 //   theme:<name>        the color theme (sim_theme_find: dark, light, high_contrast, night)
 //   night:red|green|off W2WFP night mode's tint as the panel shows it (the PNG too)
 //   style:<name>        W2WFP display style: standard, tactical, modern; utcoff:<h> the clock's hours from UTC;
-//                       w2opt:<bits> the style extras; w2toast:bright|dark the Bright / Dark mode toast;
+//                       field:<n> the tactical theme (UI_FIELD_*); w2opt:<bits> the style extras; w2toast:bright|dark the Bright / Dark mode toast;
 //                       w2color:<id>,<g|p>,<1-14> a contact color for that talkgroup (g) or radio (p)
 //   zonename:<name>     the zone on view is named this (_ = space); p25ch:<nac hex>,<tg> / nxdnch:<ran>,<grp> the
 //                       P25 / NXDN channel's NAC and talk group, RAN and group
@@ -3062,8 +3062,10 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
 	(void)ui_svc_setting_set(UI_SET_RX_EQ, 1);
 	(void)ui_svc_setting_set(UI_SET_RX_TONE_REMOVAL, 1);
 #if CONFIG_W2_STYLES
+	(void)ui_svc_setting_set(UI_SET_FIELD_THEME, 0);
 	(void)ui_svc_setting_set(UI_SET_W2_STYLE, 0);
 	(void)ui_svc_setting_set(UI_SET_W2_UTC_OFF, 0);
+	(void)ui_svc_setting_set(UI_SET_W2_DST, 0);
 	sim_gps_date = 11226;
 	sim_w2_extras = 0;
 	sim_color_id = 0;
@@ -4121,6 +4123,14 @@ static bool run_token(char *t, char *err, size_t len)
 		ui_apply_setting(UI_SET_W2_STYLE, v);
 		return true;
 	}
+#if CONFIG_FIELD_THEMES
+	if (strcmp(t, "field") == 0 && arg != NULL) {	// KE0TSE: the tactical theme by its number (UI_FIELD_*), 0 off
+		(void)ui_svc_setting_set(UI_SET_FIELD_THEME, atoi(arg));
+		ui_apply_setting(UI_SET_FIELD_THEME, atoi(arg));
+		advance(200);
+		return true;
+	}
+#endif
 	if (strcmp(t, "gpsdate") == 0 && arg != NULL) {	// W2WFP: the GPS date, ddmmyy (w2wfp.md 42)
 		sim_gps_date = (uint32_t)atol(arg);
 		return true;

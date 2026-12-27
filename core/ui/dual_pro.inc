@@ -2,18 +2,30 @@
 // Modern Pro dual watch. Included by ui_screens.c inside CONFIG_DUAL_WATCH.
 // Use a small fixed palette on the indexed display. Draw the background muted
 // during a call instead of allocating a second frame buffer for the overlay.
-#define PRO_BG RGB565(2, 9, 22)
-#define PRO_PANEL RGB565(7, 23, 45)
-#define PRO_BAR RGB565(15, 40, 71)
-#define PRO_LINE RGB565(56, 83, 117)
-#define PRO_BLUE RGB565(16, 155, 255)
-#define PRO_TEXT RGB565(248, 252, 255)
-#define PRO_SOFT RGB565(164, 186, 208)
-#define PRO_RX RGB565(66, 245, 161)
-#define PRO_TX RGB565(255, 106, 111)
+// A tactical theme (w2wfp.md 53) lends its own colors
+#if CONFIG_FIELD_THEMES
+#define PRO_COL(role, normal) (ui_field != NULL ? ui_field->role : normal)
+#else
+#define PRO_COL(role, normal) normal
+#endif
+#define PRO_BG PRO_COL(bg, RGB565(2, 9, 22))
+#define PRO_PANEL PRO_COL(panel, RGB565(7, 23, 45))
+#define PRO_BAR PRO_COL(bar, RGB565(15, 40, 71))
+#define PRO_LINE PRO_COL(line, RGB565(56, 83, 117))
+#define PRO_BLUE PRO_COL(accent, RGB565(16, 155, 255))
+#define PRO_TEXT PRO_COL(ink, RGB565(248, 252, 255))
+#define PRO_SOFT PRO_COL(soft, RGB565(164, 186, 208))
+#define PRO_RX PRO_COL(rx, RGB565(66, 245, 161))
+#define PRO_TX PRO_COL(tx, RGB565(255, 106, 111))
 
 static void pro_box(int x, int y, int w, int h, int r, color_t edge, color_t inside)
 {
+#if CONFIG_FIELD_THEMES
+	if (ui_field != NULL && inside == ui_field->panel) {
+		ui_field_panel(x, y, w, h, h >= 60 ? 12 : 6, edge, h >= 60 && edge != ui_field->line);
+		return;
+	}
+#endif
 	for (int i = 0; i < h; i++) {
 		int n = i < h - 1 - i ? i : h - 1 - i;
 		int inset = n < r ? r - n : 0;
@@ -71,6 +83,12 @@ static void pro_freq(char *out, size_t len, const char *prefix, uint32_t hz)
 // Twenty samples around the dial. No trigonometry or framebuffer allocation on the radio.
 static void pro_dial(int x, int y, int radius, int percent, color_t accent)
 {
+#if CONFIG_FIELD_THEMES
+	if (ui_field != NULL && radius > 18) {	// the number is drawn over it
+		ui_field_dial(x, y, radius, percent * 15 / 100, accent, "", NULL);
+		return;
+	}
+#endif
 	static const int8_t sine[] = {0, 31, 59, 81, 95, 100, 95, 81, 59, 31, 0, -31, -59, -81, -95, -100, -95, -81, -59, -31};
 	for (int i = 0; i < 20; i++) {
 		int dx = radius * sine[i] / 100, dy = radius * sine[(i + 5) % 20] / 100;
@@ -90,6 +108,10 @@ void ui_draw_command(const radio_view_t *v, const ui_state_t *s, unsigned focus,
 	char buf[32];
 	sbuf_t b;
 	gfx_clear(bg);
+#if CONFIG_FIELD_THEMES
+	if (ui_field != NULL)
+		ui_field_backdrop(head);
+#endif
 	gfx_fill(0, 0, w, head, mono ? ink : PRO_BAR);
 	pro_text(f, gap, 0, w - gap * 2, head, "COMMAND CENTER", 0, mono ? bg : ink);
 	if (strip) {
@@ -134,10 +156,10 @@ void ui_draw_command(const radio_view_t *v, const ui_state_t *s, unsigned focus,
 // --- KE0TSE: Duty, a public-safety portable's look on Modern Pro 2.0's panes (two channels, the same cards) ---
 // Black, a status bar of signal bars, clock and battery, square panes with the zone in blue over the channel in large
 // white, its mode and power in boxed tags, and a full-width RECEIVING (green) or TRANSMITTING (red) bar in the pane
-#define DUTY_BG RGB565(0, 0, 0)
-#define DUTY_PANEL RGB565(4, 12, 24)
-#define DUTY_BAR RGB565(15, 40, 71)
-#define DUTY_BUSY RGB565(239, 159, 39)
+#define DUTY_BG PRO_COL(bg, RGB565(0, 0, 0))
+#define DUTY_PANEL PRO_COL(panel, RGB565(4, 12, 24))
+#define DUTY_BAR PRO_COL(bar, RGB565(15, 40, 71))
+#define DUTY_BUSY PRO_COL(warn, RGB565(239, 159, 39))
 
 // Four rising bars, lit by the signal (dBm; 0: none)
 static void duty_bars(int x, int y, int h, int dbm, color_t on)
@@ -398,6 +420,10 @@ static void pro_history(const ui_state_t *s, int y, int bottom, bool dim)
 	int row = (bottom - y) / 3;
 	if (row < 8)
 		return;
+#if CONFIG_FIELD_THEMES
+	if (!d->calls && ui_field != NULL)
+		gfx_fill(left, y, w - left * 2, row, PRO_PANEL);	// over the camouflage
+#endif
 	if (!d->calls)
 		pro_text(f, left, y, w - left * 2, row, TR(EMPTY_NO_CALLS_HEARD, "No calls heard yet"), 0, PRO_SOFT);
 	for (int i = 0; i < d->calls && i < 3; i++, y += row) {
@@ -572,6 +598,10 @@ static bool __attribute__((noinline)) pro_home(const radio_view_t *v, const ui_s
 	}
 	bool duty = d->duty && big;	// KE0TSE: Duty on a big screen (a small one draws it as 2.0)
 	gfx_clear(duty ? DUTY_BG : PRO_BG);
+#if CONFIG_FIELD_THEMES
+	if (ui_field != NULL)
+		ui_field_backdrop(0);
+#endif
 	int top = big ? 23 : 13, gap = big ? 5 : 2;
 	// The panes keep the full height whatever shows at the bottom: the key lock, talk back, a toast and a banner draw
 	// over the last heard list. Reserving room for them shrank the panes below their minimum, so Home went back to

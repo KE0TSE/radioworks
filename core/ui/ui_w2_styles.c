@@ -93,8 +93,15 @@ bool ui_w2_style_colors(uint8_t style, bool bright, ui_colors_t *c)
 }
 
 // The style's palette for the theme, or NULL: a style takes the light (Bright mode) and dark (Dark mode) themes only
+#if CONFIG_FIELD_THEMES
+static w2_pal_t field_pal;
+#endif
 static const w2_pal_t *style_pal(uint8_t style)
 {
+#if CONFIG_FIELD_THEMES
+	if (ui_field != NULL)
+		return &field_pal;
+#endif
 	uint8_t t = ui_theme_get();
 	if (t != UI_THEME_LIGHT && t != UI_THEME_DARK)
 		return NULL;
@@ -621,6 +628,18 @@ static void fut_home(const radio_view_t *v, const ui_state_t *s, const w2_pal_t 
 	style_toast(s, p, false);
 }
 
+#if CONFIG_FIELD_THEMES
+// The tactical themes' own words, here because tools/i18n.py reads the .c files
+enum { FIELD_TRANSMIT, FIELD_INCOMING, FIELD_STANDBY, FIELD_SIGNAL };
+static const char *field_word(int k)
+{
+	return k == FIELD_TRANSMIT ? TR(FIELD_STATE_TRANSMIT, "TRANSMIT") :
+		k == FIELD_INCOMING ? TR(FIELD_STATE_INCOMING, "INCOMING") :
+		k == FIELD_STANDBY ? TR(FIELD_STATE_STANDBY, "STANDBY") : TR(FIELD_LABEL_SIGNAL, "SIG");
+}
+#include "field_themes.inc"
+#endif
+
 // --- Every other screen's top (w2wfp.md 33) ---
 
 // A word in a solid block the strip's height (Tactical: inverted; Modern: a rounded chip in its banner colors)
@@ -647,12 +666,18 @@ int ui_w2_style_top(const radio_view_t *v, const ui_state_t *s, radio_state_t st
 	const w2_pal_t *p = style_pal(s->w2_style);
 	if (p != NULL && s->w2_style == UI_W2_STYLE_MODERN)
 		p = &fut_band;
+	bool tac = s->w2_style == UI_W2_STYLE_TACTICAL;
+#if CONFIG_FIELD_THEMES
+	if (ui_field != NULL) {
+		p = &field_band;
+		tac = false;
+	}
+#endif
 	const ui_layout_t *L = &ui_layout;
 	if (p == NULL || gfx_bpp() == 1 || gfx_height() < UI_TALL_PX)
 		return -1;
 	const font_t *f = L->small;
 	int w = gfx_width(), h = L->strip_h, ty = (h - f->h + 1) / 2;
-	bool tac = s->w2_style == UI_W2_STYLE_TACTICAL;
 	char buf[16];
 	sbuf_t b;
 	ui_w2_facts_t fa;
@@ -718,7 +743,20 @@ int ui_w2_style_top(const radio_view_t *v, const ui_state_t *s, radio_state_t st
 			clock_text(&b, &fa);
 			gfx_text(f, center_x(f, buf), ty, buf, p->ink);
 		}
+#if CONFIG_FIELD_THEMES
+		else if (ui_field != NULL && prefix == NULL && name == NULL && word == NULL)
+			gfx_text(f, center_x(f, "MM COMTECH") - 6, ty, "MM COMTECH", p->accent);
+#endif
 		if (!s->no_battery) {
+#if CONFIG_FIELD_THEMES
+			if (ui_field != NULL) {	// the per cent beside the battery
+				sb_init(&b, buf, sizeof buf);
+				sb_u32(&b, s->battery_pct, 1);
+				sb_chr(&b, '%');
+				rx -= gfx_text_width(f, buf) + 2;
+				gfx_text(f, rx, ty, buf, batt_low(v, s) ? p->em_bg : p->ink);
+			}
+#endif
 			rx -= 30;
 			gfx_icon_battery(rx, (h - 12) / 2, 28, 12, s->battery_pct, p->ink, batt_low(v, s) ? p->em_bg : p->accent);
 		}
@@ -752,6 +790,11 @@ bool ui_w2_style_home(const radio_view_t *v, const ui_state_t *s)
 	const w2_pal_t *p = style_pal(s->w2_style);
 	if (p == NULL || gfx_bpp() == 1)
 		return false;
+#if CONFIG_FIELD_THEMES
+	if (ui_field != NULL)
+		field_home(v, s, NULL);
+	else
+#endif
 	if (s->w2_style == UI_W2_STYLE_TACTICAL)
 		tac_home(v, s, p, NULL);
 	else
@@ -774,6 +817,11 @@ bool ui_w2_style_emergency(const radio_view_t *v, const ui_state_t *s, uint32_t 
 		sb_str(&b, "ID ");
 		sb_u32(&b, id, 1);
 	}
+#if CONFIG_FIELD_THEMES
+	if (ui_field != NULL)
+		field_home(v, s, who);
+	else
+#endif
 	if (s->w2_style == UI_W2_STYLE_TACTICAL)
 		tac_home(v, s, p, who);
 	else

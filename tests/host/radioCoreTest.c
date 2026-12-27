@@ -34,6 +34,7 @@ extern board_t board;	// what the core's inline helpers read (ref_trim.h): the w
 #include "dmr/dmr_data_api.h"
 #include "dmr/dmr_emergency.h"
 #include "ui/ui_svc.h"
+#include "ui/ui_screens.h"
 #include "storage/storage.h"
 #include "codeplug/codeplug_kv.h"
 #include "codeplug/codeplug_ident.h"
@@ -7177,6 +7178,14 @@ static void test_ui_settings(void)
 #if CONFIG_DMR
 #if CONFIG_DUAL_WATCH
 	CHECK(ui_disconnect_tg() == 4000);
+	// The tactical theme shares the weather alert mode's byte (w2wfp.md 53): neither changes the other
+	int32_t wx_was = ui_svc_setting_get(UI_SET_WX_MODE);
+	CHECK(ui_svc_setting_get(UI_SET_FIELD_THEME) == UI_FIELD_OFF);
+	CHECK(ui_svc_setting_set(UI_SET_WX_MODE, RADIO_WX_OFF) && ui_svc_setting_set(UI_SET_FIELD_THEME, UI_FIELD_BLACKOUT));
+	CHECK(ui_svc_setting_get(UI_SET_WX_MODE) == RADIO_WX_OFF && ui_svc_setting_get(UI_SET_FIELD_THEME) == UI_FIELD_BLACKOUT);
+	CHECK(ui_svc_setting_set(UI_SET_WX_MODE, RADIO_WX_STANDBY) && ui_svc_setting_get(UI_SET_FIELD_THEME) == UI_FIELD_BLACKOUT);
+	CHECK(ui_svc_setting_set(UI_SET_FIELD_THEME, UI_FIELD_OFF) && ui_svc_setting_get(UI_SET_WX_MODE) == RADIO_WX_STANDBY);
+	CHECK(ui_svc_setting_set(UI_SET_WX_MODE, wx_was));
 	CHECK(ui_svc_setting_set(UI_SET_DISCONNECT_TG, 400) && ui_disconnect_tg() == 400);
 	CHECK(!ui_svc_setting_set(UI_SET_DISCONNECT_TG, 0) && !ui_svc_setting_set(UI_SET_DISCONNECT_TG, 16777215));
 	CHECK(ui_disconnect_tg() == 400 && ui_svc_setting_set(UI_SET_DISCONNECT_TG, 4000));

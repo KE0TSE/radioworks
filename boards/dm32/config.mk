@@ -56,6 +56,8 @@ BOARD_NOT_WRITTEN += VOX	# no hal_power_t.mic_level hook yet
 BOARD_NOT_WRITTEN += AUDIO_PROBE	# no board.audio_tap yet
 # W2WFP display styles (docs/spec/w2wfp.md 30): Home as Tactical or Future, in Bright or Dark mode
 CONFIG_W2_STYLES ?= y
+# KE0TSE: the tactical themes (w2wfp.md 53)
+CONFIG_FIELD_THEMES ?= y
 # W2WFP: Tactical and Modern only (w2wfp.md 30); spoken channel, zone and mode (w2wfp.md 51)
 CONFIG_W2_STYLE_STANDARD ?= n
 CONFIG_VOICE_PROMPTS ?= y

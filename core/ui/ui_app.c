@@ -564,6 +564,16 @@ static void last_call_update(const radio_view_t *v)
 #if CONFIG_DMR
 	case RADIO_MODE_DMR: {
 		const radio_dmr_view_t *d = &v->dmr;
+		if (d->active && v->state == RS_RX && d->state == RDMR_RX && d->call.src != 0 && d->call.src != d->own_id) {
+			// While it runs already, so Home can name the caller as they talk; the end sets it again below
+			c->ms = now;
+			c->src = d->call.src;
+			c->dst = d->call.dst;
+			c->group = d->call.group;
+			str_copy(c->dst_name, sizeof c->dst_name, d->call.dst_name);
+			last_call_who(c, d->call.src_name[0] ? d->call.src_name : d->alias, true);
+			break;
+		}
 		if (d->last_ms == 0 || d->last_ms == c->seen_ms || d->last.src == 0 || d->last.src == d->own_id)
 			return;
 		c->seen_ms = c->ms = d->last_ms;
@@ -2424,6 +2434,9 @@ void ui_app_init(void)
 					  UI_SET_UPDOWN_HOME, UI_SET_LABEL_FIRST, UI_SET_LOW_BATTERY, UI_SET_AUTO_OFF_MIN, UI_SET_THEME, UI_SET_ACCENT,
 					  UI_SET_STRIP, UI_SET_VIBRATE, UI_SET_VOLUME, UI_SET_LANGUAGE,
 					  UI_SET_KNOB_WHEN_LOCKED, UI_SET_W2_HOME, UI_SET_W2_TG,
+#if CONFIG_FIELD_THEMES
+					  UI_SET_FIELD_THEME,
+#endif
 #if CONFIG_W2_STYLES
 					  UI_SET_W2_STYLE, UI_SET_W2_UTC_OFF,
 #endif
@@ -2539,6 +2552,11 @@ void ui_apply_setting(uint8_t id, int32_t v)
 	case UI_SET_THEME:
 		ui_theme_set((uint8_t)v);
 		break;
+#if CONFIG_FIELD_THEMES
+	case UI_SET_FIELD_THEME:
+		ui_field_set((uint8_t)v);
+		break;
+#endif
 	case UI_SET_ACCENT:
 		ui_accent_set((uint8_t)v);
 		break;

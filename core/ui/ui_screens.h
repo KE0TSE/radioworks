@@ -253,6 +253,28 @@ int ui_draw_last_call(const ui_state_t *s, int y, int h, const ui_last_call_look
 // Color theme on color displays (Settings > Display), the values of settings_t.theme. Night is shades of pure red
 // on black, for eyes adapted to the dark: it has no highlight color of its own choosing
 // The theme setting's values (UI_SET_THEME): stored, so never reordered; W2WFP's mode key writes 0 and 1 (ui_svc_storage.c)
+// The tactical themes (KE0TSE, docs/spec/w2wfp.md 53; Settings > Display, UI_SET_FIELD_THEME): stored, so never
+// reordered. Off: the theme and the display style as set
+enum { UI_FIELD_OFF, UI_FIELD_NIGHT_VISION, UI_FIELD_RED_LIGHT, UI_FIELD_OLIVE, UI_FIELD_COYOTE, UI_FIELD_WOODLAND,
+       UI_FIELD_DESERT, UI_FIELD_ARCTIC, UI_FIELD_BLACKOUT, UI_FIELD_COUNT };
+#if CONFIG_FIELD_THEMES
+typedef struct {
+	color_t bg, panel, bar, line, accent, ink, soft, rx, tx, warn;
+	color_t camo1, camo2, panel1, panel2;	// the camouflage's two other colors, on the screen and in a panel; a theme
+						// without one draws its grid in camo1
+	bool camo;
+} ui_field_t;
+extern const ui_field_t *ui_field;	// the theme in use, NULL for none (or a small or monochrome display)
+void ui_field_set(uint8_t theme);
+void ui_field_colors(ui_colors_t *c);
+void ui_field_backdrop(int y);		// the camouflage or the grid, from y down
+void ui_field_panel(int x, int y, int w, int h, int cut, color_t edge, bool active);
+void ui_field_tile(int x, int y, int w, int h, int cut, color_t edge, color_t fill);	// a small panel, one color
+void ui_field_dial(int cx, int cy, int radius, int lit, color_t on, const char *big, const char *under);
+int ui_field_signal(int dbm, char *out, size_t len);	// the dial's segments; out: "S7"
+#else
+#define ui_field	((const void *)0)
+#endif
 enum { UI_THEME_DARK, UI_THEME_LIGHT, UI_THEME_HIGH_CONTRAST, UI_THEME_NIGHT, UI_THEME_COUNT };
 // After ui_layout_init; a value out of range is the dark theme
 void ui_theme_set(uint8_t theme);

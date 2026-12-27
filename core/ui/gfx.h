@@ -88,6 +88,11 @@ void gfx_rows_take(int from, int to);	// rows from..to (inclusive) sent: unmarke
 void gfx_rows_mark_all(void);		// a new reader: every row
 #endif
 void gfx_fill(int x, int y, int w, int h, color_t c);
+#if CONFIG_FIELD_THEMES
+// A 16-color display: n colors that get a palette entry each at every clear, before a text's soft edges can take them
+// (which then use the nearest of these). NULL, 0: none. c must stay valid
+void gfx_keep(const color_t *c, uint8_t n);
+#endif
 void gfx_clear(color_t c);
 void gfx_hline(int x, int y, int w, color_t c);
 void gfx_vline(int x, int y, int h, color_t c);

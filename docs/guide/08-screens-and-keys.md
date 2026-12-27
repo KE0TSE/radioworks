@@ -57,6 +57,10 @@ banner also says its word, so you never need to tell colors apart.
 (dots under the grid when there are more). Up and Down move between the tiles, OK opens one, and the number keys still
 open them directly (1 Contacts, 2 Messages and so on). On a small screen it stays a list.
 
+**Tactical themes** (MM ComTech): on the radio, Settings > Display > **Tactical theme** puts cut-corner panels, a round
+signal meter and a field color set over every screen: NVG green, Red light, Olive, Coyote, or the camouflage sets
+Woodland, Desert, Arctic and Blackout. **Off** brings your style and mode back.
+
 **Home extras** (Radio tab) add a "LAST:" line with the last caller, and Modern's protocol line (`P25 TG 101 NAC 293`).
 
 **Clock**: Modern shows the time from GPS. Set **Clock** to your hours from UTC (for example UTC-5 for Eastern

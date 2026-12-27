@@ -4198,6 +4198,46 @@ msgid "Modern"
 msgstr "Moderno"
 
 #: core/ui/ui_menus.c
+msgctxt "FIELD_VALUE_NIGHT_VISION"
+msgid "NVG green"
+msgstr "Verde noche"
+
+#: core/ui/ui_menus.c
+msgctxt "FIELD_VALUE_RED_LIGHT"
+msgid "Red light"
+msgstr "Luz roja"
+
+#: core/ui/ui_menus.c
+msgctxt "FIELD_VALUE_OLIVE"
+msgid "Olive"
+msgstr "Oliva"
+
+#: core/ui/ui_menus.c
+msgctxt "FIELD_VALUE_COYOTE"
+msgid "Coyote"
+msgstr "Coyote"
+
+#: core/ui/ui_menus.c
+msgctxt "FIELD_VALUE_WOODLAND"
+msgid "Woodland"
+msgstr "Bosque"
+
+#: core/ui/ui_menus.c
+msgctxt "FIELD_VALUE_DESERT"
+msgid "Desert"
+msgstr "Desierto"
+
+#: core/ui/ui_menus.c
+msgctxt "FIELD_VALUE_ARCTIC"
+msgid "Arctic"
+msgstr "Ártico"
+
+#: core/ui/ui_menus.c
+msgctxt "FIELD_VALUE_BLACKOUT"
+msgid "Blackout"
+msgstr "Negro"
+
+#: core/ui/ui_menus.c
 msgctxt "VALUE_3_MIN"
 msgid "3 min"
 msgstr "3 min"
@@ -4546,6 +4586,11 @@ msgstr "Texto grande"
 msgctxt "SET_LABEL_HINT_ROW"
 msgid "Hint row"
 msgstr "Ayuda de comandos"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_FIELD_THEME"
+msgid "Tactical theme"
+msgstr "Tema táctico"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_DISPLAY_STYLE"
@@ -7211,3 +7256,23 @@ msgstr "BAT "
 msgctxt "W2_STYLE_PRESET"
 msgid "PRESET "
 msgstr "PRESET "
+
+#: core/ui/ui_w2_styles.c
+msgctxt "FIELD_STATE_TRANSMIT"
+msgid "TRANSMIT"
+msgstr "TRANSMITE"
+
+#: core/ui/ui_w2_styles.c
+msgctxt "FIELD_STATE_INCOMING"
+msgid "INCOMING"
+msgstr "ENTRANTE"
+
+#: core/ui/ui_w2_styles.c
+msgctxt "FIELD_STATE_STANDBY"
+msgid "STANDBY"
+msgstr "EN ESPERA"
+
+#: core/ui/ui_w2_styles.c
+msgctxt "FIELD_LABEL_SIGNAL"
+msgid "SIG"
+msgstr "SEÑ"

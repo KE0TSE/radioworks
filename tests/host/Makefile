@@ -1034,6 +1034,12 @@ TESTS   += w2PowerTest
 w2PowerTest: w2PowerTest.c $(CORE)/ui/ui_screens.h $(wildcard $(CORE)/ui/*.h)
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -Iout/gen -Wshadow -DCONFIG_W2_STYLES=1 -o $@ w2PowerTest.c
 
+# KE0TSE: the tactical themes' contrast (w2wfp.md 53). Only the color table runs: what the file draws with isn't linked
+TESTS   += fieldThemeTest
+fieldThemeTest: fieldThemeTest.c $(CORE)/ui/ui_w2_styles.c $(CORE)/ui/field_themes.inc $(wildcard $(CORE)/ui/*.h) $(LANG_H)
+	$(CC) $(UIFLAGS) -DCONFIG_W2_STYLES=1 -DCONFIG_FIELD_THEMES=1 -ffunction-sections -fdata-sections -o $@ fieldThemeTest.c \
+		-lm -Wl,--gc-sections -Wl,--unresolved-symbols=ignore-all
+
 TESTS   += i18nTest i18nTestNoLang i18nTestDefault
 I18N    := $(CORE)/ui/i18n.c $(CORE)/ui/fonts.c
 i18nTest: i18nTest.c $(I18N) $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/ui/fonts/*.inc)
@@ -1058,21 +1064,21 @@ ABOUT_H := out/gen/rfoundry_about.h
 $(shell python3 $(ROOT)/tools/gen_about.py $(ROOT)/AUTHORS $(ROOT)/platform/stm32f4/THIRD_PARTY $(ABOUT_H) >/dev/null)
 UIFLAGS := -std=gnu99 -Wall -Wextra -Wno-unused-parameter -Wshadow -g $(COVFLAGS) $(SANFLAGS) -I$(CORE) -I$(ROOT)/hal -I. -Iout/gen \
            '-DGFX_FB_BYTES=(320u*320u*2u)' -DGFX_MAX_ROWS=320 -DCONFIG_FONT_XL=1 -DFONT_BOTH -DGFX_INDEXED=1 -DGFX_FIT_TRACE
-UIDEPS  := $(UIAPP) $(ABOUT_H) $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/ui/dual_pro.inc $(CORE)/ui/fonts/*.inc sim/ui_sim.h)
+UIDEPS  := $(UIAPP) $(ABOUT_H) $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/ui/dual_pro.inc $(CORE)/ui/field_themes.inc $(CORE)/ui/fonts/*.inc sim/ui_sim.h)
 TESTS   += uiFlowTest uiFlowTestNoColor uiFlowTestNoStd uiSim
 TESTS   += uiFlowTestSatellite
 
 uiFlowTest: uiFlowTest.c $(UIDEPS)
-	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_W2_STYLES=1 -DCONFIG_W2_AUDIO=1 -DCONFIG_APRS_MAP=1 -DCONFIG_YSF=1 -o $@ uiFlowTest.c $(UIAPP) -lz
+	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_W2_STYLES=1 -DCONFIG_FIELD_THEMES=1 -DCONFIG_W2_AUDIO=1 -DCONFIG_APRS_MAP=1 -DCONFIG_YSF=1 -o $@ uiFlowTest.c $(UIAPP) -lz
 # The DM-32UV's build here: no paging (boards/dm32/config.mk CONFIG_PAGER=n), with D-STAR and YSF
 TESTS   += uiFlowTestNoPager
 uiFlowTestNoPager: uiFlowTest.c $(UIDEPS) $(CORE)/dstar/dstar_codeplug.c $(wildcard $(CORE)/dstar/*.h)
-	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_W2_STYLES=1 -DCONFIG_W2_AUDIO=1 -DCONFIG_APRS_MAP=1 \
+	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_W2_STYLES=1 -DCONFIG_FIELD_THEMES=1 -DCONFIG_W2_AUDIO=1 -DCONFIG_APRS_MAP=1 \
 		-DCONFIG_DSTAR=1 -DCONFIG_YSF=1 -DCONFIG_PAGER=0 -o $@ uiFlowTest.c $(UIAPP) $(CORE)/dstar/dstar_codeplug.c -lz
 # The same flows with D-STAR built (CONFIG_DSTAR): its channel editor rows, the VFO's mode tile and the call line
 TESTS   += uiFlowTestDstar
 uiFlowTestDstar: uiFlowTest.c $(UIDEPS) $(CORE)/dstar/dstar_codeplug.c $(wildcard $(CORE)/dstar/*.h)
-	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_W2_STYLES=1 -DCONFIG_W2_AUDIO=1 -DCONFIG_APRS_MAP=1 \
+	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_W2_STYLES=1 -DCONFIG_FIELD_THEMES=1 -DCONFIG_W2_AUDIO=1 -DCONFIG_APRS_MAP=1 \
 		-DCONFIG_DSTAR=1 -o $@ uiFlowTest.c $(UIAPP) $(CORE)/dstar/dstar_codeplug.c -lz
 
 # The same flows built as a radio with only a monochrome screen builds them (CONFIG_UI_COLOR=n): no color rows;
@@ -1083,7 +1089,7 @@ uiFlowTestDstar: uiFlowTest.c $(UIDEPS) $(CORE)/dstar/dstar_codeplug.c $(wildcar
 # uiFlowTest has P25 and NXDN (CONFIG_P25, CONFIG_NXDN) and this one not: their home screen flows run in the first
 # W2WFP: a build without the Standard display style (CONFIG_W2_STYLE_STANDARD=n, w2wfp.md 30): its own flows only
 uiFlowTestNoStd: uiFlowTest.c $(UIDEPS)
-	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_W2_STYLES=1 -DCONFIG_W2_AUDIO=1 \
+	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_W2_STYLES=1 -DCONFIG_FIELD_THEMES=1 -DCONFIG_W2_AUDIO=1 \
 		-DCONFIG_W2_STYLE_STANDARD=0 -o $@ uiFlowTest.c $(UIAPP) -lz
 
 uiFlowTestNoColor: uiFlowTest.c $(UIDEPS)
@@ -1133,7 +1139,7 @@ UI_GALLERY_COLORS ?= $(shell sed -n 's/^ *UI_GALLERY_COLORS: *"\([^"]*\)".*/\1/p
 
 # W2WFP: the simulator with P25, P25 trunking and NXDN, for the DM-32UV's modes
 uiSimMm: uiSim.c $(UIDEPS) $(CJK)
-	$(CC) $(UIFLAGS) $(UI_LANG_FLAG) -DCONFIG_SATELLITE_TLE=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_W2_STYLES=1 -o $@ uiSim.c $(UIAPP) $(CJK) -lz
+	$(CC) $(UIFLAGS) $(UI_LANG_FLAG) -DCONFIG_SATELLITE_TLE=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_W2_STYLES=1 -DCONFIG_FIELD_THEMES=1 -o $@ uiSim.c $(UIAPP) $(CJK) -lz
 
 ui-gallery: uiSim
 	rm -rf $(ROOT)/docs/ux/screens/*/
