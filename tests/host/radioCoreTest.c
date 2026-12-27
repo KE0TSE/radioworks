@@ -687,8 +687,10 @@ bool codeplug_set_quick_keys(const uint16_t in[CODEPLUG_QUICK_KEYS])
 }
 uint32_t codeplug_serial(void) { return cp_serial; }
 uint16_t codeplug_channel_count(void) { return NCH; }
+static uint32_t ch_reads;	// codeplug_channel calls: a radio task that reads the zone at every poll starves the idle task
 bool codeplug_channel(uint16_t n, channel_t *out)
 {
+	ch_reads++;
 	if (n < 1 || n > NCH || !used[n]) {
 		return false;
 	}
@@ -765,8 +767,38 @@ static int16_t kv_tsauto_len = -1;	// W2WFP Auto timeslot (w2wfp.md 39): the key
 static uint8_t kv_tsauto[8];
 static int16_t kv_pmap_len = -1;	// W2WFP: CODEPLUG_KEY_W2_PAGER_CH, a channel's pager (paging.md 3.1); -1 absent
 static uint8_t kv_pmap[8];
+// W2WFP: scan list 1 (CODEPLUG_KEY_W2_SCANLIST, w2wfp.md 18.2) and the zone scan byte that picks it; -1 / 0 absent
+static int16_t kv_slist_len = -1;
+static uint8_t kv_slist[CODEPLUG_SCANLIST_HDR + 2u * 20u];
+static uint8_t kv_zscan;
+#if CONFIG_PAGER
+// W2WFP paging (paging.md 6): eight pagers' records and their names value (CODEPLUG_KEY_W2_PAGER_NAMES), longer than
+// the 64 bytes the UI used to read it into; kv_pnames_len -1 absent
+static int16_t kv_pnames_len = -1;
+static uint8_t kv_pnames[1u + 8u * 17u];
+static bool kv_pagers;
+#endif
+// A value read from offset on as the real store does: at most max bytes copied, its length from offset answered
+static int kv_value_at(const uint8_t *v, int len, uint16_t offset, void *buf, uint16_t max)
+{
+	if (len < 0) {
+		return -1;
+	}
+	int left = offset < len ? len - offset : 0;
+	memcpy(buf, v + (offset < len ? offset : len), (size_t)(left < max ? left : max));
+	return left;
+}
 int codeplug_kv_get_at(uint16_t key, uint16_t offset, void *buf, uint16_t max)
 {
+	if (key == CODEPLUG_KEY_W2_SCANLIST) {
+		return kv_value_at(kv_slist, kv_slist_len, offset, buf, max);
+	}
+	if (key == CODEPLUG_KEY_W2_ZONE_SCAN && kv_zscan != 0) {
+		if (max != 0) {
+			*(uint8_t *)buf = kv_zscan;	// every zone scans list kv_zscan
+		}
+		return 1;
+	}
 	if (key == CODEPLUG_KEY_W2_PAGER_CH) {
 		if (kv_pmap_len < 0) {
 			return -1;
@@ -824,6 +856,9 @@ int codeplug_kv_get(uint16_t key, void *buf, uint16_t max)
 			return -1;
 		memcpy(buf, kv_trim, 2);
 		return 2;
+	}
+	if (key == CODEPLUG_KEY_W2_SCANLIST) {
+		return kv_value_at(kv_slist, kv_slist_len, 0, buf, max);
 	}
 	if (key == CODEPLUG_KEY_W2_CALLSIGN) {
 		if (kv_callsign == NULL)
@@ -11359,7 +11394,11 @@ static void test_p25_trunk_scan(void)
 	CHECK(sm.tscan && sm.view.channel_number == 3);
 	p25t_title = "P25T TG9";	// W2WFP (w2wfp.md 32): titled as the scan's channel of the group heard
 	p25t_pager = 5;			// ... and paged with that channel's pager, not channel 3's
+	uint32_t reads = ch_reads;
 	p25t_call(9, true);
+	// The call's channel is looked up once, not at every poll of the call's 3 s (the hang check's restart on a zone of
+	// a hundred trunked channels)
+	CHECK(ch_reads - reads < 40u);
 	p25t_title = "";		// ... the channel the scan runs on: its own title
 	p25t_pager = 3;
 	p25t_call(201, true);
@@ -11375,6 +11414,32 @@ static void test_p25_trunk_scan(void)
 	req(RREQ_ZONE_POS, 0);
 	run(100);
 	CHECK(!sm.tscan && sm.view.scan == 0);
+
+	// W2WFP (w2wfp.md 18.2): the zone's scan list, longer than the 16 entries the walk reads at a time. The store
+	// answers a read with the value's length from the offset, not what it copied, so the walk reads only its chunk
+	// (SANITIZE=1 catches a read past it). The list's one channel of the system, 5, is its 19th entry
+	memset(kv_slist, 0, sizeof kv_slist);
+	kv_slist[0] = 20;	// entries; no priority channels, no name
+	kv_slist[CODEPLUG_SCANLIST_HDR + 2u * 18u] = 5;
+	kv_slist_len = (int16_t)sizeof kv_slist;
+	kv_zscan = 1;
+	kv_serial++;
+	req(RREQ_ZONE_POS, 2);
+	run(1500);
+	req(RREQ_SCAN, RSCAN_ZONE);
+	CHECK(sm.tscan);
+	run(200);
+	p25t_title = "P25T TG9";
+	p25t_pager = 5;
+	p25t_call(9, true);	// followed: the list's 19th entry, read in its second chunk
+	p25t_title = NULL;
+	req(RREQ_SCAN, RSCAN_STOP);
+	CHECK(!sm.tscan);
+	kv_slist_len = -1;
+	kv_zscan = 0;
+	kv_serial++;
+	req(RREQ_ZONE_POS, 0);
+	run(100);
 
 	// The RX group list (contacts 201 and 9; the private one skipped): talk group 9 followed without a scan
 	chans[3].listen_list = 1;
