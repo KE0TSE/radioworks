@@ -47,7 +47,7 @@ static const band_t bands[] = {
 	{ 16000000, 65000000, false },
 	{ 174000000, 400000000, false },
 	{ 480000000, 740000000, false },
-	// 700 / 800 MHz (hardware-dm32.md 8.11): the synthesizer locks from 759 MHz on set-up A, not 630-758 (measured);
+	// 700 / 800 MHz (hardware-dm32.md 8.12): the synthesizer locks from 759 MHz on set-up A, not 630-758 (measured);
 	// receive is weak past the UHF filters (full gain, radio_dm32.c). The 700 MHz public safety band starts at 763.
 	// W2WFP P2.1's cellular gap kept: 824-849 and 869-894 MHz stay out (47 CFR 15.121)
 	{ 759000000, 823999999, false },
