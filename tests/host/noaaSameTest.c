@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Joseph Bay (KE0TSE)
+// Original: MM ComTech firmware, https://github.com/KE0TSE/radioworks
 // The NOAA SAME header decoder (core/noaa/noaa_same.c, docs/spec/noaa-alert.md 7): synthetic bursts with noise and a
 // clock error, three repeats giving one header, the end of message, the parser, and nothing from voice-band tones
 #include <math.h>

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Joseph Bay (KE0TSE)
+// Original: MM ComTech firmware, https://github.com/KE0TSE/radioworks
 // The seven NOAA Weather Radio channels (docs/spec/noaa-alert.md 1), WX1 to WX7, receive only
 #ifndef NOAA_CHANNELS_H
 #define NOAA_CHANNELS_H

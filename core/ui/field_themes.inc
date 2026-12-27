@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Joseph Bay (KE0TSE)
+// Original: MM ComTech firmware, https://github.com/KE0TSE/radioworks
 // The tactical themes (docs/spec/w2wfp.md 53): eight sets of colors, four of them with camouflage, drawn as cut-corner
 // panels. Included by ui_w2_styles.c. The idea is from Capsule+ by W5ADH; the drawing, the layouts and the
 // colors here are our own

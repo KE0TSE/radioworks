@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Joseph Bay (KE0TSE)
+// Original: MM ComTech firmware, https://github.com/KE0TSE/radioworks
 // NOAA Weather Radio SAME headers (docs/spec/noaa-alert.md 7): the 520.83 baud AFSK burst before an alert, 2083.3 Hz
 // for a 1 and 1562.5 Hz for a 0, bytes least significant bit first behind 16 bytes of 0xAB, sent three times.
 // "ZCZC-ORG-EEE-PSSCCC-...+TTTT-JJJHHMM-LLLLLLLL-" is a header, "NNNN" the end of the message. 8 kHz signed PCM in,

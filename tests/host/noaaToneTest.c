@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Joseph Bay (KE0TSE)
+// Original: MM ComTech firmware, https://github.com/KE0TSE/radioworks
 // The NOAA weather alert's 1050 Hz detector and the weather channels (core/noaa, docs/spec/noaa-alert.md 2): an
 // alert from about 3 s of the tone, one per tone however long, a new one after a gap; nothing from near frequencies,
 // a weak tone, a short one or silence; and the seven channels

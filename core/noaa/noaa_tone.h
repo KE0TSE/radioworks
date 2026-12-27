@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Joseph Bay (KE0TSE)
+// Original: MM ComTech firmware, https://github.com/KE0TSE/radioworks
 // The NOAA Weather Radio warning alarm tone (docs/spec/noaa-alert.md 2): 1050 Hz, sent for 8 to 10 s before an
 // alert. A Goertzel resonator over 80 ms windows of 8 kHz FM receive audio; a window is a hit when the audio is loud
 // enough and at least 3/8 of its energy is at 1050 Hz, and 38 hits in a row (about 3 s) are one alert. The tone held on

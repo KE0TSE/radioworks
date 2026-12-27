@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Joseph Bay (KE0TSE)
+// Original: MM ComTech firmware, https://github.com/KE0TSE/radioworks
 // The tactical themes' colors read (docs/spec/w2wfp.md 53): the contrast (WCAG) of every text color on every color it is
 // drawn on, after RGB565 rounding
 #include <math.h>

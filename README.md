@@ -95,7 +95,7 @@ in [README.radiofoundry.md](README.radiofoundry.md).
 RadioWorks and RadioFoundry are released under the [MIT license](LICENSE). The MM ComTech firmware image is
 GPL-3.0-or-later because of its D-STAR code. Its source is on the
 [`p25-tx-audio`](https://github.com/KE0TSE/radioworks/tree/p25-tx-audio) branch. Keep the license and the copyright lines
-if you reuse the code ([FORKING.md](FORKING.md) explains how).
+if you reuse the code. If you copy MM ComTech code, credit it with a link to this page ([NOTICE.md](NOTICE.md) explains how).
 
 Kenwood, Harris, Motorola, Baofeng, TYT, AnyTone and Retevis are trademarks of their owners. This project is not made by
 or connected with any of them.

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Joseph Bay (KE0TSE)
+// Original: MM ComTech firmware, https://github.com/KE0TSE/radioworks
 /*
  * Host test for dmrFecTrellis34DecodeSoft (core/dmr/fec/dmrFec.c): rate 3/4 blocks encoded as the standard has it (the
  * hotspot's frame coder), given as soft values, must decode back exactly, through scattered bit errors and with the

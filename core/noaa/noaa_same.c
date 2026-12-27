@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Joseph Bay (KE0TSE)
+// Original: MM ComTech firmware, https://github.com/KE0TSE/radioworks
 // NOAA SAME header decoder (noaa_same.h; docs/spec/noaa-alert.md 7)
 #include "noaa/noaa_same.h"
 #include <string.h>
