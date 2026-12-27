@@ -55,6 +55,7 @@ New here? Read the **[user guide](docs/guide/README.md)**.
 | **Simple mode** | A Kenwood-style home screen: zone and channel, who is talking, nothing else |
 | **Night mode** | A dim red or green screen for dark places |
 | **Tactical themes** | Eight field color sets, four with camouflage |
+| **Easy read themes** | Large text on Home, dual watch and every menu, for people who don't see well |
 | **Caller card** | Who is calling, or your own channel and talk group, while the radio receives or transmits |
 | **Tools** | Spectrum scope, RSSI graph, digital tuning, and experimental 700/800 MHz receive |
 | **Programming** | A web installer and a Codeplug Editor. Nothing to install on your computer |

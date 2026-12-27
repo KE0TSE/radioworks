@@ -7189,9 +7189,12 @@ static const tr_id_t n_w2_style[] = { TRN(SET_VALUE_STYLE_TACTICAL, "Tactical"),
 #endif
 #if CONFIG_FIELD_THEMES
 // KE0TSE: the tactical themes (w2wfp.md 53)
-static const int16_t v_field[] = { UI_FIELD_OFF, UI_FIELD_NIGHT_VISION, UI_FIELD_RED_LIGHT, UI_FIELD_OLIVE, UI_FIELD_COYOTE,
+static const int16_t v_field[] = { UI_FIELD_OFF, UI_FIELD_EASY_DARK, UI_FIELD_EASY_LIGHT, UI_FIELD_EASY_YELLOW,
+	UI_FIELD_NIGHT_VISION, UI_FIELD_RED_LIGHT, UI_FIELD_OLIVE, UI_FIELD_COYOTE,
 	UI_FIELD_WOODLAND, UI_FIELD_DESERT, UI_FIELD_ARCTIC, UI_FIELD_BLACKOUT };
-static const tr_id_t n_field[] = { TRN(VALUE_OFF, "Off"), TRN(FIELD_VALUE_NIGHT_VISION, "NVG green"),
+static const tr_id_t n_field[] = { TRN(VALUE_OFF, "Off"), TRN(FIELD_VALUE_EASY_DARK, "Easy read dark"),
+	TRN(FIELD_VALUE_EASY_LIGHT, "Easy read light"), TRN(FIELD_VALUE_EASY_YELLOW, "Easy read yellow"),
+	TRN(FIELD_VALUE_NIGHT_VISION, "NVG green"),
 	TRN(FIELD_VALUE_RED_LIGHT, "Red light"), TRN(FIELD_VALUE_OLIVE, "Olive"), TRN(FIELD_VALUE_COYOTE, "Coyote"),
 	TRN(FIELD_VALUE_WOODLAND, "Woodland"), TRN(FIELD_VALUE_DESERT, "Desert"), TRN(FIELD_VALUE_ARCTIC, "Arctic"),
 	TRN(FIELD_VALUE_BLACKOUT, "Blackout") };
@@ -7518,7 +7521,7 @@ static const set_item_t s_display[] = {
 #endif
 	// W2WFP: after the standard rows, so they keep their places (w2wfp.md 33)
 #if CONFIG_FIELD_THEMES
-	LIST(TRN(SET_LABEL_FIELD_THEME, "Tactical theme"), "look color camo military night vision olive desert woodland",
+	LIST(TRN(SET_LABEL_FIELD_THEME, "Tactical theme"), "look color easy read large big text vision camo military night olive desert woodland",
 	     UI_SET_FIELD_THEME, v_field, n_field),
 #endif
 #if CONFIG_W2_STYLES

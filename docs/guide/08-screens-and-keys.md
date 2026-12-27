@@ -61,6 +61,11 @@ open them directly (1 Contacts, 2 Messages and so on). On a small screen it stay
 signal meter and a field color set over every screen: NVG green, Red light, Olive, Coyote, or the camouflage sets
 Woodland, Desert, Arctic and Blackout. **Off** brings your style and mode back.
 
+**Easy read** (MM ComTech): for eyes that need larger text, the same setting has **Easy read dark**, **Easy read light**
+and **Easy read yellow**. Home and dual watch show only what matters, as large as it fits: the name, slot, color code and
+talk group of a digital channel, or the name, both frequencies and the transmit tone of an FM one. Every menu, message and
+notice is in large text too.
+
 **Caller card** (MM ComTech): the dual watch caller card also comes up on a single channel, while you receive and while
 you transmit. Settings > Display > **Caller card**: Live + 3s, Live only or Off. Any key puts it away for that caller.
 

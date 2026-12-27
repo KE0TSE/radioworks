@@ -157,6 +157,19 @@ void ui_draw_command(const radio_view_t *v, const ui_state_t *s, unsigned focus,
 	}
 }
 
+// A pane's row: the slot and color code (or the tone, the NAC) and the talk group
+static void pro_row_text(const ui_dual_pane_t *p, char *out, size_t len)
+{
+	sbuf_t b;
+	sb_init(&b, out, len);
+	sb_str(&b, p->detail);
+	if (p->target[0]) {
+		if (p->detail[0])
+			sb_chr(&b, ' ');
+		sb_str(&b, p->target);
+	}
+}
+
 // --- KE0TSE: Duty, a public-safety portable's look on Modern Pro 2.0's panes (two channels, the same cards) ---
 // Black, a status bar of signal bars, clock and battery, square panes with the zone in blue over the channel in large
 // white, its mode and power in boxed tags, and a full-width RECEIVING (green) or TRANSMITTING (red) bar in the pane
@@ -272,8 +285,9 @@ static void duty_pane(const ui_state_t *s, int i, int y, int h, bool dim, bool t
 		return;
 	}
 	int mw = duty_tag(f, x, by + 1, bar - 2, dual_mode_word(p), blue, true);
-	if (p->target[0] || p->detail[0])
-		pro_text(f, x + mw + 6, by, end - x - mw - 6, bar, p->target[0] ? p->target : p->detail, -1, soft);
+	pro_row_text(p, buf, sizeof buf);
+	if (buf[0])
+		pro_text(f, x + mw + 6, by, end - x - mw - 6, bar, buf, -1, soft);
 	else {
 		pro_freq(buf, sizeof buf, "", p->rx_hz);
 		pro_text(f, x + mw + 6, by, end - x - mw - 6, bar, buf, -1, soft);
@@ -364,7 +378,8 @@ static void pro_pane(const ui_state_t *s, int i, int y, int h, bool dim, bool tx
 		pro_text(ui_layout.large, x, top + row, end - x - 54, h - 66, buf, -1, ink);
 		pro_freq(buf, sizeof buf, "", p->rx_hz);
 		pro_text(f, x, y + h - 42, end - x - 54, row, buf, -1, ink);
-		pro_text(f, x, y + h - row - 2, end - x, row, p->target[0] ? p->target : p->detail, -1, dim ? PRO_LINE : PRO_SOFT);
+		pro_row_text(p, buf, sizeof buf);
+		pro_text(f, x, y + h - row - 2, end - x, row, buf, -1, dim ? PRO_LINE : PRO_SOFT);
 		return;
 	}
 	if (big) {
@@ -387,17 +402,12 @@ static void pro_pane(const ui_state_t *s, int i, int y, int h, bool dim, bool tx
 	pro_text(freq, x, fy, half - 1, freq_h, buf, -1, ink);
 	pro_freq(buf, sizeof buf, "TX ", p->tx_hz);
 	pro_text(freq, x + half, fy, half, freq_h, buf, 1, dim ? PRO_LINE : PRO_TX);
-	sbuf_t b;
-	sb_init(&b, buf, sizeof buf);
-	sb_str(&b, p->detail);
-	if (p->target[0]) {
-		sb_chr(&b, ' ');
-		sb_str(&b, p->target);
-	}
+	pro_row_text(p, buf, sizeof buf);
 	int dy = y + h - row - 2, mw = big ? 78 : 40;
 	if ((s->dual.pro2 || s->dual.duty) && !big) {
 		pro_text(f, x, dy, end - x - 35, row, buf, -1, dim ? PRO_LINE : PRO_SOFT);
 		if (p->rx && p->rssi_dbm < 0 && p->rssi_dbm != INT16_MIN) {
+			sbuf_t b;
 			sb_init(&b, buf, sizeof buf);
 			sb_i32(&b, p->rssi_dbm);
 			pro_text(f, end - 34, dy, 34, row, buf, 1, dim ? PRO_LINE : PRO_RX);

@@ -1036,7 +1036,7 @@ w2PowerTest: w2PowerTest.c $(CORE)/ui/ui_screens.h $(wildcard $(CORE)/ui/*.h)
 
 # KE0TSE: the tactical themes' contrast (w2wfp.md 53). Only the color table runs: what the file draws with isn't linked
 TESTS   += fieldThemeTest
-fieldThemeTest: fieldThemeTest.c $(CORE)/ui/ui_w2_styles.c $(CORE)/ui/field_themes.inc $(wildcard $(CORE)/ui/*.h) $(LANG_H)
+fieldThemeTest: fieldThemeTest.c $(CORE)/ui/ui_w2_styles.c $(CORE)/ui/field_themes.inc $(CORE)/ui/easy_read.inc $(wildcard $(CORE)/ui/*.h) $(LANG_H)
 	$(CC) $(UIFLAGS) -DCONFIG_W2_STYLES=1 -DCONFIG_FIELD_THEMES=1 -ffunction-sections -fdata-sections -o $@ fieldThemeTest.c \
 		-lm -Wl,--gc-sections -Wl,--unresolved-symbols=ignore-all
 
@@ -1064,7 +1064,7 @@ ABOUT_H := out/gen/rfoundry_about.h
 $(shell python3 $(ROOT)/tools/gen_about.py $(ROOT)/AUTHORS $(ROOT)/platform/stm32f4/THIRD_PARTY $(ABOUT_H) >/dev/null)
 UIFLAGS := -std=gnu99 -Wall -Wextra -Wno-unused-parameter -Wshadow -g $(COVFLAGS) $(SANFLAGS) -I$(CORE) -I$(ROOT)/hal -I. -Iout/gen \
            '-DGFX_FB_BYTES=(320u*320u*2u)' -DGFX_MAX_ROWS=320 -DCONFIG_FONT_XL=1 -DFONT_BOTH -DGFX_INDEXED=1 -DGFX_FIT_TRACE
-UIDEPS  := $(UIAPP) $(ABOUT_H) $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/ui/dual_pro.inc $(CORE)/ui/field_themes.inc $(CORE)/ui/fonts/*.inc sim/ui_sim.h)
+UIDEPS  := $(UIAPP) $(ABOUT_H) $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/ui/dual_pro.inc $(CORE)/ui/field_themes.inc $(CORE)/ui/easy_read.inc $(CORE)/ui/fonts/*.inc sim/ui_sim.h)
 TESTS   += uiFlowTest uiFlowTestNoColor uiFlowTestNoStd uiSim
 TESTS   += uiFlowTestSatellite
 
@@ -1150,7 +1150,8 @@ ui-sheets: uiSim
 	UI_GALLERY_COLORS="$(UI_GALLERY_COLORS)" ./uiSim --sheets out/sheets $(GEOM)
 
 run: run-ui
-run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault uiFlowTest uiFlowTestNoColor uiFlowTestNoStd uiFlowTestSatellite uiNoGpsTest uiSim beepReel w2PowerTest
+run-ui: fieldThemeTest gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault uiFlowTest uiFlowTestNoColor uiFlowTestNoStd uiFlowTestSatellite uiNoGpsTest uiSim beepReel w2PowerTest
+	./fieldThemeTest
 	./gfxTest
 	./gfxTestZh
 	./gfxFbEdgeTest
