@@ -79,6 +79,9 @@ typedef enum {
 #endif
 	SCR_COMMAND, SCR_MM_IDS, SCR_DISCONNECT,
 	SCR_EM_TARGET,			// KE0TSE Settings > Talk & listen > Emergency TG
+#if CONFIG_DMR_SMS
+	SCR_DMR_TO,
+#endif
 	SCR_COUNT
 } ui_scr_t;
 
