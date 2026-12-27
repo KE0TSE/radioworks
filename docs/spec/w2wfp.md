@@ -1524,3 +1524,24 @@ Voice prompts (off by default, `rs_flags` bit 0x80). Code `core/radio/voice_prom
 Tests: `voicePromptTest` (the digits, the phrase, the gap, a word the pack lacks, the decoder against the coder of
 `make_prompts.py`), radioCoreTest (the setting stored and applied).
 
+## 52. KE0TSE: the last call panel
+
+On a tall color display (200 rows or more) the single-channel Home and the VFO screen show the last call heard with a
+caller to name, for as long as nothing else happens on the channel: a "LAST CALL" bar with its age, then the caller's
+callsign and first name (or contact name), the rest of their ID directory record (surname, city), their ID, and the
+talk group with its name. A caller nobody names is shown by their ID.
+
+- **Record.** `ui_state_t.last_call`, filled by `last_call_update()` in `core/ui/ui_app.c` from the radio view while a
+  call runs: DMR (not our own ID), P25, NXDN, D-STAR (its message as the detail), YSF, and an MDC-1200 burst on FM. One
+  record for every mode. It stays over a channel, mode or VFO change, and a restart clears it.
+- **Names.** The ID directory (flash) is read once per caller. DMR looks every caller up; P25 only a 7-digit ID without
+  a contact, since a system's shorter unit IDs belong to other radios; NXDN never. Without a record: the contact, then
+  the name the caller's radio sends.
+- **Panel.** `ui_draw_last_call()` in `core/ui/ui_screens.c`, in the style's own colors. Modern draws it where the event
+  banner goes, Tactical under the info line in capitals, the VFO screen under its rule. Rows that don't fit are left
+  out, the details first. Simple mode (4) leaves the talk group out.
+- **While a call runs.** Modern adds the surname and city under the talk group.
+- **On FM** a signal without a caller, heard after the last call, keeps its "Last activity" line under the panel.
+- It takes the place of the LAST line of style extras bits 0 and 2 (38) on tall displays. Dual watch keeps its own cards.
+
+Tests: `uiFlowTest`, the "LC" flows.

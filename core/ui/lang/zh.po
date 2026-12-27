@@ -4990,14 +4990,14 @@ msgid "USB address"
 msgstr "USB 地址"
 
 #: core/ui/ui_menus.c
-msgctxt "SET_ROW_DATA_SERVICES"
-msgid "Data services"
-msgstr "数据服务"
-
-#: core/ui/ui_menus.c
 msgctxt "SET_LABEL_TEXT_RATE"
 msgid "Text data rate"
 msgstr "消息速率"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_ROW_DATA_SERVICES"
+msgid "Data services"
+msgstr "数据服务"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_AUTO_POWER_OFF"
@@ -6683,6 +6683,16 @@ msgstr "非 DN 语音：不播放"
 msgctxt "CALL_WHY_OTHER_DGID"
 msgid "Other DG-ID: not played"
 msgstr "其他 DG-ID：不播放"
+
+#: core/ui/ui_screens.c
+msgctxt "HOME_LABEL_LAST_CALL"
+msgid "LAST CALL"
+msgstr "最近通话"
+
+#: core/ui/ui_screens.c
+msgctxt "HOME_LABEL_LAST_TO"
+msgid "To "
+msgstr "发给 "
 
 #: core/ui/ui_screens.c
 msgctxt "ACTIVITY_STATE_SQUELCH_OPEN"

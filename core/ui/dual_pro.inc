@@ -544,7 +544,7 @@ static void __attribute__((noinline)) pro_card(const radio_view_t *v, const ui_s
 	pro_pair(x, y, width, row, "Call duration", value, ink);
 }
 
-static bool pro_home(const radio_view_t *v, const ui_state_t *s)
+static bool __attribute__((noinline)) pro_home(const radio_view_t *v, const ui_state_t *s)
 {
 	const ui_dual_t *d = &s->dual;
 	if (s->large_text || s->entry || ui_theme != UI_THEME_DARK || v->state == RS_TX_DENIED ||

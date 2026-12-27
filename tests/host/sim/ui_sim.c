@@ -3655,6 +3655,13 @@ static bool check(const char *kv, char *err, size_t len)
 static bool sim_w2_hide_tg;
 bool ui_svc_w2_hide_tg(uint16_t channel) { (void)channel; return sim_w2_hide_tg; }
 #if CONFIG_W2_STYLES
+// KE0TSE: the DMR ID directory for the last call panel and the dual watch cards: two made-up records
+bool ui_svc_dual_identity(uint32_t src, char *out, size_t len)
+{
+	const char *rec = src == 9991236u ? "N0CALL Charlie Example Springfield CO" : src == 9991235u ? "Q0TEST Sam" : "";
+	snprintf(out, len, "%s", rec);
+	return rec[0] != '\0';
+}
 uint8_t ui_svc_w2_style_extras(void) { return sim_w2_extras; }
 uint8_t ui_svc_w2_color(uint32_t id, bool group) { return id != 0 && id == sim_color_id && group == sim_color_group ? sim_color : 0; }
 #endif

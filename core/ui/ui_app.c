@@ -527,6 +527,133 @@ static void recent_update(const radio_view_t *v)
 }
 #endif
 
+// KE0TSE: the last call heard with a caller to name, whatever its mode, for the last call panel (w2wfp.md 52). The ID
+// directory is in flash: read once per caller. Its records are "callsign first-name [surname, city ...]"
+static void last_call_who(ui_last_call_t *c, const char *name, bool directory)
+{
+	if (directory && c->src != c->looked) {
+		static char rec[64];
+		c->looked = c->src;
+		c->who[0] = c->more[0] = '\0';
+		c->found = ui_svc_dual_identity(c->src, rec, sizeof rec) && rec[0] != '\0';
+		if (c->found) {
+			char *p = strchr(rec, ' ');
+			while (p != NULL && *p == ' ')
+				p++;
+			p = p != NULL ? strchr(p, ' ') : NULL;
+			if (p != NULL) {
+				*p++ = '\0';
+				str_copy(c->more, sizeof c->more, p);
+			}
+			str_copy(c->who, sizeof c->who, rec);
+		}
+	} else if (!directory) {
+		c->looked = 0;
+		c->found = false;
+		c->more[0] = '\0';
+	}
+	if (!c->found)
+		str_copy(c->who, sizeof c->who, name);
+}
+
+static void last_call_update(const radio_view_t *v)
+{
+	ui_last_call_t *c = &ui_st.last_call;
+	uint32_t was = c->ms;
+	switch (v->ch.mode) {
+#if CONFIG_DMR
+	case RADIO_MODE_DMR: {
+		const radio_dmr_view_t *d = &v->dmr;
+		if (d->last_ms == 0 || d->last_ms == c->seen_ms || d->last.src == 0 || d->last.src == d->own_id)
+			return;
+		c->seen_ms = c->ms = d->last_ms;
+		c->src = d->last.src;
+		c->dst = d->last.dst;
+		c->group = d->last.group;
+		str_copy(c->dst_name, sizeof c->dst_name, d->last.dst_name);
+		// No directory record or contact: the name the caller's radio sends
+		last_call_who(c, d->last.src_name[0] ? d->last.src_name : d->call.src == c->src ? d->alias : "", true);
+		break;
+	}
+#endif
+#if CONFIG_P25
+	case RADIO_MODE_P25:
+		if (!(v->p25.flags & RADIO_P25_RX) || v->p25.src == 0)
+			return;
+		c->ms = now;
+		c->src = v->p25.src;
+		c->dst = v->p25.dst;
+		c->group = !(v->p25.flags & RADIO_P25_UNIT);
+		// Amateur P25 uses the 7-digit DMR IDs, which the directory knows; a system's shorter unit IDs mean others
+		last_call_who(c, v->air_src_id == c->src ? v->air_src_name : "",
+			c->src >= 1000000u && !(v->air_src_id == c->src && v->air_src_name[0]));
+		str_copy(c->dst_name, sizeof c->dst_name, v->air_dst_id == c->dst ? v->air_dst_name : "");
+		break;
+#endif
+#if CONFIG_NXDN
+	case RADIO_MODE_NXDN:
+		if (!(v->nxdn.flags & RADIO_NXDN_RX) || v->nxdn.src == 0)
+			return;
+		c->ms = now;
+		c->src = v->nxdn.src;
+		c->dst = v->nxdn.dst;
+		c->group = !(v->nxdn.flags & RADIO_NXDN_UNIT);
+		last_call_who(c, v->air_src_id == c->src && v->air_src_name[0] ? v->air_src_name : v->nxdn.alias, false);
+		str_copy(c->dst_name, sizeof c->dst_name, v->air_dst_id == c->dst ? v->air_dst_name : "");
+		break;
+#endif
+#if CONFIG_DSTAR
+	case RADIO_MODE_DSTAR:
+		if (!(v->dstar.rx || v->dstar.played) || v->dstar.source[0] == '\0')
+			return;
+		c->ms = now;
+		c->src = c->dst = 0;
+		c->dst_name[0] = '\0';
+		last_call_who(c, v->dstar.source, false);
+		str_copy(c->more, sizeof c->more, v->dstar.message);
+		break;
+#endif
+#if CONFIG_YSF
+	case RADIO_MODE_YSF:
+		if (!(v->ysf.flags & RADIO_YSF_RX) || v->ysf.src[0] == '\0' || v->ysf.own)
+			return;
+		c->ms = now;
+		c->src = c->dst = 0;
+		c->dst_name[0] = '\0';
+		{	// "VW: N1ABC" as Home says it, with how far and which way when its position is known
+			sbuf_t b;
+			last_call_who(c, "", false);
+			sb_init(&b, c->who, sizeof c->who);
+			sb_ysf_caller(&b, radio_ysf_sub(&v->ysf), v->ysf.src);
+			sb_init(&b, c->more, sizeof c->more);
+			if (v->ysf.gps_range)
+				sb_range(&b, v->ysf.gps_dist_m, v->ysf.gps_bearing);
+		}
+		break;
+#endif
+#if CONFIG_MDC
+	case RADIO_MODE_FM:
+		if (v->mdc_src == 0 || v->mdc_ms == 0 || v->mdc_ms == c->seen_ms)
+			return;
+		c->seen_ms = c->ms = v->mdc_ms;
+		c->src = v->mdc_src;
+		c->dst = 0;
+		c->dst_name[0] = '\0';
+		last_call_who(c, v->mdc_name, false);
+		break;
+#endif
+	default:
+		return;
+	}
+	if (c->ms == 0)
+		c->ms = 1;	// 0 means none
+	c->to_us = v->ch.mode == RADIO_MODE_DMR && !c->group && v->dmr.last.to_us;
+	c->mode = v->ch.mode;
+	c->mdc = v->ch.mode == RADIO_MODE_FM;
+	if (was == 0)
+		dirty = true;
+}
+
 bool ui_contact_name(uint32_t id, bool group, char *out)
 {
 	out[0] = 0;
@@ -3134,6 +3261,7 @@ __attribute__((noinline)) bool ui_app_tick(const radio_view_t *v, uint32_t now_m
 		dirty = true;
 	}
 #endif
+	last_call_update(v);
 	if (ui_st.toast != NULL && (int32_t)(now - toast_until) >= 0) {
 		ui_st.toast = NULL;
 		dirty = true;

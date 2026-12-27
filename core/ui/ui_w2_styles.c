@@ -290,7 +290,8 @@ static void tac_info(const radio_view_t *v, const ui_state_t *s, const ui_w2_fac
 			gfx_text(ft, w - gfx_text_width(ft, f->info_r), y, f->info_r, p->ink);
 			if (f->note != NULL)
 				tac_note(ft, y + ft->h + gap, f, p);	// under it, the trunked system's state
-		} else if ((ui_svc_w2_style_extras() & 4) && f->last[0]) {
+		} else if ((ui_svc_w2_style_extras() & 4) && f->last[0] &&
+			   (gfx_height() < UI_TALL_PX || s->last_call.ms == 0)) {	// else the last call panel says it
 			sb_init(&b, line, sizeof line);
 			sb_str(&b, TR(W2_STYLE_LAST, "LAST: "));
 			sb_str(&b, f->last);
@@ -399,6 +400,15 @@ static void tac_home(const radio_view_t *v, const ui_state_t *s, const w2_pal_t 
 	gfx_fill(0, y, w, 2, p->ink);
 	y += tall ? 10 : 5;
 	tac_info(v, s, &f, p, y, emer_who);
+	// KE0TSE: the last call at idle, in the space under the info line (w2wfp.md 52)
+	if (tall && !f.tx && !f.rx && emer_who == NULL) {
+		const ui_last_call_look_t look = { p->ink, p->bg, p->ink, p->ink, true, s->w2_home };
+		if (!s->w2_home || f.scan || f.note != NULL)
+			y += ft->h + 8;
+		if (!s->w2_home && f.note != NULL && !f.scan)
+			y += ft->h + 6;
+		(void)ui_draw_last_call(s, y, gfx_height() - y, &look);
+	}
 	style_toast(s, p, true);
 }
 
@@ -573,6 +583,10 @@ static void fut_home(const radio_view_t *v, const ui_state_t *s, const w2_pal_t 
 	} else if (f.note != NULL) {
 		// A trunked system's state between calls, where the banner goes, as Standard's talk line says it
 		text_center(L->small, y + (tall ? 6 : 2), f.note, w, f.note_warn ? p->ink : p->dim);
+	} else if (tall && s->last_call.ms != 0) {
+		// KE0TSE: the last call and its caller's details (w2wfp.md 52), in place of the optional LAST line
+		const ui_last_call_look_t look = { RGB565(28, 39, 51), RGB565(255, 255, 255), p->ink, p->dim, false, s->w2_home };
+		(void)ui_draw_last_call(s, y - 14, gfx_height() - y + 14, &look);
 	} else if ((ui_svc_w2_style_extras() & 1) && f.last[0]) {
 		sb_init(&b, buf, sizeof buf);
 		sb_str(&b, TR(W2_STYLE_LAST, "LAST: "));
@@ -592,6 +606,10 @@ static void fut_home(const radio_view_t *v, const ui_state_t *s, const w2_pal_t 
 		text_center(L->small, ny, f.target, w, p->dim);
 		ny += L->small->h + (tall ? 6 : 2);
 	}
+	// KE0TSE: the rest of the caller's directory record (surname, city) while they talk
+	if (tall && f.rx && f.note == NULL && emer_who == NULL && s->last_call.more[0] &&
+	    s->now_ms - s->last_call.ms < 2000u)
+		text_center(L->small, ny, s->last_call.more, w, p->dim);
 	// A call heard but not played: why, in the banner's colors so it reads as the call's state (both modes)
 	if (f.rx && f.note != NULL && emer_who == NULL && !f.emergency) {
 		int tw = gfx_text_width(L->small, f.note) + 12;

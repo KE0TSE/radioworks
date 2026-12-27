@@ -2889,6 +2889,112 @@ static void air_call_line(const air_call_t *c, const font_t *f, int y)
 }
 #endif
 
+// --- KE0TSE: the last call panel (docs/spec/w2wfp.md 52) ---
+
+static void last_call_text(char *out, size_t len, const char *text, bool caps)
+{
+	str_copy(out, len, text);
+	for (char *c = out; caps && *c; c++)
+		if (*c >= 'a' && *c <= 'z')
+			*c = (char)(*c - 'a' + 'A');
+}
+
+// left and right on one row in the small font, the right one kept whole and the left one shortened
+static void last_call_row(int y, const char *left, const char *right, color_t lc, color_t rc)
+{
+	const font_t *f = ui_layout.small;
+	static char fit[48];	// static: the UI task's stack has little to spare here, and only that task draws
+	int w = gfx_width() - 8, rw = 0;
+	if (right[0]) {
+		gfx_text_fit(f, right, w, fit, sizeof fit);
+		rw = gfx_text_width(f, fit);
+		gfx_text(f, 4 + w - rw, y, fit, rc);
+		rw += f->w;
+	}
+	if (left[0] && w - rw >= 4 * f->w) {
+		gfx_text_fit(f, left, w - rw, fit, sizeof fit);
+		gfx_text(f, 4, y, fit, lc);
+	}
+}
+
+int ui_draw_last_call(const ui_state_t *s, int y, int h, const ui_last_call_look_t *k)
+{
+	const ui_last_call_t *c = &s->last_call;
+	const font_t *sm = ui_layout.small;
+	static char left[48], right[48];
+	int bar = sm->h + 2, top = y, bottom = y + h;
+	sbuf_t b;
+	if (c->ms == 0 || h < bar + 2 * sm->h + 4)
+		return 0;
+
+	// The bar: what this is, and how long ago
+	gfx_fill(0, y, gfx_width(), bar, k->bar);
+	sb_init(&b, right, sizeof right);
+	sb_age_long(&b, s->now_ms - c->ms);
+	last_call_row(y + 1, TR(HOME_LABEL_LAST_CALL, "LAST CALL"), right, k->bar_ink, k->bar_ink);
+	y += bar + 3;
+
+	// The rows under the name: the ID with the talk group on its right, or on two rows when both are too long for one
+	static char id[24];
+	sb_init(&b, id, sizeof id);
+	if (c->mdc) {
+		sb_str(&b, "ID ");
+		sb_hex(&b, c->src, 4);
+	} else if (c->src != 0) {
+		sb_str(&b, "ID ");
+		sb_u32(&b, c->src, 1);
+	}
+	sb_init(&b, right, sizeof right);
+	if (c->to_us) {
+		sb_str(&b, TR(CALL_VALUE_TO_YOU, "To you"));
+	} else if (c->dst != 0 && !k->hide_tg) {
+		sb_str(&b, c->group ? c->mode == RADIO_MODE_NXDN ? "GRP " : "TG " : TR(HOME_LABEL_LAST_TO, "To "));
+		sb_u32(&b, c->dst, 1);
+		if (c->dst_name[0]) {
+			sb_chr(&b, ' ');
+			sb_str(&b, c->dst_name);
+		}
+	}
+	bool named = c->who[0] != '\0';
+	const char *under = named ? id : "";	// no name: the ID is the name
+	bool one = !under[0] || !right[0] ||
+		(gfx_text_width(sm, under) + gfx_text_width(sm, right) + 2 * sm->w <= gfx_width() - 8);
+	int rows = (under[0] || right[0] ? 1 : 0) + (one ? 0 : 1), more = c->more[0] ? 1 : 0;
+
+	// Who, in the largest font that shows it whole and leaves the rows their room
+	last_call_text(left, sizeof left, named ? c->who : id, k->caps);
+	const font_t *f = ui_layout.medium;
+	while (more + rows > 0 && y + f->h + (rows + more) * sm->h > bottom && f == ui_layout.medium)
+		f = sm;
+	if (gfx_text_width(f, left) > gfx_width() - 8)
+		f = sm;
+	static char fit[48];
+	gfx_text_fit(f, left, gfx_width() - 8, fit, sizeof fit);
+	gfx_text(f, 4, y, fit, k->ink);
+	y += f->h + 1;
+	if (more && y + (1 + rows) * sm->h <= bottom) {
+		last_call_text(left, sizeof left, c->more, k->caps);
+		last_call_row(y, left, "", k->ink, k->ink);
+		y += sm->h + 1;
+	}
+	if (rows && y + sm->h <= bottom) {
+		last_call_text(left, sizeof left, right, k->caps);
+		if (one || y + 2 * sm->h > bottom) {	// room for one row only: the ID gives way
+			if (one && under[0])
+				last_call_row(y, under, left, k->dim, k->dim);
+			else
+				last_call_row(y, left, "", k->dim, k->dim);
+			y += sm->h + 1;
+		} else {
+			last_call_row(y, under, "", k->dim, k->dim);
+			y += sm->h + 1;
+			last_call_row(y, left, "", k->dim, k->dim);
+			y += sm->h + 1;
+		}
+	}
+	return y - top;
+}
+
 static void draw_activity(const radio_view_t *v, const ui_state_t *s)
 {
 	const ui_layout_t *L = &ui_layout;
@@ -2995,6 +3101,21 @@ static void draw_activity(const radio_view_t *v, const ui_state_t *s)
 			break;
 		}
 #endif
+		int room = L->activity_h;
+		if (gfx_height() >= UI_TALL_PX) {
+			// KE0TSE: the last caller, whatever mode is on now; under it what a signal without a caller left
+			bool dark = ui_theme == UI_THEME_DARK;	// the other themes: the bar inverted, readable in any
+			const ui_last_call_look_t look = { dark ? RGB565(15, 40, 71) : ui_col.fg,
+				dark ? ui_col.fg : ui_col.bg, ui_col.fg, ui_col.dim, false, s->w2_home };
+			int used = ui_draw_last_call(s, y + 2, room - 2, &look);
+			if (used) {
+				if (v->last_rx_ms == 0 || (int32_t)(v->last_rx_ms - s->last_call.ms) < 3000 ||
+				    v->ch.mode != RADIO_MODE_FM || used + 2 + 2 * sm->h > room)
+					break;
+				y += used + 2;
+				room -= used + 2;
+			}
+		}
 #if CONFIG_DMR
 		if (v->ch.mode == RADIO_MODE_DMR && v->dmr.active) {
 			draw_last_heard(v, s, y);	// hear all shows as "All" in the chips and in the hint
@@ -3031,8 +3152,8 @@ static void draw_activity(const radio_view_t *v, const ui_state_t *s)
 			sb_str(&b, TR(ACTIVITY_EMPTY, "No activity yet"));
 		}
 #endif
-		bool mon = v->monitor && L->activity_h >= 2 * sm->h;
-		y += (L->activity_h - (mon ? 2 : 1) * sm->h) / 2;	// centered in the activity area
+		bool mon = v->monitor && room >= 2 * sm->h;
+		y += (room - (mon ? 2 : 1) * sm->h) / 2;	// centered in the activity area
 		gfx_text_fit(sm, buf, gfx_width(), fit, sizeof fit);
 		gfx_text(sm, 0, y, fit, ui_col.dim);
 		if (mon)
@@ -3451,14 +3572,10 @@ static void draw_w2_nxdn_diag(const radio_view_t *v, const ui_state_t *s)
 }
 #endif
 
-void ui_draw_home(const radio_view_t *v, const ui_state_t *s)
+// The single-channel Home and the VFO. noinline, here and for pro_home: inlined, their frames sat under dual watch's
+// deepest path (the UI task's), which never uses them (KE0TSE: about 500 bytes)
+static void __attribute__((noinline)) draw_home_single(const radio_view_t *v, const ui_state_t *s)
 {
-#if CONFIG_DUAL_WATCH
-	if (s->dual.on) {
-		ui_draw_home_dual(v, s);
-		return;
-	}
-#endif
 #if CONFIG_W2_STYLES
 	// W2WFP display styles (w2wfp.md 30): a channel's Home only; the VFO, typed entry, APRS and hotspot keep this one
 	if (!v->vfo && !s->entry && !v->aprs_tx && !v->hotspot && ui_w2_style_home(v, s))
@@ -3508,6 +3625,17 @@ void ui_draw_home(const radio_view_t *v, const ui_state_t *s)
 	}
 	ui_draw_banner(s);
 	ui_draw_bottom(s, home_hint(v, s));
+}
+
+void ui_draw_home(const radio_view_t *v, const ui_state_t *s)
+{
+#if CONFIG_DUAL_WATCH
+	if (s->dual.on) {
+		ui_draw_home_dual(v, s);
+		return;
+	}
+#endif
+	draw_home_single(v, s);
 }
 
 #if CONFIG_DUAL_WATCH

@@ -104,9 +104,27 @@ typedef struct {
 } ui_dual_t;
 #endif
 
+// KE0TSE: the last call heard with a caller to name, in any mode (ui_app.c last_call_update), for the last call panel on
+// Home and the VFO screen (w2wfp.md 52). It stays over a channel change; a restart clears it
+typedef struct {
+	uint32_t ms;		// when it was last heard, 0: none yet
+	uint32_t src, dst;	// the caller's ID (0: named by callsign only) and what it called (0: not known)
+	uint8_t mode;		// radio_mode_t
+	bool group;
+	bool to_us;		// a private call to our own ID
+	bool mdc;		// src is an MDC-1200 unit ID
+	bool found;		// who and more are the ID directory's, for the ID looked up last
+	uint32_t looked;
+	uint32_t seen_ms;	// the radio view's stamp of the call taken last
+	char who[32];		// the caller's callsign and first name, or contact name; "" when only the ID is known
+	char more[36];		// the rest of the ID directory's record (surname, city), D-STAR's message, or ""
+	char dst_name[CODEPLUG_NAME_LEN + 1];
+} ui_last_call_t;
+
 // What the screens show besides the radio view; owned by the UI (ui_app.c)
 typedef struct {
 	uint32_t now_ms;
+	ui_last_call_t last_call;
 	uint8_t battery_pct;
 	bool no_battery;		// the radio has no battery: no icon, percentage or battery pages (board_has_battery)
 	bool dmr_off;			// the DMR channel's modem has been off a while (ui_app.c), not just a moment
@@ -223,6 +241,15 @@ typedef struct {
 	color_t strip_warn;		// warnings on it
 } ui_colors_t;
 extern ui_colors_t ui_col;
+
+// The last call panel (KE0TSE): a "LAST CALL" bar with its age, then who, the rest of their record, their ID and the
+// talk group, as many rows as fit h. Returns the height drawn: 0 when there is no call yet or no room for two rows.
+// caps: capitals (the Tactical style); hide_tg: the talk group left out (simple mode)
+typedef struct {
+	color_t bar, bar_ink, ink, dim;
+	bool caps, hide_tg;
+} ui_last_call_look_t;
+int ui_draw_last_call(const ui_state_t *s, int y, int h, const ui_last_call_look_t *k);
 // Color theme on color displays (Settings > Display), the values of settings_t.theme. Night is shades of pure red
 // on black, for eyes adapted to the dark: it has no highlight color of its own choosing
 // The theme setting's values (UI_SET_THEME): stored, so never reordered; W2WFP's mode key writes 0 and 1 (ui_svc_storage.c)

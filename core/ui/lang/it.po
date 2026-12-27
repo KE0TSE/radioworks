@@ -4988,14 +4988,14 @@ msgid "USB address"
 msgstr "Indirizzo USB"
 
 #: core/ui/ui_menus.c
-msgctxt "SET_ROW_DATA_SERVICES"
-msgid "Data services"
-msgstr "Servizi dati"
-
-#: core/ui/ui_menus.c
 msgctxt "SET_LABEL_TEXT_RATE"
 msgid "Text data rate"
 msgstr "Velocità testi"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_ROW_DATA_SERVICES"
+msgid "Data services"
+msgstr "Servizi dati"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_AUTO_POWER_OFF"
@@ -6681,6 +6681,16 @@ msgstr "Non è voce DN: non riprodotta"
 msgctxt "CALL_WHY_OTHER_DGID"
 msgid "Other DG-ID: not played"
 msgstr "Altro DG-ID: non riprodotto"
+
+#: core/ui/ui_screens.c
+msgctxt "HOME_LABEL_LAST_CALL"
+msgid "LAST CALL"
+msgstr "ULTIMA CHIAMATA"
+
+#: core/ui/ui_screens.c
+msgctxt "HOME_LABEL_LAST_TO"
+msgid "To "
+msgstr "A "
 
 #: core/ui/ui_screens.c
 msgctxt "ACTIVITY_STATE_SQUELCH_OPEN"
