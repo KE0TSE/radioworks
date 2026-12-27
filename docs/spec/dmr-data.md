@@ -960,7 +960,7 @@ computed over the ciphertext, so a receiver without the key still checks and ack
   ICMP reply to the host on firmware with a narrower air MTU only. The
   bench board sends UDP with a `bench_tx` `data --udp-port` job.
 
-## MM Mesh alpha
+## MM Mesh beta
 
 `CONFIG_MM_MESH` requires DMR SMS and defaults off. The service uses group 990099 and ETSI defined short
 data for the endpoint-to-relay hop, and individually addressed unconfirmed ETSI IP text for the relay-to-endpoint hop. The wire text is `MM1A0D12345678 K0ABC hello`. After MM1 come the originating endpoint A or C,
@@ -975,5 +975,5 @@ The last eight accepted tags expire after 60 seconds. At most one automatic resp
 contending for the normal channel-clear gate, with a two-second minimum between admissions and five-second expiry.
 A channel key, ID or callsign change, scan, PTT, privacy, repeater or trunked mode cancels queued traffic.
 The US frequency bounds are 144.110 to 147.990 MHz and 430.010 to 449.990 MHz inclusive, equal RX and TX.
-The operator selects an authorized data channel within those bounds. Bench and on-air validation remain pending.
+The operator selects an authorized data channel within those bounds. The DM-32UV to MD-UV390 test via an MD-UV380 passed reported 15- and 45-minute idle checks. Longer idle periods remain unverified.
 Run `make -C tests/host mmMeshTest && tests/host/mmMeshTest` to exercise both routes with the real short-data and IP text codecs.
