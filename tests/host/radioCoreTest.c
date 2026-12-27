@@ -771,13 +771,6 @@ static uint8_t kv_pmap[8];
 static int16_t kv_slist_len = -1;
 static uint8_t kv_slist[CODEPLUG_SCANLIST_HDR + 2u * 20u];
 static uint8_t kv_zscan;
-#if CONFIG_PAGER
-// W2WFP paging (paging.md 6): eight pagers' records and their names value (CODEPLUG_KEY_W2_PAGER_NAMES), longer than
-// the 64 bytes the UI used to read it into; kv_pnames_len -1 absent
-static int16_t kv_pnames_len = -1;
-static uint8_t kv_pnames[1u + 8u * 17u];
-static bool kv_pagers;
-#endif
 // A value read from offset on as the real store does: at most max bytes copied, its length from offset answered
 static int kv_value_at(const uint8_t *v, int len, uint16_t offset, void *buf, uint16_t max)
 {
