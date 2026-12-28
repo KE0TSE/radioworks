@@ -728,10 +728,10 @@ static const flow_t flows[] = {
 	  8, false },
 	// W2WFP FM radio (w2wfp.md 47): the menu's last entry on a radio with the band; digits type a station, OK opens the
 	// presets, a long OK saves one, Back ends it and the channel comes back
-	{ "W FM radio from the menu", "bcast", "ok 9", "screen=fmradio shows=FM_radio shows=88.1 shows=MHz", 2, false },
-	{ "W FM radio: a station typed", "bcast", "ok 9 9 8 1 ok", "screen=fmradio shows=98.1", 6, false },
-	{ "W FM radio: not a broadcast frequency", "bcast", "ok 9 1 4 6 ok", "screen=fmradio toast=Not_an_FM_broadcast_frequency",
-	  6, false },
+	{ "W FM radio from Tools", "bcast", "ok 6 up ok", "screen=fmradio shows=FM_radio shows=88.1 shows=MHz", 4, false },
+	{ "W FM radio: a station typed", "bcast", "ok 6 up ok 9 8 1 ok", "screen=fmradio shows=98.1", 8, false },
+	{ "W FM radio: not a broadcast frequency", "bcast", "ok 6 up ok 1 4 6 ok", "screen=fmradio toast=Not_an_FM_broadcast_frequency",
+	  8, false },
 #if CONFIG_DMR_TALKER_ALIAS
 	{ "DMR alias in Talk & Listen", "", "ok 7 3 up"
 #if CONFIG_FM
@@ -744,23 +744,23 @@ static const flow_t flows[] = {
 	  false },
 #endif
 #if CONFIG_BCAST_FM
-	{ "FM radio shows the RDS station name and RadioText", "bcast", "ok 9 9 8 1 ok rds:54A8,KXYZ_FM,Hits_all_day",
-	  "screen=fmradio shows=98.1 shows=KXYZ_FM", 6, false },
+	{ "FM radio shows the RDS station name and RadioText", "bcast", "ok 6 up ok 9 8 1 ok rds:54A8,KXYZ_FM,Hits_all_day",
+	  "screen=fmradio shows=98.1 shows=KXYZ_FM", 10, false },
 	{ "FM radio RadioText scrolls a line at a time", "bcast",
-	  "ok 9 9 8 1 ok rds:54A8,KXYZ,The_quick_brown_fox_jumps_over_the_lazy_dog_while_the_station_plays_hits",
-	  "screen=fmradio shows=KXYZ", 6, false },
-	{ "FM radio without RDS shows no station name", "bcast", "ok 9", "screen=fmradio hides=KXYZ", 2, false },
+	  "ok 6 up ok 9 8 1 ok rds:54A8,KXYZ,The_quick_brown_fox_jumps_over_the_lazy_dog_while_the_station_plays_hits",
+	  "screen=fmradio shows=KXYZ", 8, false },
+	{ "FM radio without RDS shows no station name", "bcast", "ok 6 up ok", "screen=fmradio hides=KXYZ", 4, false },
 #endif
-	{ "W FM radio: up steps to the next station", "bcast", "ok 9 up", "screen=fmradio shows=88.3", 3, false },
-	{ "W FM radio: presets", "bcast", "ok 9 ok", "screen=fmpresets shows=Save_this_station", 3, true },
-	{ "W FM radio: a station saved", "bcast", "ok 9 ok ok", "screen=fmpresets toast=Station_saved shows=88.1_MHz", 4,
+	{ "W FM radio: up steps to the next station", "bcast", "ok 6 up ok up", "screen=fmradio shows=88.3", 5, false },
+	{ "W FM radio: presets", "bcast", "ok 6 up ok ok", "screen=fmpresets shows=Save_this_station", 5, true },
+	{ "W FM radio: a station saved", "bcast", "ok 6 up ok ok ok", "screen=fmpresets toast=Station_saved shows=88.1_MHz", 6,
 	  true },
-	{ "W FM radio: a long OK saves too, once", "bcast", "ok 9 long:ok long:ok", "screen=fmradio toast=Already_a_preset",
-	  4, true },
-	{ "W FM radio: Back ends it", "bcast", "ok 9 back", "screen=hub", 3, false },
-	{ "W FM radio: presets stay after it ends", "bcast", "ok 9 long:ok back 9 ok", "screen=fmpresets shows=88.1_MHz",
+	{ "W FM radio: a long OK saves too, once", "bcast", "ok 6 up ok long:ok long:ok", "screen=fmradio toast=Already_a_preset",
 	  6, true },
-	{ "W FM radio: none without the band", "", "ok 9", "screen=hub", 2, false },
+	{ "W FM radio: Back ends it", "bcast", "ok 6 up ok back", "screen=tools", 5, false },
+	{ "W FM radio: presets stay after it ends", "bcast", "ok 6 up ok long:ok back ok ok", "screen=fmpresets shows=88.1_MHz",
+	  8, true },
+	{ "W FM radio: none without the band", "", "ok 6 up", "screen=tools hides=FM_radio", 3, false },
 	{ "11 dual watch talk back on", "", "ok 7 3 down down down down down down down ok", "shows=Dual_watch_talk_back", 11,
 	  false },
 	{ "11 dual watch talk back: a call on B", TALK_BACK, "tune:b call:9991234,91,g wait:4000", "dual=1 sel=B", 0,
@@ -2056,7 +2056,7 @@ static const flow_t flows_k[] = {
 	{ "N encoder: down a list", "ok", "enc+ enc+", "focus=Recent", 2, false },
 	{ "N encoder: back up a list", "ok enc+ enc+", "enc-", "focus=Messages", 1, false },
 	// The hub's last row: Pager where the build has paging (CONFIG_PAGER), else Settings
-	{ "N encoder: wraps up to the last row", "ok", "enc-", CONFIG_PAGER ? "focus=Pager" : "focus=Settings", 1, false },
+	{ "N encoder: wraps up to the last row", "ok", "enc-", "focus=Command_Center", 1, false },
 	{ "N encoder: a number goes up", "ok 7 2 ok", "enc+", "focus=Brightness", 1, false },
 	{ "P auto power off warns", "ok 7 7 down ok long:back", "wait:1741000", "banner=Switching_off poweroff=0", 0,
 	  false },
@@ -2097,7 +2097,7 @@ static const flow_t flows_f[] = {
 #else
 #define FEW_KEYS_UP	"up up up up up up"
 #endif
-	{ "F no key rows without keys", CONFIG_PAGER ? "ok up up ok " FEW_KEYS_UP " ok" : "ok up ok " FEW_KEYS_UP " ok",
+	{ "F no key rows without keys", CONFIG_PAGER ? "ok up up up ok " FEW_KEYS_UP " ok" : "ok up up ok " FEW_KEYS_UP " ok",
 	  "down down down", "focus=Long hides=Key_1", 3, false },
 #if CONFIG_ZONE_EDIT
 	// No CONTEXT: long OK opens a zone's list in Zones and Channel actions in the list (information-architecture 7.5)
@@ -3306,12 +3306,14 @@ static void large_menu_checks(void)
 // KE0TSE: a build with MM Mesh (uiFlowTestMesh): Mesh in the first menu, one key from its role
 static const flow_t mesh_flows[] = {
 	{ "MM Mesh is in the first menu", "", "ok", "screen=hub shows=Settings shows=Mesh", 1, false },
-	{ "MM Mesh opens its settings with 8", "", "ok 8", "screen=group shows=Mesh shows=Role shows=Hub/Spoke", 2, false },
-	{ "MM Mesh: OK changes the role", "", "ok 8 ok", "screen=group shows=Client_only", 3, false },
+	{ "MM Mesh opens its settings with 9", "", "ok 9", "screen=group shows=Mesh shows=Role shows=Hub/Spoke", 2, false },
+	{ "MM Mesh: OK changes the role", "", "ok 9 ok", "screen=group shows=Client_only", 3, false },
+	{ "the Command Center opens with 8", "", "ok 8", "screen=command shows=COMMAND_CENTER", 2, false },
 	{ "MM Mesh is the last entry", "", "ok up ok", "screen=group shows=Role", 3, false },
+	{ "the Command Center has a tile", "style:modern", "ok", "screen=hub shows=Command hides=FM_radio", 1, false },
 	{ "MM Mesh has a tile", "style:modern", "ok up", "screen=hub shows=Mesh", 2, false },
-	{ "MM Mesh follows the FM radio", "style:modern bcast", "ok up ok", "screen=group shows=Role", 3, false },
-	{ "the FM radio keeps its key", "bcast", "ok 9", "screen=fmradio", 2, false },
+	{ "MM Mesh is last on a radio with the FM radio", "style:modern bcast", "ok up ok", "screen=group shows=Role", 3, false },
+	{ "the FM radio is the last tool", "bcast", "ok 6 up ok", "screen=fmradio", 4, false },
 };
 #endif
 

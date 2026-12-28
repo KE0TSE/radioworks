@@ -1993,9 +1993,9 @@ msgid "Channels: not in this build"
 msgstr "Canales: no disponible"
 
 #: core/ui/ui_menus.c
-msgctxt "HINT_1_8_OPEN_BACK"
-msgid "1-8 open  Back"
-msgstr "1-8 abrir  Atrás"
+msgctxt "TOOLS_HINT_OPEN_BACK"
+msgid " open  Back"
+msgstr " abrir  Atrás"
 
 #: core/ui/ui_menus.c
 msgctxt "ACT_ROW_TALK_TO"
@@ -4111,11 +4111,6 @@ msgstr "ID  0 canal  OK"
 msgctxt "MM_TG_HINT"
 msgid "Type TG  OK save"
 msgstr "TG  OK guardar"
-
-#: core/ui/ui_menus.c
-msgctxt "TOOLS_HINT_OPEN_BACK"
-msgid " open  Back"
-msgstr " abrir  Atrás"
 
 #: core/ui/ui_menus.c
 msgctxt "TOOLS_ROW_USB_NETWORK"
@@ -6976,6 +6971,11 @@ msgstr "Atrás"
 msgctxt "PAGE_HINT_MORE"
 msgid "Up/Dn more  Back"
 msgstr "Arr/Ab más  Atrás"
+
+#: core/ui/ui_screens.c
+msgctxt "MM_COMMAND_SHORT"
+msgid "Command"
+msgstr "Mando"
 
 #: core/ui/ui_screens.c core/ui/ui_w2_styles.c
 msgctxt "EMERG_STATE_EMERGENCY"

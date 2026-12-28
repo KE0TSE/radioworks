@@ -4739,6 +4739,11 @@ static void grid_icon(uint8_t icon, int cx, int cy, int n, color_t fg, color_t b
 		for (int k = 0; k < 3 * u; k++)
 			gfx_pixel(cx - 2 * u + k, cy - u - 1 - k * 2 / 3, fg);
 		break;
+	case UI_ICON_COMMAND:	// the Command Center's nine keys
+		for (int k = 0; k < 9; k++)
+			gfx_round_fill(cx - 3 * u + (k % 3) * (2 * u + u / 2), cy - 3 * u + (k / 3) * (2 * u + u / 2), 2 * u - u / 4,
+				       2 * u - u / 4, fg);
+		break;
 	case UI_ICON_MESH: {	// three radios, each linked to the others
 		int top = cy - 2 * u - u / 2, low = cy + 2 * u, side = 2 * u + u / 2, dot = u + u / 3, thick = u / 2 + 1;
 		for (int k = 0; k <= low - top; k++) {
@@ -4764,7 +4769,7 @@ static color_t grid_tint(uint8_t icon)
 		RGB565(110, 120, 130), RGB565(47, 111, 208), RGB565(37, 150, 190), RGB565(56, 160, 90),
 		RGB565(122, 92, 200), RGB565(20, 140, 140), RGB565(50, 130, 70), RGB565(200, 120, 20),
 		RGB565(95, 94, 90), RGB565(200, 60, 60), RGB565(150, 90, 30),
-		RGB565(176, 52, 140),
+		RGB565(176, 52, 140), RGB565(200, 60, 60),
 	};
 	return icon < UI_ICON_COUNT ? tints[icon] : tints[0];
 }
@@ -4825,6 +4830,8 @@ bool ui_draw_grid(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l
 		if (it.flags & UI_ITEM_WARN)	// something new (unread messages): a dot on the tile's corner
 			disc(tx + n - 4, ty + 4, 4, ui_col.warn);
 		char fit[16];
+		if (it.icon == UI_ICON_COMMAND && gfx_text_width(f, it.label) > cell_w - 2)
+			str_copy(it.label, sizeof it.label, TR(MM_COMMAND_SHORT, "Command"));
 		gfx_text_fit(f, it.label, cell_w - 2, fit, sizeof fit);
 		gfx_text(f, cx - gfx_text_width(f, fit) / 2, ty + n + 3, fit, i == l->focus ? ui_col.fg : ui_col.dim);
 	}

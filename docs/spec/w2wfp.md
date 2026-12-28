@@ -1611,7 +1611,9 @@ The band on top always says the state as a word. Screens with a layout of their 
 the map, the scope) keep it in the theme's colors. A refused transmission, a beacon and the hotspot keep the theme's
 ordinary screens.
 
-## 56. KE0TSE: Mesh in the first menu
+## 56. KE0TSE: the Command Center and Mesh in the first menu
 
-A build with `CONFIG_MM_MESH` has Mesh as the last entry of the first menu, with its own tile in the Modern style. It opens Settings > Mesh, which stays where it
-is. Its key is 8, or 0 in a build with the pager, whose key 8 is. A build without Mesh has no such entry.
+After Settings the first menu has the Command Center (moved from Tools, whose number 12 stays unused) and, in a build with
+`CONFIG_MM_MESH`, Mesh, which opens Settings > Mesh. Both have a tile in the Modern style. The FM radio (47) moved to the end of
+Tools, without a number key. Their keys are 8 and 9, one more each in a build
+with the pager; the hint row names the last one.

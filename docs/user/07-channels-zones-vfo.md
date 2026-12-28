@@ -571,7 +571,7 @@ Some radios also receive the aircraft band in AM and FM broadcast stations ([Rad
 | Band | How you listen |
 |---|---|
 | 108 to 137 MHz | Air band, in AM: tune there in the VFO or on a channel; the frequency decides. Home shows "Air Band AM" and the squelch level, and "AM" in place of "FM" |
-| The broadcast band (65 to 108 MHz) | **Menu > FM radio**, below. A channel or the VFO doesn't tune there |
+| The broadcast band (65 to 108 MHz) | **Menu > Tools > FM radio**, below. A channel or the VFO doesn't tune there |
 
 ### Air band
 
@@ -590,7 +590,7 @@ the band.
 
 ### FM radio
 
-**Menu > FM radio** plays broadcast stations. The station plays while the screen is open; **Back** ends it and the radio
+**Menu > Tools > FM radio** plays broadcast stations. The station plays while the screen is open; **Back** ends it and the radio
 is back on its channel or VFO. Nothing else is heard meanwhile: the channel isn't watched.
 
 | Key | Does |

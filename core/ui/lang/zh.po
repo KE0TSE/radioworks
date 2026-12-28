@@ -1995,9 +1995,9 @@ msgid "Channels: not in this build"
 msgstr "信道：本版本无"
 
 #: core/ui/ui_menus.c
-msgctxt "HINT_1_8_OPEN_BACK"
-msgid "1-8 open  Back"
-msgstr "1-8 打开  返回"
+msgctxt "TOOLS_HINT_OPEN_BACK"
+msgid " open  Back"
+msgstr " 打开  返回"
 
 #: core/ui/ui_menus.c
 msgctxt "ACT_ROW_TALK_TO"
@@ -4113,11 +4113,6 @@ msgstr "输入号码 0信道 OK"
 msgctxt "MM_TG_HINT"
 msgid "Type TG  OK save"
 msgstr "输入组号 OK保存"
-
-#: core/ui/ui_menus.c
-msgctxt "TOOLS_HINT_OPEN_BACK"
-msgid " open  Back"
-msgstr " 打开  返回"
 
 #: core/ui/ui_menus.c
 msgctxt "TOOLS_ROW_USB_NETWORK"
@@ -6978,6 +6973,11 @@ msgstr "返回 隐藏"
 msgctxt "PAGE_HINT_MORE"
 msgid "Up/Dn more  Back"
 msgstr "上下 更多  返回"
+
+#: core/ui/ui_screens.c
+msgctxt "MM_COMMAND_SHORT"
+msgid "Command"
+msgstr "命令"
 
 #: core/ui/ui_screens.c core/ui/ui_w2_styles.c
 msgctxt "EMERG_STATE_EMERGENCY"
