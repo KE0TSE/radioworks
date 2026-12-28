@@ -103,8 +103,10 @@ void item_num_set(ui_item_t *it, uint16_t n)
 
 // ======================= Hub =======================
 
+uint8_t ui_set_group_count(void);	// below: Mesh is the last of the settings groups
+
 enum { HUB_LAST_CALLER, HUB_CONTACTS, HUB_MESSAGES, HUB_RECENT, HUB_ZONES, HUB_CHANNELS, HUB_TOOLS, HUB_SETTINGS,
-       HUB_PAGER, HUB_FM_RADIO };
+       HUB_PAGER, HUB_FM_RADIO, HUB_MESH };
 
 static bool hub_has_last(void)
 {
@@ -120,13 +122,19 @@ static bool hub_has_fmr(void) { return CONFIG_BCAST_FM && (ui_svc_features() & U
 
 static uint16_t hub_count(void)
 {
-	return (uint16_t)((hub_has_last() ? 8 : 7) + (hub_has_pager() ? 1u : 0u) + (hub_has_fmr() ? 1u : 0u));
+	return (uint16_t)((hub_has_last() ? 8 : 7) + (hub_has_pager() ? 1u : 0u) + (hub_has_fmr() ? 1u : 0u) +
+			  (CONFIG_MM_MESH ? 1u : 0u));
 }
 
+// After Settings: the pager, the FM radio and Mesh, those the build and the radio have
 static uint8_t hub_entry(uint16_t i)
 {
 	uint8_t e = (uint8_t)(hub_has_last() ? i : i + 1u);
-	return e == HUB_PAGER && !hub_has_pager() ? HUB_FM_RADIO : e;	// the FM radio follows the pager, or Settings
+	if (e >= HUB_PAGER && !hub_has_pager())
+		e++;
+	if (e >= HUB_FM_RADIO && !hub_has_fmr())
+		e++;
+	return e;
 }
 
 static void hub_item(uint16_t i, ui_item_t *it)
@@ -134,12 +142,14 @@ static void hub_item(uint16_t i, ui_item_t *it)
 	static const tr_id_t names[] = { TRN(HUB_ROW_LAST_CALLER, "Last caller"), TRN(TITLE_CONTACTS, "Contacts"),
 		TRN(TITLE_MESSAGES, "Messages"), TRN(TITLE_RECENT, "Recent"), TRN(TITLE_ZONES, "Zones"),
 		TRN(TITLE_CHANNELS, "Channels"), TRN(TITLE_TOOLS, "Tools"), TRN(TITLE_SETTINGS, "Settings"),
-		TRN(TITLE_PAGER, "Pager"), TRN(TITLE_FM_RADIO, "FM radio") };
+		TRN(TITLE_PAGER, "Pager"), TRN(TITLE_FM_RADIO, "FM radio"), TRN(SET_ROW_MESH, "Mesh") };
 	static const uint8_t icons[] = { UI_ICON_CALLER, UI_ICON_CONTACTS, UI_ICON_MESSAGES, UI_ICON_RECENT, UI_ICON_ZONES,
-		UI_ICON_CHANNELS, UI_ICON_TOOLS, UI_ICON_SETTINGS, UI_ICON_PAGER, UI_ICON_RADIO };
+		UI_ICON_CHANNELS, UI_ICON_TOOLS, UI_ICON_SETTINGS, UI_ICON_PAGER, UI_ICON_RADIO,
+		UI_ICON_MESH };
 	uint8_t e = hub_entry(i);
 	str_copy(it->label, sizeof it->label, tr(names[e]));
-	item_num(it, e);
+	// Mesh takes 8, the pager's digit, in a build without the pager
+	item_num(it, e == HUB_MESH ? (CONFIG_PAGER ? 10u : 8u) : e);
 	it->icon = icons[e];
 	sbuf_t b;
 	sb_init(&b, it->value, sizeof it->value);
@@ -170,6 +180,12 @@ static void hub_select(uint16_t i, bool hold)
 #if CONFIG_BCAST_FM
 	if (e == HUB_FM_RADIO) {
 		ui_push(SCR_FMRADIO, 0);
+		return;
+	}
+#endif
+#if CONFIG_MM_MESH
+	if (e == HUB_MESH) {	// Settings > Mesh, one level up: the last group
+		ui_push(SCR_GROUP, (uint16_t)(ui_set_group_count() - 1u));
 		return;
 	}
 #endif

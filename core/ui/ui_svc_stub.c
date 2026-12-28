@@ -77,6 +77,7 @@ WEAK bool ui_svc_zone_pending(void) { return false; }
 WEAK bool ui_svc_save_talk_target(uint32_t id, bool private_call) { (void)id; (void)private_call; return false; }
 
 WEAK bool ui_svc_scan(bool on) { (void)on; return false; }
+WEAK void ui_svc_scan_list_load(uint8_t list) { (void)list; }
 WEAK const char *ui_svc_scan_list_name(uint8_t list) { (void)list; return ""; }
 WEAK void ui_svc_scan_zone_only(bool zone_only) { (void)zone_only; }
 WEAK uint8_t ui_svc_zone_scan_list(uint16_t zone) { (void)zone; return 0; }

@@ -384,16 +384,24 @@ uint8_t ui_svc_zone_scan_list(uint16_t zone)
 	return codeplug_kv_get_at(CODEPLUG_KEY_W2_ZONE_SCAN, zone, &v, 1) > 0 ? v : 0;
 }
 
-// The strip's scan list name (w2wfp.md 18.6). Reading it walks the flash, and the strip asks on every draw, so the one
-// read is kept until another list is named; a draw with no list clears it, so a name edited between two scans is read
+// The strip's scan list name (w2wfp.md 18.6). Reading it walks the flash, so it is read before a draw and the one read
+// is kept until another list is named; a draw with no list clears it, so a name edited between two scans is read
 // again. The list's own key holds its name at CODEPLUG_SCANLIST_HDR, its length a byte before
+static uint8_t read_list;	// the list whose name read_name holds (0: none)
+static char read_name[CODEPLUG_NAME_LEN + 1];
+
+// The name ui_svc_scan_list_load read: drawing never reads the codeplug for it, deep in the UI task's stack
 const char *ui_svc_scan_list_name(uint8_t list)
 {
-	static uint8_t read_list;	// the list name holds (0: none)
-	static char name[CODEPLUG_NAME_LEN + 1];
+	return list != 0 && list == read_list ? read_name : "";
+}
+
+void ui_svc_scan_list_load(uint8_t list)
+{
+	char *name = read_name;
 	if (list == 0) {
 		read_list = 0;
-		return "";
+		return;
 	}
 	if (list != read_list) {
 		uint8_t b[CODEPLUG_SCANLIST_HDR + CODEPLUG_NAME_LEN];
@@ -412,7 +420,6 @@ const char *ui_svc_scan_list_name(uint8_t list)
 		}
 		read_list = list;
 	}
-	return name;
 }
 
 #if CONFIG_DUAL_WATCH

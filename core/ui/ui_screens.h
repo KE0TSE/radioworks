@@ -325,7 +325,8 @@ typedef struct {
 
 // W2WFP: the pictures a grid screen's tiles draw (SF_GRID, ui_draw_grid)
 enum { UI_ICON_NONE, UI_ICON_CALLER, UI_ICON_CONTACTS, UI_ICON_MESSAGES, UI_ICON_RECENT, UI_ICON_ZONES,
-       UI_ICON_CHANNELS, UI_ICON_TOOLS, UI_ICON_SETTINGS, UI_ICON_PAGER, UI_ICON_RADIO, UI_ICON_COUNT };
+       UI_ICON_CHANNELS, UI_ICON_TOOLS, UI_ICON_SETTINGS, UI_ICON_PAGER, UI_ICON_RADIO, UI_ICON_MESH,
+       UI_ICON_COUNT };
 
 typedef void (*ui_item_fn)(uint16_t i, ui_item_t *it);
 

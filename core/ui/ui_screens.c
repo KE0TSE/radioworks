@@ -3602,43 +3602,30 @@ static void draw_w2_nxdn_diag(const radio_view_t *v, const ui_state_t *s)
 
 // The single-channel Home and the VFO. noinline, here and for pro_home: inlined, their frames sat under dual watch's
 // deepest path (the UI task's), which never uses them (KE0TSE: about 500 bytes)
-static void __attribute__((noinline)) draw_home_single(const radio_view_t *v, const ui_state_t *s)
+// Home's screens apart from the choice between them, so the frame of one isn't under another's (the UI task's stack)
+static void __attribute__((noinline)) draw_home_simple(const radio_view_t *v, const ui_state_t *s)
 {
-#if CONFIG_W2_STYLES
-	// W2WFP display styles (w2wfp.md 30): a channel's Home only; the VFO, typed entry, APRS and hotspot keep this one
-	if (!v->vfo && !s->entry && !v->aprs_tx && !v->hotspot && ui_w2_style_home(v, s))
-		return;
-#endif
-	if (s->w2_home && !v->vfo && !s->entry && !v->aprs_tx && !v->hotspot) {
-		// W2WFP simple mode (w2wfp.md 4): the zone and the channel's name; under them who calls, our transmission
-		// (DMR's too: its waiting for the channel or the repeater says WAITING), else the activity
-		gfx_clear(ui_col.bg);
-		ui_draw_top(v, s, NULL, NULL);
-		draw_w2_home(v);
-		if (ui_layout.sep_y >= 0)
-			gfx_hline(0, ui_layout.sep_y, gfx_width(), ui_col.line);
-		if (v->state == RS_TX && !sending_data(v))
-			draw_w2_tx(v, s);
-		else if (!draw_w2_call(v, s)) {
-			draw_activity(v, s);
+	// W2WFP simple mode (w2wfp.md 4): the zone and the channel's name; under them who calls, our transmission
+	// (DMR's too: its waiting for the channel or the repeater says WAITING), else the activity
+	gfx_clear(ui_col.bg);
+	ui_draw_top(v, s, NULL, NULL);
+	draw_w2_home(v);
+	if (ui_layout.sep_y >= 0)
+		gfx_hline(0, ui_layout.sep_y, gfx_width(), ui_col.line);
+	if (v->state == RS_TX && !sending_data(v))
+		draw_w2_tx(v, s);
+	else if (!draw_w2_call(v, s)) {
+		draw_activity(v, s);
 #if CONFIG_NXDN
-			draw_w2_nxdn_diag(v, s);
+		draw_w2_nxdn_diag(v, s);
 #endif
-		}
-		ui_draw_banner(s);
-		ui_draw_bottom(s, home_hint(v, s));
-		return;
 	}
-#if CONFIG_DMR
-	ui_st_dmr_off = s->dmr_off;
-	if (dmr_call_screen(v)) {
-		draw_dmr_call(v, s);
-		ui_draw_banner(s);
-		if (s->toast != NULL)
-			ui_draw_hint(s->toast, true);
-		return;
-	}
-#endif
+	ui_draw_banner(s);
+	ui_draw_bottom(s, home_hint(v, s));
+}
+
+static void __attribute__((noinline)) draw_home_usual(const radio_view_t *v, const ui_state_t *s)
+{
 	gfx_clear(ui_col.bg);
 	ui_draw_top(v, s, NULL, NULL);
 	if (s->large_text) {
@@ -3653,6 +3640,30 @@ static void __attribute__((noinline)) draw_home_single(const radio_view_t *v, co
 	}
 	ui_draw_banner(s);
 	ui_draw_bottom(s, home_hint(v, s));
+}
+
+static void __attribute__((noinline)) draw_home_single(const radio_view_t *v, const ui_state_t *s)
+{
+#if CONFIG_W2_STYLES
+	// W2WFP display styles (w2wfp.md 30): a channel's Home only; the VFO, typed entry, APRS and hotspot keep this one
+	if (!v->vfo && !s->entry && !v->aprs_tx && !v->hotspot && ui_w2_style_home(v, s))
+		return;
+#endif
+	if (s->w2_home && !v->vfo && !s->entry && !v->aprs_tx && !v->hotspot) {
+		draw_home_simple(v, s);
+		return;
+	}
+#if CONFIG_DMR
+	ui_st_dmr_off = s->dmr_off;
+	if (dmr_call_screen(v)) {
+		draw_dmr_call(v, s);
+		ui_draw_banner(s);
+		if (s->toast != NULL)
+			ui_draw_hint(s->toast, true);
+		return;
+	}
+#endif
+	draw_home_usual(v, s);
 }
 
 #if CONFIG_DUAL_WATCH
@@ -4728,6 +4739,19 @@ static void grid_icon(uint8_t icon, int cx, int cy, int n, color_t fg, color_t b
 		for (int k = 0; k < 3 * u; k++)
 			gfx_pixel(cx - 2 * u + k, cy - u - 1 - k * 2 / 3, fg);
 		break;
+	case UI_ICON_MESH: {	// three radios, each linked to the others
+		int top = cy - 2 * u - u / 2, low = cy + 2 * u, side = 2 * u + u / 2, dot = u + u / 3, thick = u / 2 + 1;
+		for (int k = 0; k <= low - top; k++) {
+			int dx = side * k / (low - top);
+			gfx_fill(cx - dx - thick / 2, top + k, thick, 1, fg);
+			gfx_fill(cx + dx - thick / 2, top + k, thick, 1, fg);
+		}
+		gfx_fill(cx - side, low - thick / 2, 2 * side, thick, fg);
+		disc(cx, top, dot, fg);
+		disc(cx - side, low, dot, fg);
+		disc(cx + side, low, dot, fg);
+		break;
+	}
 	default:
 		break;
 	}
@@ -4740,6 +4764,7 @@ static color_t grid_tint(uint8_t icon)
 		RGB565(110, 120, 130), RGB565(47, 111, 208), RGB565(37, 150, 190), RGB565(56, 160, 90),
 		RGB565(122, 92, 200), RGB565(20, 140, 140), RGB565(50, 130, 70), RGB565(200, 120, 20),
 		RGB565(95, 94, 90), RGB565(200, 60, 60), RGB565(150, 90, 30),
+		RGB565(176, 52, 140),
 	};
 	return icon < UI_ICON_COUNT ? tints[icon] : tints[0];
 }

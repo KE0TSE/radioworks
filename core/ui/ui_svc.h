@@ -187,7 +187,8 @@ const scope_t *ui_svc_scope_data(void);
 #endif
 bool ui_svc_scan_skip(void);			// nuisance delete of the channel that stopped the scan
 // The strip's name for the scan list the scan follows (w2wfp.md 18.6), "" for none: the radio view carries the list's
-// number only, so the name is read from the codeplug here, once per list, rather than copied into every view
+// number only. ui_svc_scan_list_load reads the name from the codeplug, once per list, before a draw or a message
+void ui_svc_scan_list_load(uint8_t list);
 const char *ui_svc_scan_list_name(uint8_t list);
 // W2WFP (w2wfp.md 19): the next scan scans the zone's own channels (zone_only) or the list the codeplug gives the zone;
 // the list zone index names (0: its own channels); and the scan display, 0 static (the start channel), 1 each channel

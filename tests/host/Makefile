@@ -266,7 +266,7 @@ cpPlugTest: cpPlugTest.c $(CPPLUG) $(wildcard $(CORE)/codeplug/*.h $(CORE)/dmr/t
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -I. -Wshadow -DCONFIG_DMR_TRUNK=1 -o $@ cpPlugTest.c $(CPPLUG)
 
 run: run-cp
-run-cp: cpTest cpPlugTest
+run-cp: mmMeshTest cpTest cpPlugTest
 	./cpTest
 	./cpPlugTest
 .PHONY: run-cp
@@ -341,6 +341,7 @@ run: $(TESTS)
 	./dmrTrellis34Test
 	./dmrDataTest > dmrDataTest.out; status=$$?; grep -E "^(FAIL|# (PASSED|FAILED))" dmrDataTest.out; exit $$status
 	./dmrDataServiceTest
+	./mmMeshTest
 	./dmrDataServiceTestNoTms
 	./hotspotDataTest
 	./hotspotUplinkTest
@@ -1070,7 +1071,7 @@ UIFLAGS := -std=gnu99 -Wall -Wextra -Wno-unused-parameter -Wshadow -g $(COVFLAGS
            '-DGFX_FB_BYTES=(320u*320u*2u)' -DGFX_MAX_ROWS=320 -DCONFIG_FONT_XL=1 -DFONT_BOTH -DGFX_INDEXED=1 -DGFX_FIT_TRACE
 UIDEPS  := $(UIAPP) $(ABOUT_H) $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/ui/dual_pro.inc $(CORE)/ui/field_themes.inc $(CORE)/ui/easy_read.inc $(CORE)/ui/fonts/*.inc sim/ui_sim.h)
 TESTS   += uiFlowTest uiFlowTestNoColor uiFlowTestNoStd uiSim
-TESTS   += uiFlowTestSatellite
+TESTS   += uiFlowTestSatellite uiFlowTestMesh
 
 uiFlowTest: uiFlowTest.c $(UIDEPS)
 	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_W2_STYLES=1 -DCONFIG_FIELD_THEMES=1 -DCONFIG_W2_AUDIO=1 -DCONFIG_APRS_MAP=1 -DCONFIG_YSF=1 -o $@ uiFlowTest.c $(UIAPP) -lz
@@ -1104,6 +1105,9 @@ uiFlowTestNoColor: uiFlowTest.c $(UIDEPS)
 TESTS   += uiNoGpsTest
 uiNoGpsTest: uiNoGpsTest.c $(UIDEPS)
 	$(CC) $(UIFLAGS) -DCONFIG_GPS=0 -DCONFIG_RSSI_GRAPH=1 -DCONFIG_SPECTRUM_SCOPE=1 -o $@ uiNoGpsTest.c $(UIAPP) -lz
+
+uiFlowTestMesh: uiFlowTest.c $(UIDEPS)
+	$(CC) $(UIFLAGS) -DCONFIG_MM_MESH=1 -DCONFIG_PAGER=0 -DCONFIG_W2_STYLES=1 -DCONFIG_FIELD_THEMES=1 -DFLOW_MESH_ONLY=1 -Wno-unused -o $@ uiFlowTest.c $(UIAPP) -lz
 
 uiFlowTestSatellite: uiFlowTest.c $(UIDEPS)
 	$(CC) $(UIFLAGS) -DCONFIG_SATELLITE_TLE=1 -o $@ uiFlowTest.c $(UIAPP) -lz
@@ -1143,7 +1147,7 @@ UI_GALLERY_COLORS ?= $(shell sed -n 's/^ *UI_GALLERY_COLORS: *"\([^"]*\)".*/\1/p
 
 # W2WFP: the simulator with P25, P25 trunking and NXDN, for the DM-32UV's modes
 uiSimMm: uiSim.c $(UIDEPS) $(CJK)
-	$(CC) $(UIFLAGS) $(UI_LANG_FLAG) -DCONFIG_SATELLITE_TLE=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_W2_STYLES=1 -DCONFIG_FIELD_THEMES=1 -o $@ uiSim.c $(UIAPP) $(CJK) -lz
+	$(CC) $(UIFLAGS) $(UI_LANG_FLAG) -DCONFIG_SATELLITE_TLE=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_W2_STYLES=1 -DCONFIG_FIELD_THEMES=1 $(SIM_FLAGS) -o $@ uiSim.c $(UIAPP) $(CJK) -lz
 
 ui-gallery: uiSim
 	rm -rf $(ROOT)/docs/ux/screens/*/
@@ -1154,7 +1158,7 @@ ui-sheets: uiSim
 	UI_GALLERY_COLORS="$(UI_GALLERY_COLORS)" ./uiSim --sheets out/sheets $(GEOM)
 
 run: run-ui
-run-ui: fieldThemeTest gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault uiFlowTest uiFlowTestNoColor uiFlowTestNoStd uiFlowTestSatellite uiNoGpsTest uiSim beepReel w2PowerTest
+run-ui: fieldThemeTest gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault uiFlowTest uiFlowTestNoColor uiFlowTestNoStd uiFlowTestSatellite uiFlowTestMesh uiNoGpsTest uiSim beepReel w2PowerTest
 	./fieldThemeTest
 	./gfxTest
 	./gfxTestZh
@@ -1168,6 +1172,7 @@ run-ui: fieldThemeTest gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i
 	./uiFlowTestNoColor
 	./uiFlowTestNoStd
 	./uiFlowTestSatellite
+	./uiFlowTestMesh
 	./uiSim --layout
 	./beepReel --out out/beep-reel --no-frames > /dev/null	# checks every beep has a scene and the scenes still run
 .PHONY: run-ui ui-gallery ui-sheets

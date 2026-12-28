@@ -1384,6 +1384,7 @@ void ui_scan_toggle(void)
 	// W2WFP (w2wfp.md 19): what is scanned, by name: the zone's scan list, else the zone
 	static char text[24 + CODEPLUG_NAME_LEN];
 	uint8_t list = scan_zone_only ? 0 : ui_svc_zone_scan_list(view->zone_index);
+	ui_svc_scan_list_load(list);
 	const char *name = list != 0 ? ui_svc_scan_list_name(list) : view->zone_name;
 	if (name[0] == '\0') {
 		ui_toast(TR(SCAN_TOAST_SCANNING_ZONE, "Scanning this zone"));
@@ -3498,6 +3499,7 @@ void ui_app_draw(void)
 	uint32_t before = ui_strip_draws;
 	dirty = false;
 	draws++;
+	ui_svc_scan_list_load(view != NULL && (ui_st.scanning || view->scan) ? view->scan_list : 0);
 #if CONFIG_VOLUME_BAR
 	uint32_t hints = ui_hint_draws;
 #endif

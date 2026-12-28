@@ -1973,6 +1973,11 @@ msgid "Pager"
 msgstr "Aviso"
 
 #: core/ui/ui_menus.c
+msgctxt "SET_ROW_MESH"
+msgid "Mesh"
+msgstr "Mesh"
+
+#: core/ui/ui_menus.c
 msgctxt "HUB_VALUE_NEW"
 msgid " new"
 msgstr " nuevos"
@@ -4736,6 +4741,31 @@ msgstr "WX6 162.500"
 msgctxt "SET_VALUE_WX7"
 msgid "WX7 162.525"
 msgstr "WX7 162.525"
+
+#: core/ui/ui_menus.c
+msgctxt "MESH_HUB_SPOKE"
+msgid "Hub/Spoke"
+msgstr "Hub/Spoke"
+
+#: core/ui/ui_menus.c
+msgctxt "MESH_CLIENT"
+msgid "Client only"
+msgstr "Solo cliente"
+
+#: core/ui/ui_menus.c
+msgctxt "MESH_RELAY"
+msgid "Relay only"
+msgstr "Solo relé"
+
+#: core/ui/ui_menus.c
+msgctxt "MESH_BOTH"
+msgid "Client + relay"
+msgstr "Cliente + relé"
+
+#: core/ui/ui_menus.c
+msgctxt "MESH_ROLE"
+msgid "Role"
+msgstr "Función"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_LABEL_REPLY_WINDOW"

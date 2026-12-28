@@ -3302,8 +3302,27 @@ static void large_menu_checks(void)
 	}
 }
 
+#if FLOW_MESH_ONLY
+// KE0TSE: a build with MM Mesh (uiFlowTestMesh): Mesh in the first menu, one key from its role
+static const flow_t mesh_flows[] = {
+	{ "MM Mesh is in the first menu", "", "ok", "screen=hub shows=Settings shows=Mesh", 1, false },
+	{ "MM Mesh opens its settings with 8", "", "ok 8", "screen=group shows=Mesh shows=Role shows=Hub/Spoke", 2, false },
+	{ "MM Mesh: OK changes the role", "", "ok 8 ok", "screen=group shows=Client_only", 3, false },
+	{ "MM Mesh is the last entry", "", "ok up ok", "screen=group shows=Role", 3, false },
+	{ "MM Mesh has a tile", "style:modern", "ok up", "screen=hub shows=Mesh", 2, false },
+	{ "MM Mesh follows the FM radio", "style:modern bcast", "ok up ok", "screen=group shows=Role", 3, false },
+	{ "the FM radio keeps its key", "bcast", "ok 9", "screen=fmradio", 2, false },
+};
+#endif
+
 int main(void)
 {
+#if FLOW_MESH_ONLY
+	for (size_t i = 0; i < sizeof mesh_flows / sizeof mesh_flows[0]; i++)
+		run_flow(&mesh_flows[i], sim_geom_find("240x320i10x5"), SIM_MAP_K, "K Mesh");
+	printf(fails ? "# FAILED uiFlowTestMesh: %d\n" : "# PASSED uiFlowTestMesh\n", fails);
+	return fails != 0;
+#endif
 	if (check_name_is_id() != 0)
 		return 1;
 #if CONFIG_SATELLITE_TLE
