@@ -548,7 +548,11 @@ static void __attribute__((noinline)) pro_card(const radio_view_t *v, const ui_s
 	y += sub;
 	if (!mono) {
 		int loc = big ? 20 : 9;
-		pro_text(f, x, y, width, loc, tx ? dual_mode_word(p) : d->extra, 0, PRO_SOFT);
+		// The mode already appears in the single-channel header or dual-watch details.
+		if (tx && ui_tx_bar_shown(v) && !PRO_TX_WAITS(v) && !sending_data(v) && !v->aprs_tx)
+			ui_draw_mic_meter(x, y + 1, width, loc - 2, ink, PRO_LINE, PRO_RX, PRO_COL(warn, RGB565(255, 185, 45), warn), PRO_TX);
+		else
+			pro_text(f, x, y, width, loc, tx ? dual_mode_word(p) : d->extra, 0, PRO_SOFT);
 		y += loc;
 		gfx_hline(x, y, width, PRO_LINE);
 		y += big ? 3 : 1;

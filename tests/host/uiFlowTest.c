@@ -2162,9 +2162,12 @@ static const flow_t flows_w2[] = {
 	// KE0TSE: the last call panel (w2wfp.md 52): who, their record's rest, the ID and the talk group, kept over a mode,
 	// channel or VFO change; the same call's details while it runs
 	// KE0TSE: the caller card of one channel (docs/spec/w2wfp.md 54)
-	{ "SC a DMR call", "theme:dark style:modern", "rx:9991236,91,g wait:900", "dual=0 screen=home shows=RECEIVING shows=9991236 shows=91_World", 0, false },
+	{ "SC a DMR call", "theme:dark style:modern", "rx:9991236,91,g wait:900", "dual=0 screen=home shows=RECEIVING shows=9991236 shows=91_World hides=MIC", 0, false },
 	{ "SC in the light theme too", "theme:light style:modern", "rx:9991236,91,g wait:900", "shows=RECEIVING shows=9991236", 0, false },
-	{ "SC our transmission", "theme:dark style:modern", "pttdown wait:2000", "shows=TRANSMITTING shows=COUNTY_DMR shows=3100_USA", 1, false },
+	{ "SC our transmission", "theme:dark style:modern", "pttdown wait:2000", "shows=TRANSMITTING shows=COUNTY_DMR shows=3100_USA shows=MIC shows=Power shows=Call_duration", 1, false },
+	{ "SC dual TX meter", "theme:dark style:modern dualstyle:pro2 dualkey wait:500", "pttdown wait:900", "dual=1 shows=TRANSMITTING shows=MIC shows=Power", 1, false },
+	{ "SC FM has no digital mic level", "theme:dark style:modern down", "pttdown wait:900", "shows=TRANSMITTING hides=MIC", 1, false },
+	{ "SC meter clears on release", "theme:dark style:modern pttdown wait:900", "pttup wait:500", "hides=MIC hides=TRANSMITTING", 1, false },
 	{ "SC the last call stays three seconds", "theme:dark style:modern rx:9991236,91,g wait:900", "rxend wait:1500", "shows=LAST_CALL shows=9991236", 0, false },
 	{ "SC then Home again", "theme:dark style:modern rx:9991236,91,g wait:900", "rxend wait:4500", "screen=home hides=RECEIVING shows=COUNTY_DMR hides=Talkgroup", 0, false },
 	{ "SC an FM signal", "theme:dark style:modern down", "fmrx wait:900", "shows=RECEIVING shows=FM_signal shows=Valley_rpt", 0, false },
