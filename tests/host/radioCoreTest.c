@@ -9615,8 +9615,10 @@ static void test_dstar(void)
 
 	// A channel tag with no route: CQCQCQ, simplex (DIRECT)
 	CHECK(codeplug_tag_write(3, chans[3].name, &tag, NULL, 0));
+	fake_audio.speaker_pcm(true);	// as a start tone cut by the key-up leaves it
 	req(RREQ_PTT, 1);
 	run(400);
+	CHECK(!aud.pcm);
 #if CONFIG_BEEP
 	// A speaker tone during a DV transmission must leave the microphone callback installed.
 	beep_stats_t before, after;

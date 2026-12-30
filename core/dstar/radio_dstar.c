@@ -761,6 +761,11 @@ static bool tx_prepare(void)
 	if (!dstar_engine_prime(&r->engine, &r->header))
 		return false;
 	// The microphone's stream runs before the modem changes to transmit, as P25's (imbeVoiceTx)
+	// The speaker route off whatever we last sent: a start tone's stream is replaced here and never turns its own route
+	// off (beep_service), so the codec played on through the transmission. DMR's and P25's voice do the same
+	if (audio->speaker_pcm)
+		audio->speaker_pcm(false);
+	STORE(r->speaker, false);
 	STORE(live_id, LOAD(history_id) + 1u);
 	STORE(r->keyed, true);
 	r->streaming = audio->start(pcm, r);
