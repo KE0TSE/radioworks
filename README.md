@@ -93,6 +93,9 @@ This firmware is based on [RadioWorks](https://github.com/w2wfp/radioworks) by W
 [RadioFoundry](https://github.com/radiofoundry/radiofoundry) by The RadioFoundry Authors. The original project's README is
 in [README.radiofoundry.md](README.radiofoundry.md).
 
+The street map behind the APRS map comes from [N2UGS Firmware](https://github.com/einsteine77/n2ugs-cps) by N2UGS (MIT).
+Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
+
 RadioWorks and RadioFoundry are released under the [MIT license](LICENSE). The MM ComTech firmware image is
 GPL-3.0-or-later because of its D-STAR code. Its source is on the
 [`p25-tx-audio`](https://github.com/KE0TSE/radioworks/tree/p25-tx-audio) branch. Keep the license and the copyright lines
