@@ -9630,7 +9630,15 @@ static void test_dstar(void)
 	CHECK(after.shared == before.shared + 1);
 	CHECK(aud.started && aud.starts == starts);
 #endif
-	run(1100);
+	// The microphone's stream taken or stopped while keyed (a DM-32UV lost it 40 ms after key-up): it comes back
+	uint32_t restarts = radio_dstar_tx_stream_restarts();
+	audio_block_cb_t voice_cb = aud.cb;
+	fake_audio.stop();
+	aud.cb = NULL;
+	run(200);
+	CHECK(aud.started && aud.cb == voice_cb && radio_dstar_tx_stream_restarts() == restarts + 1u);
+	run(900);
+	CHECK(radio_dstar_tx_stream_restarts() == restarts + 1u);
 	CHECK(aud.started && radio_dstar_streaming());
 	CHECK(hw.keyed && sm.view.state == RS_TX && sm.view.tx_deny == TXDENY_NONE && hw.tx_bw == RADIO_BW_12K5);
 	CHECK(!strcmp(sm.view.dstar.destination, "CQCQCQ"));

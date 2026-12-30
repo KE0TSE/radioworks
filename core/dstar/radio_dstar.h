@@ -51,5 +51,6 @@ typedef struct {
 uint32_t radio_dstar_history_id(void);
 bool radio_dstar_history_read(uint32_t newest, unsigned age, radio_dstar_tx_debug_t *out);
 void radio_dstar_tx_debug(radio_dstar_tx_debug_t *out);
+uint32_t radio_dstar_tx_stream_restarts(void);	// times the microphone's stream stopped while keyed and was started again
 
 #endif

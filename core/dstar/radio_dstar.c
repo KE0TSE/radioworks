@@ -31,6 +31,8 @@
 #define RX_PREROLL 2u // cushion PCM playback against modem delivery jitter
 #define SIMPLEX_ACQUIRE_MS 120u
 #define PCM_PERIOD_US (AUDIO_BLOCK_MS * 1000u)
+// The microphone's stream while keyed: no block for this long and it is started again (tx_stream_check)
+#define TX_STREAM_STALL_US (3u * PCM_PERIOD_US)
 #define MAX_CODEC_DEBT_US (2u * PCM_PERIOD_US)
 #define STACK_BYTES 8192u
 #define LOAD(field) __atomic_load_n(&(field), __ATOMIC_ACQUIRE)
@@ -57,6 +59,8 @@ typedef struct {
 	uint8_t lead;
 	bool speaker, tx_slow, keyed;
 	bool streaming, sending, rx_recovering, rx_buffering;
+	uint8_t pcm_blocks, tx_seen;	// blocks the callback ran for (audio task), and the last the radio task saw
+	uint32_t tx_seen_us;
 	uint8_t source[8];
 	uint32_t message_version;
 	char message[DSTAR_MESSAGE_CHARS + 1];
@@ -266,7 +270,8 @@ typedef struct {
 static volatile radio_dstar_tx_debug_t history[DSTAR_HISTORY + 1u];
 static uint32_t history_id;
 #define HISTORY_SLOT(id) history[(id) % (DSTAR_HISTORY + 1u)]
-#define LIVE_DEBUG HISTORY_SLOT(LOAD(history_id))
+static uint32_t live_id;	// the slot being written: history_id's, or the next one from tx_prepare to tx_go
+#define LIVE_DEBUG HISTORY_SLOT(LOAD(live_id))
 
 // Count blocks with at least 64 counts of AC swing. A single key-up spike
 // or a fixed DC offset cannot make a silent over look active throughout.
@@ -447,6 +452,7 @@ static void codec_block(void *arg)
 static void pcm(const int16_t *mic, int16_t *spk, void *ctx)
 {
 	dstar_radio_t *r = ctx;
+	STORE(r->pcm_blocks, (uint8_t)(r->pcm_blocks + 1u));
 	memset(spk, 0, AUDIO_BLOCK_SAMPLES * sizeof(*spk));
 	audio_block_t b = { mic, spk, r };
 #ifdef HAL_VOCODER_WINDOW
@@ -585,10 +591,43 @@ static bool rx_stalled(dstar_radio_t *r)
 	return now - r->rx_progress_us >= RX_STALL_US;
 }
 
+static volatile uint32_t tx_stream_restarts;	// since boot (the debug link)
+
+uint32_t radio_dstar_tx_stream_restarts(void)
+{
+	return tx_stream_restarts;
+}
+
+static void tx_stream_seen(dstar_radio_t *r)
+{
+	r->tx_seen = LOAD(r->pcm_blocks);
+	r->tx_seen_us = board.air->now_us();
+}
+
+// On a DM-32UV the microphone's blocks stopped about 40 ms after key-up and every later voice frame went out as silence.
+// Whatever took them (a lost interrupt, another user of the stream), stop and start set all of it up again: the
+// interrupt, the modem's microphone path and our callback
+static void tx_stream_check(dstar_radio_t *r)
+{
+	uint8_t state = air_session_tx_state(&r->engine.session);
+	if (!r->streaming || !LOAD(r->keyed) || state == AIR_TX_IDLE || state == AIR_TX_DONE)
+		return;
+	if (LOAD(r->pcm_blocks) != r->tx_seen) {
+		tx_stream_seen(r);
+	} else if (board.air->now_us() - r->tx_seen_us >= TX_STREAM_STALL_US) {
+		audio->stop();
+		r->streaming = audio->start(pcm, r);
+		tx_stream_restarts++;
+		tx_stream_seen(r);
+	}
+}
+
 bool radio_dstar_poll(radio_dstar_view_t *view)
 {
 	radio_dstar_view_t v = {0};
 	dstar_radio_t *r = radio;
+	if (r)
+		tx_stream_check(r);
 	if (r && rx_stalled(r)) {
 		// Close the provider before clearing parser state shared with its task.
 		radio_dstar_begin();
@@ -719,7 +758,19 @@ static bool tx_prepare(void)
 #endif
 		air_session_tx_preamble(&r->engine.session, DSTAR_IDLE_DIBITS, SIMPLEX_ACQUIRE_MS);
 	tx_data(r);
-	return dstar_engine_prime(&r->engine, &r->header);
+	if (!dstar_engine_prime(&r->engine, &r->header))
+		return false;
+	// The microphone's stream runs before the modem changes to transmit, as P25's (imbeVoiceTx)
+	STORE(live_id, LOAD(history_id) + 1u);
+	STORE(r->keyed, true);
+	r->streaming = audio->start(pcm, r);
+	tx_stream_seen(r);
+	if (!r->streaming) {
+		STORE(r->keyed, false);
+		STORE(live_id, LOAD(history_id));
+		air_session_tx_abort(&r->engine.session);
+	}
+	return r->streaming;
 }
 
 static bool tx_go(void)
@@ -732,18 +783,13 @@ static bool tx_go(void)
 		HISTORY_SLOT(next).start_ms = hal_millis();
 		STORE(history_id, next);
 	}
-	STORE(r->keyed, true);
-	r->streaming = audio->start(pcm, r);
-	if (!r->streaming) {
-		STORE(r->keyed, false);
-		air_session_tx_abort(&r->engine.session);
-	}
-	return r->streaming;
+	tx_stream_seen(r);
+	return true;
 }
 
 static void debug_end_tx(void)
 {
-	if (CONFIG_DEBUGLINK && LOAD(radio->keyed) && !LIVE_DEBUG.duration_ms)
+	if (CONFIG_DEBUGLINK && LOAD(radio->keyed) && LOAD(live_id) == LOAD(history_id) && !LIVE_DEBUG.duration_ms)
 		LIVE_DEBUG.duration_ms = hal_millis() - LIVE_DEBUG.start_ms;
 }
 
@@ -776,6 +822,7 @@ static void tx_clear(void)
 		return;
 	pause(radio);
 	STORE(radio->keyed, false);
+	STORE(live_id, LOAD(history_id));
 	STORE(radio->tx_slow, false);
 	air_session_tx_clear(&radio->engine.session);
 }
