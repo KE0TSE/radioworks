@@ -7831,6 +7831,9 @@ static const set_item_t s_audio[] = {
 		UI_SET_W2_EQ_RX, v_eq, n_eq),
 	LIST(TRN(AUDIO_LABEL_RX_SENSITIVITY, "Receive sensitivity"), "weak signals squelch RSSI local distant",
 		UI_SET_W2_RX_SENS, v_rx_sens, n_rx_sens),
+#if CONFIG_HISS_MUTE
+	TOGGLE(TRN(AUDIO_LABEL_HISS_MUTE, "Digital hiss mute"), "noise static speaker quiet pauses", UI_SET_HISS_MUTE),
+#endif
 #endif
 };
 

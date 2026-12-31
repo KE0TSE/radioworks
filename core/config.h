@@ -351,6 +351,9 @@
 #ifndef CONFIG_POWER_TRIM
 #define CONFIG_POWER_TRIM		1
 #endif
+#ifndef CONFIG_HISS_MUTE
+#define CONFIG_HISS_MUTE		0	// KE0TSE: Settings > Audio > Digital hiss mute (hal_radio_t.hiss_mute)
+#endif
 #ifndef CONFIG_REF_TRIM
 #define CONFIG_REF_TRIM			1
 #endif

@@ -306,6 +306,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | `VOX` | … | ● | ● | … | ● | ● | ● | ● | ● | … | … |
 | `REF_TRIM` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
 | `POWER_TRIM` | ● | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ● |
+| `HISS_MUTE` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ● |
 | `SPEAKER_SELECT` | ✕ | ✕ | ✕ | ● | ✕ | ✕ | ✕ | ✕ | ✕ | ✕ | ✕ |
 | `BATTERY_SAVE` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
 | `VIBRATE` | ? | ✕ | ● | ✕ | ✕ | ✕ | ✕ | ? | ✕ | ✕ | … |

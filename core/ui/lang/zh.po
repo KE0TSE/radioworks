@@ -5015,6 +5015,11 @@ msgid "Receive sensitivity"
 msgstr "接收灵敏度"
 
 #: core/ui/ui_menus.c
+msgctxt "AUDIO_LABEL_HISS_MUTE"
+msgid "Digital hiss mute"
+msgstr "数字静噪"
+
+#: core/ui/ui_menus.c
 msgctxt "SET_LABEL_AUTO_LOCK"
 msgid "Auto lock"
 msgstr "自动锁键"

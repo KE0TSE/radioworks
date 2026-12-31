@@ -723,6 +723,11 @@ void ui_svc_apply(uint8_t id, int32_t value)
 	case UI_SET_W2_RX_SENS:
 		rs.rx_sens = (uint8_t)(v16 < RX_SENS_LEVELS ? v16 : RX_SENS_NORMAL);
 		break;
+	case UI_SET_HISS_MUTE:
+		if (board.radio->hiss_mute != NULL) {
+			board.radio->hiss_mute(value != 0);
+		}
+		return;
 	case UI_SET_WX_MODE:	// KE0TSE (noaa-alert.md 8)
 		rs.wx_mode = (uint8_t)(v16 < RADIO_WX_MODES ? v16 : RADIO_WX_ALERT);
 		break;

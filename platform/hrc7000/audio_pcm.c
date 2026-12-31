@@ -75,6 +75,9 @@ static volatile uint8_t spk_gen;	// bumped by spk_drop: a block the task filled 
 // hrc_audio_pcm_on_sound: sound(false) after this many silent chunks (4 ms each) follow a loud one: the FIFO holds two
 #define SOUND_END_CHUNKS	3u
 static void (*sound_cb)(bool on);
+#if CONFIG_HISS_MUTE
+static void (*level_cb)(uint16_t peak);
+#endif
 static bool pushed_loud;		// a loud chunk went to the FIFO since the last sound(false)
 static uint8_t quiet_chunks;		// silent chunks pushed since the last loud one
 static volatile bool fifo_settling;	// a room observation is waiting for its write; lifecycle changes cancel it
@@ -252,9 +255,21 @@ static void audio_task(void *arg)
 				break;
 			}
 		}
+#if CONFIG_HISS_MUTE
+		uint16_t peak = 0;
+		for (uint32_t i = 0; i < AUDIO_BLOCK_SAMPLES; i++) {
+			uint16_t a = (uint16_t)(q[i] < 0 ? -(int32_t)q[i] : q[i]);
+			peak = a > peak ? a : peak;
+		}
+#endif
 		// A gate edge emptied the queue during cb(): this block is stale. Otherwise publish if space is ready now.
 		s = hrc_irq_save();
 		if (gen == spk_gen && next != spk_tail) {
+#if CONFIG_HISS_MUTE
+			if (level_cb != NULL) {
+				level_cb(peak);
+			}
+#endif
 			spk_loud[spk_head] = loud;
 			spk_head = next;
 		}
@@ -276,6 +291,13 @@ void hrc_audio_pcm_on_sound(void (*sound)(bool on))
 {
 	sound_cb = sound;
 }
+
+#if CONFIG_HISS_MUTE
+void hrc_audio_pcm_on_level(void (*level)(uint16_t peak))
+{
+	level_cb = level;
+}
+#endif
 
 void hrc_audio_pcm_spk_gain(uint16_t q15)
 {

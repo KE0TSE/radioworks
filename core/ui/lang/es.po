@@ -5013,6 +5013,11 @@ msgid "Receive sensitivity"
 msgstr "Sensibilidad RX"
 
 #: core/ui/ui_menus.c
+msgctxt "AUDIO_LABEL_HISS_MUTE"
+msgid "Digital hiss mute"
+msgstr "Silenciar siseo digital"
+
+#: core/ui/ui_menus.c
 msgctxt "SET_LABEL_AUTO_LOCK"
 msgid "Auto lock"
 msgstr "Bloqueo auto"

@@ -21,6 +21,9 @@ void hrc_audio_pcm_attach(hrc7000_t *modem, void (*speaker_pcm)(bool on));
 // sound(false) once silence has followed long enough for the last of it to have played. A board whose amplifier pops
 // can switch it with these, against the sound, not as the route opens and closes around it
 void hrc_audio_pcm_on_sound(void (*sound)(bool on));
+// Optional (CONFIG_HISS_MUTE): the largest sample of each speaker block, as it is queued, a block or more before it plays.
+// From the audio task, interrupts off
+void hrc_audio_pcm_on_level(void (*level)(uint16_t peak));
 // Keep speaker PCM out of the prompt FIFO while another user owns it (APRS AFSK); what is queued plays after
 void hrc_audio_pcm_hold(bool on);
 // A gain on the speaker samples, Q15 (32768 = as they come), for a volume below the codec DAC's floor

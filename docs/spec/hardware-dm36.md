@@ -93,6 +93,19 @@ The board uses nine points from sweeps of the volume knob to interpolate its pos
 
 The receiver uses PTA25 and PTA26 for the control bus and an active-low enable on PTA29.
 
+### 9.7 Receiver noise at the speaker
+
+In digital receive the FD6818's AF output stays on for the modem. RadioFoundry's DM-36 bring-up measured it at the
+speaker amplifier, after the volume: -55 dBFS with the amplifier on and no speech, -97 dBFS with the AF output muted or
+the amplifier off. Cutting the codec's output in a call removed the voice and not the noise. (9.2's later measurement at
+the accessory jack found none, so units or set-ups differ.) Muting the AF output would cut off the modem.
+
+Settings > Audio > Digital hiss mute (MM ComTech, `CONFIG_HISS_MUTE`, `settings_t.w2_audio[1]` bit 7, off by default)
+turns the amplifier off after 600 ms of speaker blocks whose peaks stay at or below 160 (the decoder's silence peaks at
+10-72), and at volume 0. It turns on again as the next louder block is queued, before it plays. It works in the digital
+modes only. The noise under speech stays. The amplifier can click as it turns on (9.2), so the hold is long. Not tried
+on a DM-36.
+
 ## 10. Data flash
 
 The owner's 16 MiB SPI NOR reported JEDEC ID 85 20 18. Populated stock ranges extended through 0x6E7FFF.

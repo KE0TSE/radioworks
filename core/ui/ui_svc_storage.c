@@ -497,6 +497,8 @@ static __attribute__((noinline)) int32_t setting_get_flash(uint8_t id)
 		uint8_t v = SETTINGS_FIELD(w2_audio[0]) & 3u;
 		return v <= MIC_SENS_HIGH ? v : MIC_SENS_MEDIUM;
 	}
+	case UI_SET_HISS_MUTE:
+		return SETTINGS_FIELD(w2_audio[1]) >> 7;
 	case UI_SET_W2_RX_SENS:
 		return (SETTINGS_FIELD(w2_audio[0]) >> 2) & 3u;
 #if CONFIG_POWER_TRIM
@@ -1097,6 +1099,11 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 	case UI_SET_WX_MODE:	// KE0TSE (noaa-alert.md 8); ui_svc_apply hands it on
 		st = settings_begin();
 		st->wx_mode = (uint8_t)((st->wx_mode & 0xF0u) | (unsigned)clamp16(value, 0, RADIO_WX_MODES - 1));
+		settings_end(hal_millis());
+		return true;
+	case UI_SET_HISS_MUTE:	// KE0TSE; ui_svc_apply hands it on
+		st = settings_begin();
+		st->w2_audio[1] = (uint8_t)((st->w2_audio[1] & 0x7Fu) | (value != 0 ? 0x80u : 0u));
 		settings_end(hal_millis());
 		return true;
 	case UI_SET_W2_MIC_SENS:	// W2WFP audio (w2wfp.md 36); ui_svc_apply hands them on

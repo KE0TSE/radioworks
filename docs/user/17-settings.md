@@ -214,6 +214,7 @@ In the RadioWorks build. Mic gain, Mic AGC and Mic noise reduction were in Talk 
 | Mic EQ | Flat, Clear voice, Bright, Bass boost, Warm, Low cut | Flat | The tone of your voice as sent on DMR, P25 and NXDN. Clear voice cuts boom and adds crispness; Low cut removes wind and engine rumble. FM is not changed | Needs an on-air check |
 | Speaker EQ | the same | Flat | The tone of DMR, P25 and NXDN calls you hear. Clear voice or Bright helps in a noisy place; Bass boost or Warm is softer in a quiet room. FM is not changed | Needs an on-air check |
 | Receive sensitivity | Normal, Medium, Low, Local | Normal | The weakest signal the speaker opens for. Normal hears everything the squelch lets through. Medium, Low and Local each need a stronger signal, so far and noisy stations stay quiet. On FM it works with the squelch (not with squelch 0). On DMR, P25 and NXDN a weak call still shows on the screen but plays silent | Needs an on-air check |
+| Digital hiss mute | Off, On | Off | DM-36 only. Turns the speaker off in the pauses of a digital call, so receiver noise isn't heard there. You may hear a click as the voice comes back | Untested |
 
 ### Advanced (last row)
 

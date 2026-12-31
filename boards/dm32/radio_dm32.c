@@ -205,6 +205,9 @@ static void rx_gate(void);
 static void speaker_pcm(bool on);
 static void ring_play(void);
 static void amp(uint8_t who, bool on);
+#if CONFIG_HISS_MUTE
+static void hiss_level(uint16_t peak);
+#endif
 static bool spk_hold;		// speaker_mute: the amplifier held off, the receive audio path still open for the decoders
 static void audio(bool on);
 #ifdef BOARD_VOLUME_HEADER
@@ -702,6 +705,9 @@ static void init(void)
 #endif
 	hrc_dmr_board_init(&modem, dmr);
 	hrc_audio_pcm_attach(&modem, speaker_pcm);
+#if CONFIG_HISS_MUTE
+	hrc_audio_pcm_on_level(hiss_level);
+#endif
 	hrc_fm_rx_attach(&modem);
 #if CONFIG_APRS_AFSK
 	hrc_afsk_attach(&modem, &afsk_board);
@@ -1237,13 +1243,52 @@ static void aprs_listen_route(bool on)
 }
 #endif
 
+#if CONFIG_HISS_MUTE
+// Settings > Audio > Digital hiss mute (hardware-dm36.md 9.7). The modem needs the FD6818's audio output in digital
+// receive, and some of its noise reaches the amplifier after the volume. So the amplifier goes off once the speaker
+// blocks have been quiet for HISS_HOLD_MS, and on as the first louder one is queued, before it plays. Only while the
+// codec alone plays (speaker PCM in a digital mode). The hold is long: the amplifier can click as it turns on
+#define HISS_PEAK	160u	// the decoder's silence peaks at 10-72
+#define HISS_HOLD_MS	600u
+#define HISS_BLOCKS	(HISS_HOLD_MS * 8u / AUDIO_BLOCK_SAMPLES)
+static volatile bool hiss_on;		// the setting
+static uint16_t hiss_quiet;		// quiet blocks in a row, up to HISS_BLOCKS
+
+static bool hiss_muted(void)
+{
+	return hiss_on && (vol_muted || hiss_quiet >= HISS_BLOCKS) && mode == RADIO_MODE_DMR && !transmitting &&
+	       (amp_users & AMP_PCM) != 0 && (amp_users & (uint8_t)~(AMP_PCM | AMP_RADIO)) == 0;
+}
+#else
+#define hiss_muted()	false
+#endif
+
 static void amp(uint8_t who, bool on)
 {
 	uint32_t s = hrc_irq_save();
 	amp_users = on ? (uint8_t)(amp_users | who) : (uint8_t)(amp_users & ~who);
-	hrc_pin_write(PIN_AMP_EN, amp_users != 0);
+#if CONFIG_HISS_MUTE
+	if (!(amp_users & AMP_PCM)) {
+		hiss_quiet = 0;		// the next call or beep starts with the amplifier on
+	}
+#endif
+	hrc_pin_write(PIN_AMP_EN, amp_users != 0 && !hiss_muted());
 	hrc_irq_restore(s);
 }
+
+#if CONFIG_HISS_MUTE
+static void hiss_level(uint16_t peak)
+{
+	hiss_quiet = peak > HISS_PEAK ? 0 : hiss_quiet < HISS_BLOCKS ? (uint16_t)(hiss_quiet + 1u) : hiss_quiet;
+	hrc_pin_write(PIN_AMP_EN, amp_users != 0 && !hiss_muted());
+}
+
+static void hiss_mute(bool on)
+{
+	hiss_on = on;
+	amp(0, false);
+}
+#endif
 
 uint8_t dm32_amp_users(void)
 {
@@ -1468,6 +1513,9 @@ const hal_radio_t dm32_radio = {
 #ifdef BOARD_VOLUME_HEADER
 	.volume = volume,
 	.volume_pcm = true,	// the line out gain scales DMR voice and beeps
+#endif
+#if CONFIG_HISS_MUTE
+	.hiss_mute = hiss_mute,
 #endif
 #if CONFIG_REF_TRIM
 	.ref_trim = ref_trim,

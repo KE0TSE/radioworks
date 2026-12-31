@@ -53,6 +53,7 @@ void hrc7000_fm_idle(hrc7000_t *d) {}
 void hrc7000_dmr_enter(hrc7000_t *d, uint32_t bias, uint8_t gain) {}
 void hrc7000_audio_bits(hrc7000_t *d, uint32_t set, uint32_t clear) {}
 void hrc_audio_pcm_ring(hrc7000_t *d, bool on) {}
+void hrc_audio_pcm_on_level(void (*level)(uint16_t peak)) {}
 void hrc_pin_write(uint8_t pin, bool level) { if (pin == PIN_AMP_EN) amplifier = level; }
 void hrc_dac_b_power(bool on) {}
 void hrc_dmr_enter(void) {}
@@ -199,6 +200,56 @@ static void test_volume_knob(void)
 	}
 }
 
+static void quiet(unsigned blocks)
+{
+	while (blocks--)
+		hiss_level(72);
+}
+
+// Digital hiss mute: the amplifier off in a digital call's long pauses, on before the next sound
+static void test_hiss_mute(void)
+{
+	vol_muted = transmitting = false;
+	set_mode(RADIO_MODE_DMR);
+	audio(false);
+	speaker_pcm(true);
+	quiet(100);
+	assert(amplifier);	// the setting is off
+	hiss_mute(true);
+	assert(!amplifier);
+	hiss_level(161);
+	assert(amplifier);
+	quiet(HISS_BLOCKS - 1u);
+	assert(amplifier);
+	quiet(1);
+	assert(!amplifier && af == 0x6943);	// the modem keeps its input
+	speaker_pcm(false);
+	assert(!amplifier);
+	speaker_pcm(true);
+	assert(amplifier);	// a new call starts with it on
+	vol_muted = true;
+	hiss_level(5000);
+	assert(!amplifier);
+	vol_muted = false;
+	quiet(HISS_BLOCKS);
+	assert(!amplifier);
+	amp(AMP_BCAST, true);
+	assert(amplifier);
+	amp(AMP_BCAST, false);
+	hiss_mute(false);
+	assert(amplifier);
+	speaker_pcm(false);
+	assert(!amplifier);
+	// FM isn't touched
+	hiss_mute(true);
+	set_mode(RADIO_MODE_FM);
+	audio(true);
+	quiet(100);
+	assert(amplifier);
+	hiss_mute(false);
+	audio(false);
+}
+
 int main(void)
 {
 	test_mode_change();
@@ -206,5 +257,6 @@ int main(void)
 	test_volume_knob();
 	test_receive_filter();
 	puts("receiveControlTest: mode change, APRS receive mute, volume knob and receive filter passed");
+	test_hiss_mute();
 	return 0;
 }

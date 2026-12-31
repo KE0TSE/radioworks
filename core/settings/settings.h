@@ -258,6 +258,7 @@ typedef struct {
 	uint8_t sig_fm[3];
 	// W2WFP audio (w2wfp.md 36; was reserved11, so an older record reads Medium, Normal and Flat): w2_audio[0] bits 0-1
 	// Mic sensitivity, 2-3 Receive sensitivity, 4-6 the speaker's EQ style; w2_audio[1] bits 0-2 the microphone's
+	// (KE0TSE: bit 7 Digital hiss mute)
 	uint8_t w2_audio[2];
 	// W2WFP (w2wfp.md 36.4), appended at the end so an older record reads them as SETTINGS_UNSET8: the microphone gain
 	// for a mode of its own, 0-10 (2 dB a step, as mic_gain); unset is the radio's mic_gain
