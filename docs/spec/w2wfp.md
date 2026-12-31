@@ -1567,6 +1567,11 @@ DM-32UV and DM-36, off elsewhere; needs `CONFIG_W2_STYLES`), about 5.6 KB of fla
 - **Reading.** On the panels and their camouflage the main text has at least 7:1, the other text colors 4.5:1 (warnings 3.5:1).
 - **Stored** in bits 4-7 of the settings record's `wx_mode` byte: the record's two pages are full.
 
+Modern Pro 2.0 uses solid text backgrounds and one-pixel outlines for dual-watch panes and call cards.
+The selected letter has a filled badge. On compact panels a vertical rule separates the two frequencies.
+On tall panels the header stops before the signal dial. The call card replaces the panes while visible.
+The pattern remains in the margins. Easy read and other Home styles keep their layouts.
+
 The idea of a tactical look with camouflage comes from Capsule+ by W5ADH (https://github.com/w5adh/CAPSULE-PLUS); none of
 its code, layouts or colors are used. Code: `core/ui/field_themes.inc`.
 

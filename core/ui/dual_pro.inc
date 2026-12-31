@@ -22,6 +22,32 @@ static bool pro_themed;
 #define PRO_RX PRO_COL(rx, RGB565(66, 245, 161), rx)
 #define PRO_TX PRO_COL(tx, RGB565(255, 106, 111), tx)
 
+// Keep tactical patterns in the gutters, away from text and rules.
+static bool pro_sharp(const ui_state_t *s)
+{
+#if CONFIG_FIELD_THEMES
+	return s->dual.on && s->dual.pro2 && ui_field && !ui_field->easy;
+#else
+	return false;
+#endif
+}
+
+// Single-pixel, stepped corners. Keep both vertical strokes the same
+// weight even where the opposite corner is cut.
+static void pro_frame(int x, int y, int w, int h, color_t edge)
+{
+	gfx_fill(x + 1, y + 1, w - 2, h - 2, PRO_PANEL);
+	gfx_hline(x + 2, y, w - 4, edge);
+	gfx_hline(x + 2, y + h - 1, w - 4, edge);
+	for (int side = 0; side < 2; side++) {
+		int dx = side ? w - 1 : 0;
+		int inset = side ? -1 : 1;
+		gfx_vline(x + dx, y + 2, h - 4, edge);
+		gfx_pixel(x + dx + inset, y + 1, edge);
+		gfx_pixel(x + dx + inset, y + h - 2, edge);
+	}
+}
+
 static void pro_box(int x, int y, int w, int h, int r, color_t edge, color_t inside)
 {
 #if CONFIG_FIELD_THEMES
@@ -303,6 +329,8 @@ static void pro_strip(const radio_view_t *v, const ui_state_t *s, int h)
 		return;
 	}
 	gfx_fill(0, 0, w, h - 1, PRO_PANEL);
+	if (pro_sharp(s))
+		gfx_hline(0, h - 1, w, PRO_LINE);
 	char buf[16];
 	sbuf_t b;
 	sb_init(&b, buf, sizeof buf);
@@ -355,11 +383,21 @@ static void pro_pane(const ui_state_t *s, int i, int y, int h, bool dim, bool tx
 	const font_t *label = !big && title == 12 ? &font_aa_6x12 : f;
 	color_t ink = dim ? PRO_LINE : PRO_TEXT, blue = dim ? PRO_LINE : PRO_BLUE;
 	color_t accent = dim ? PRO_LINE : tx ? PRO_TX : p->rx ? PRO_RX : sel ? PRO_BLUE : PRO_LINE;
-	pro_box(margin, y, w - 2 * margin, h, big ? 6 : 3, accent, PRO_PANEL);
+	bool sharp = pro_sharp(s);
+	if (sharp)
+		pro_frame(margin, y, w - 2 * margin, h, accent);
+	else
+		pro_box(margin, y, w - 2 * margin, h, big ? 6 : 3, accent, PRO_PANEL);
 	int top = y + (big ? 4 : 2);
 	int tag = big ? 24 : 10;
-	gfx_fill(x, top, tag, title, blue);
-	pro_text(label, x, top, tag, title, i ? "B" : "A", 0, PRO_BG);
+	if (sharp) {
+		int span = end - x - (big ? 54 : 0);
+		gfx_fill(x - 1, top, span + 2, title, PRO_BAR);
+		gfx_hline(x, top + title + (big ? 0 : 1), span, PRO_LINE);
+	}
+	if (!sharp || sel)
+		gfx_fill(x, top, tag, title, blue);
+	pro_text(label, x, top, tag, title, i ? "B" : "A", 0, sharp && !sel ? ink : PRO_BG);
 	const char *state = tx ? "TX" : p->rx ? "RX" : p->busy ? "BUSY" : sel ? "PTT" : "";
 	char buf[48];
 	dual_name(s, i, buf, sizeof buf);
@@ -398,6 +436,8 @@ static void pro_pane(const ui_state_t *s, int i, int y, int h, bool dim, bool tx
 	const font_t *freq = !big && freq_h == 12 ? &font_aa_6x12 : f;
 	int fy = big ? y + h - 42 : top + title + (h - 4 - title - freq_h - row) / 2;
 	int half = (end - x) / 2;
+	if (sharp)
+		gfx_vline(x + half, fy + 1, freq_h - 2, PRO_LINE);
 	pro_freq(buf, sizeof buf, "RX ", p->rx_hz);
 	pro_text(freq, x, fy, half - 1, freq_h, buf, -1, ink);
 	pro_freq(buf, sizeof buf, "TX ", p->tx_hz);
@@ -435,6 +475,14 @@ static void pro_history(const ui_state_t *s, int y, int bottom, bool dim)
 	if (row < 8)
 		return;
 #if CONFIG_FIELD_THEMES
+	if (d->calls && pro_sharp(s))
+		gfx_fill(2, y, w - 4, bottom - y, PRO_PANEL);
+	if (!d->calls && pro_sharp(s)) {
+		int height = bottom - y;
+		pro_frame(2, y, w - 4, height, PRO_LINE);
+		pro_text(f, left, y, w - left * 2, height, TR(EMPTY_NO_CALLS_HEARD, "No calls heard yet"), 0, PRO_SOFT);
+		return;
+	}
 	if (!d->calls && ui_field != NULL)
 		gfx_fill(left, y, w - left * 2, row, PRO_PANEL);	// over the camouflage
 #endif
@@ -506,7 +554,10 @@ static void __attribute__((noinline)) pro_card(const radio_view_t *v, const ui_s
 		y = bars;
 	color_t accent = mono ? 1 : tx ? PRO_TX : d->live ? PRO_RX : PRO_BLUE;
 	color_t ink = mono ? 1 : PRO_TEXT, paper = mono ? 0 : PRO_BG;
-	pro_box(pad, y, w - 2 * pad, height, big ? 7 : 2, accent, mono ? 0 : PRO_PANEL);
+	if (pro_sharp(s))
+		pro_frame(pad, y, w - 2 * pad, height, accent);
+	else
+		pro_box(pad, y, w - 2 * pad, height, big ? 7 : 2, accent, mono ? 0 : PRO_PANEL);
 	int head = big ? 25 : mono ? 9 : 13;
 	gfx_fill(pad + 2, y + 2, w - 2 * pad - 4, head, accent);
 	const font_t *f = big ? &font_aa_8x16 : &font_5x8;
@@ -642,21 +693,28 @@ static bool __attribute__((noinline)) pro_home(const radio_view_t *v, const ui_s
 	if (ph < (big ? 90 : 28))
 		return false;
 	int bars = pro_volume_height(s);
-	if (!status && bars >= top) {
-		// Keep the pane fonts and use space from the history while the bars cover the strip.
-		top = bars + 1;
-	} else if (duty) {
-		duty_strip(v, s, top - 1);
+	// Do not paint pane text behind the opaque card. Leave room for
+	// the status strip only when it clears the top of the card.
+	if (show && pro_sharp(s)) {
+		if (top <= (h - (big ? 218 : 106)) / 2 && bars < top)
+			pro_strip(v, s, top - 1);
 	} else {
-		pro_strip(v, s, top - 1);
+		if (!status && bars >= top) {
+			// Keep the pane fonts and use space from the history while the bars cover the strip.
+			top = bars + 1;
+		} else if (duty) {
+			duty_strip(v, s, top - 1);
+		} else {
+			pro_strip(v, s, top - 1);
+		}
+		for (int i = 0; i < 2; i++) {
+			if (duty)
+				duty_pane(s, i, top + i * (ph + gap), ph, show, tx && i == d->sel);
+			else
+				pro_pane(s, i, top + i * (ph + gap), ph, show, tx && i == d->sel);
+		}
+		pro_history(s, top + 2 * (ph + gap), h - 1, show);
 	}
-	for (int i = 0; i < 2; i++) {
-		if (duty)
-			duty_pane(s, i, top + i * (ph + gap), ph, show, tx && i == d->sel);
-		else
-			pro_pane(s, i, top + i * (ph + gap), ph, show, tx && i == d->sel);
-	}
-	pro_history(s, top + 2 * (ph + gap), h - 1, show);
 	if (show)
 		pro_card(v, s, tx);
 	if (status)
