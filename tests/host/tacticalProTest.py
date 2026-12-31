@@ -44,9 +44,37 @@ def check(geometry, theme, output):
     assert pixel(18, rule) != pixel(18, rule + 1), (geometry, theme, "rule contrast")
 
 
+def check_card(geometry, theme, output, dual, tx):
+    width, height = (220, 310) if "i" in geometry else (240, 320)
+    action = "pttdown" if tx else "rx:9991236,91,g wait:1600"
+    watch = "dualkey wait:3000 tune:a" if dual else "wait:3000"
+    script = f"theme:dark style:modern dualstyle:pro2 field:{theme} {watch} {action}"
+    subprocess.run(["./uiSimMm", "--geom", geometry, "--scale", "1", "--script", script,
+                    "--out", str(output)], check=True, stdout=subprocess.DEVNULL)
+    pixel = pixel_reader(output.read_bytes())
+    case = geometry, theme, dual, tx
+    edge, panel = pixel(0, 0), pixel(1, 40)
+    assert edge != panel, case
+    assert all(pixel(x, y) == edge for x in (0, width - 1) for y in range(height)), case
+    assert all(pixel(x, height - 1) == edge for x in range(width)), case
+    rule = 146 if tx else height - 89
+    assert pixel(8, rule) != panel, case
+    assert all(pixel(x, rule) == pixel(8, rule) for x in range(8, width - 8)), case
+    if not tx:
+        # The sample caller has a two-line directory suffix.
+        mid = (156 + rule) // 2
+        for top, bottom in ((156, mid), (mid, rule)):
+            assert any(pixel(x, y) != panel for y in range(top, bottom)
+                       for x in range(8, width - 8)), case
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
         for geometry in ('240x320i10x5', '240x320'):
             for theme in range(1, 9):
                 check(geometry, theme, Path(tmp) / "screen.png")
-            print(geometry, "8 tactical themes passed")
+            for theme in range(9):
+                for dual in (False, True):
+                    for tx in (False, True):
+                        check_card(geometry, theme, Path(tmp) / "screen.png", dual, tx)
+            print(geometry, "8 tactical Home and 36 full-screen caller cases passed")

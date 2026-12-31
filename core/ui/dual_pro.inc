@@ -510,11 +510,31 @@ static void pro_history(const ui_state_t *s, int y, int bottom, bool dim)
 	}
 }
 
+// Use the visible dimensions after the display driver removes the bezel.
+static bool pro_full_card(const ui_state_t *s)
+{
+#if defined(UI_FULL_CALLER) && UI_FULL_CALLER
+	return gfx_width() >= 220 && gfx_height() >= 300 && gfx_bpp() != 1 &&
+	       !s->toast && s->banner.kind == UI_BANNER_NONE;
+#else
+	return false;
+#endif
+}
+
+static const font_t *pro_title_font(const char *text, int width)
+{
+	if (gfx_text_width(FONT_LARGEST, text) <= width)
+		return FONT_LARGEST;
+	return gfx_text_width(&font_12x24, text) <= width ? &font_12x24 : &font_8x16;
+}
+
 static void pro_pair(int x, int y, int width, int h, const char *label, const char *value, color_t fg)
 {
-	const font_t *f = h >= 16 ? &font_aa_8x16 : &font_5x8;
+	const font_t *f = h >= 28 ? &font_8x16 : h >= 16 ? &font_aa_8x16 : &font_5x8;
 	int offset = gfx_text_width(f, label) + f->w;
 	pro_text(f, x, y, offset, h, label, -1, fg);
+	if (h >= 28 && gfx_text_width(&font_12x24, value) <= width - offset)
+		f = &font_12x24;
 	pro_text(f, x + offset, y, width - offset, h, value, 1, fg);
 }
 
@@ -535,6 +555,87 @@ static int pro_volume_height(const ui_state_t *s)
 #define PRO_TX_WAITS(v) false
 #endif
 
+// Keep the cached directory suffix intact. Its words may include both
+// the surname and location. Balance long records across two rows.
+static void pro_location(const char *extra, int y, int h, char *buf, size_t len)
+{
+	int width = gfx_width() - 16;
+	if (gfx_text_width(&font_12x24, extra) <= width) {
+		pro_text(&font_12x24, 8, y, width, h, extra, 0, PRO_TEXT);
+		return;
+	}
+	str_copy(buf, len, extra);
+	char *split = NULL;
+	int best = 0;
+	for (char *s = buf; *s; s++) {
+		if (*s != ' ')
+			continue;
+		*s = 0;
+		int left = gfx_text_width(&font_12x24, buf);
+		int right = gfx_text_width(&font_12x24, s + 1);
+		*s = ' ';
+		int widest = left > right ? left : right;
+		if (left && right && (!split || widest < best)) {
+			best = widest;
+			split = s;
+		}
+	}
+	if (!split) {
+		pro_text(&font_8x16, 8, y, width, h, buf, 0, PRO_TEXT);
+		return;
+	}
+	*split++ = 0;
+	const font_t *f = best <= width ? &font_12x24 : &font_8x16;
+	pro_text(f, 8, y, width, h / 2, buf, 0, PRO_TEXT);
+	pro_text(f, 8, y + h / 2, width, h / 2, split, 0, PRO_TEXT);
+}
+
+static void pro_identity(const ui_dual_t *d, const ui_dual_pane_t *p, const char *call,
+			 const char *first, color_t accent, char *buf, size_t len)
+{
+	int w = gfx_width() - 16, footer = gfx_height() - 89;
+	sbuf_t b;
+	sb_init(&b, buf, len);
+	sb_u32(&b, d->src, 1);
+	bool numeric = !strcmp(buf, call);
+	const char *person = numeric ? "DMR ID" : first && *first ? first : p->name;
+	int y = d->extra[0] ? 36 : 58;
+	pro_text(pro_title_font(call, w), 8, y, w, 44, call, 0, PRO_TEXT);
+	pro_text(pro_title_font(person, w), 8, y + 44, w, 40, person, 0, accent);
+	sb_init(&b, buf, len);
+	if (numeric)
+		sb_str(&b, p->name);
+	else {
+		sb_str(&b, "DMR ID ");
+		sb_u32(&b, d->src, 1);
+	}
+	pro_text(&font_12x24, 8, y + 86, w, 32, buf, 0, PRO_TEXT);
+	if (d->extra[0])
+		pro_location(d->extra, y + 120, footer - y - 120, buf, len);
+	gfx_hline(8, footer, w, PRO_LINE);
+	sb_init(&b, buf, len);
+	if (d->dst) {
+		sb_u32(&b, d->dst, 1);
+		size_t n = strlen(buf);
+		if (d->group && !strncmp(p->target, "TG ", 3) && !strncmp(p->target + 3, buf, n) &&
+		    p->target[3 + n] == ' ' && gfx_text_width(&font_8x16, p->target + 3) <= w - 80)
+			sb_str(&b, p->target + 3 + n);
+	} else
+		sb_str(&b, "--");
+	pro_pair(8, footer + 3, w, 28, d->group ? "Talkgroup" : "Private", buf, PRO_TEXT);
+	pro_pair(8, footer + 31, w, 28, "Slot / Color", p->detail, PRO_TEXT);
+	if (d->signal < 0 && d->signal != INT16_MIN) {
+		sb_init(&b, buf, len);
+		sb_i32(&b, d->signal);
+		sb_str(&b, " dBm");
+		pro_meter(8, footer + 68, w - 146, 11, d->signal, accent);
+		pro_text(&font_8x16, 8 + w - 146, footer + 59, 72, 28, buf, 1, PRO_TEXT);
+	}
+	sb_init(&b, buf, len);
+	sb_mmss(&b, d->seconds);
+	pro_text(&font_12x24, 8 + w - 70, footer + 59, 70, 28, buf, 1, PRO_TEXT);
+}
+
 static void __attribute__((noinline)) pro_card(const radio_view_t *v, const ui_state_t *s, bool tx)
 {
 	const ui_dual_t *d = &s->dual;
@@ -542,7 +643,8 @@ static void __attribute__((noinline)) pro_card(const radio_view_t *v, const ui_s
 	const ui_dual_pane_t *p = &d->pane[pane];
 	int w = gfx_width(), h = gfx_height();
 	bool big = h >= 280, mono = gfx_bpp() == 1;
-	int pad = big ? 12 : mono ? 1 : 5, x = pad + (big ? 11 : 4), width = w - 2 * x;
+	bool full = pro_full_card(s);
+	int pad = big ? 12 : mono ? 1 : 5, x = full ? 8 : pad + (big ? 11 : 4), width = w - 2 * x;
 	int height = big ? 218 : mono ? 62 : 106, y = (h - height) / 2;
 	int bars = pro_volume_height(s);
 	if (!d->on && !mono) {		// one channel: under the status strip
@@ -554,16 +656,22 @@ static void __attribute__((noinline)) pro_card(const radio_view_t *v, const ui_s
 		y = bars;
 	color_t accent = mono ? 1 : tx ? PRO_TX : d->live ? PRO_RX : PRO_BLUE;
 	color_t ink = mono ? 1 : PRO_TEXT, paper = mono ? 0 : PRO_BG;
-	if (pro_sharp(s))
+	if (full) {
+		gfx_fill(0, 0, w, h, accent);
+		gfx_fill(1, 34, w - 2, h - 35, PRO_PANEL);
+		y = 0;
+	} else if (pro_sharp(s))
 		pro_frame(pad, y, w - 2 * pad, height, accent);
 	else
 		pro_box(pad, y, w - 2 * pad, height, big ? 7 : 2, accent, mono ? 0 : PRO_PANEL);
-	int head = big ? 25 : mono ? 9 : 13;
-	gfx_fill(pad + 2, y + 2, w - 2 * pad - 4, head, accent);
-	const font_t *f = big ? &font_aa_8x16 : &font_5x8;
-	pro_text(big ? ui_layout.medium : f, x, y + 2, width - (big ? 55 : 32), head,
+	int head = full ? 34 : big ? 25 : mono ? 9 : 13;
+	int hy = full ? 0 : y + 2;
+	if (!full)
+		gfx_fill(pad + 2, hy, w - 2 * pad - 4, head, accent);
+	const font_t *f = full ? &font_8x16 : big ? &font_aa_8x16 : &font_5x8;
+	pro_text(full ? &font_12x24 : big ? ui_layout.medium : f, x, hy, width - (big ? 55 : 32), head,
 		 tx ? PRO_TX_WAITS(v) ? "WAITING" : "TRANSMITTING" : d->buddy ? "BUDDY" : d->live ? "RECEIVING" : "LAST CALL", -1, paper);
-	pro_text(f, w - x - 5 * f->w, y + 2, 5 * f->w, head, !d->on ? dual_mode_word(p) : pane ? "VFO B" : "VFO A", 1, paper);
+	pro_text(f, w - x - 5 * f->w, hy, 5 * f->w, head, !d->on ? dual_mode_word(p) : pane ? "VFO B" : "VFO A", 1, paper);
 	y += head + 3;
 	char value[48];
 #ifdef DM36_UI_LOW_STACK
@@ -579,8 +687,12 @@ static void __attribute__((noinline)) pro_card(const radio_view_t *v, const ui_s
 		*first++ = 0;
 	if (!name[0])
 		str_copy(name, sizeof value, dual_mode_word(p));
-	int title = big ? 40 : mono ? 9 : 18;
-		bool timer = (d->pro2 || d->duty) && tx && big && v->tot_s && !mono;
+	if (full && !tx && d->src && p->mode == RADIO_MODE_DMR) {
+		pro_identity(d, p, name, first, accent, value, sizeof value);
+		return;
+	}
+	int title = full ? 45 : big ? 40 : mono ? 9 : 18;
+	bool timer = (d->pro2 || d->duty) && tx && big && v->tot_s && !mono;
 	if (timer) {
 		unsigned used = v->tx_elapsed_ms / 1000u;
 		unsigned left = used < v->tot_s ? v->tot_s - used : 0;
@@ -591,14 +703,16 @@ static void __attribute__((noinline)) pro_card(const radio_view_t *v, const ui_s
 		sb_u32(&t, left, 1);
 		pro_text(&font_5x8, x + width - 34, y, 26, title, text, 0, ink);
 	}
-	pro_text(big ? ui_layout.large : mono ? f : &font_aa_8x16, x, y, width - (timer ? 43 : 0), title, name, 0, ink);
+	int span = width - (timer ? 43 : 0);
+	pro_text(full ? pro_title_font(name, span) : big ? ui_layout.large : mono ? f : &font_aa_8x16,
+		 x, y, span, title, name, 0, ink);
 	y += title;
-	int sub = big ? 24 : mono ? 8 : 12;
-	pro_text(big ? ui_layout.medium : mono ? f : &font_aa_6x12, x, y, width, sub,
+	int sub = full ? 34 : big ? 24 : mono ? 8 : 12;
+	pro_text(full ? &font_12x24 : big ? ui_layout.medium : mono ? f : &font_aa_6x12, x, y, width, sub,
 		 first && *first ? first : tx ? p->target : p->name, 0, accent);
 	y += sub;
 	if (!mono) {
-		int loc = big ? 20 : 9;
+		int loc = full ? 30 : big ? 20 : 9;
 		// The mode already appears in the single-channel header or dual-watch details.
 		if (tx && ui_tx_bar_shown(v) && !PRO_TX_WAITS(v) && !sending_data(v) && !v->aprs_tx)
 			ui_draw_mic_meter(x, y + 1, width, loc - 2, ink, PRO_LINE, PRO_RX, PRO_COL(warn, RGB565(255, 185, 45), warn), PRO_TX);
@@ -608,7 +722,7 @@ static void __attribute__((noinline)) pro_card(const radio_view_t *v, const ui_s
 		gfx_hline(x, y, width, PRO_LINE);
 		y += big ? 3 : 1;
 	}
-	int row = big ? 20 : mono ? 8 : 9;
+	int row = full ? (h - y - 1) / 5 : big ? 20 : mono ? 8 : 9;
 	sbuf_t b;
 	sb_init(&b, value, sizeof value);
 	if (!tx && d->src) {
@@ -670,6 +784,11 @@ static bool __attribute__((noinline)) pro_home(const radio_view_t *v, const ui_s
 	}
 	if (!big && (h < 120 || w < 160))
 		return false;
+	if (show && pro_full_card(s)) {
+		gfx_clear(PRO_BG);
+		pro_card(v, s, tx);
+		return true;
+	}
 	if (d->classic) {
 		if (!show || s->toast)
 			return false;
@@ -740,14 +859,14 @@ static bool pro_single(const radio_view_t *v, const ui_state_t *s)
 		return false;
 	pro_themed = !mono && ui_theme != UI_THEME_DARK;
 	gfx_clear(mono ? 0 : PRO_BG);
-	if (!mono) {
+	if (!mono && !pro_full_card(s)) {
 #if CONFIG_FIELD_THEMES
 		if (ui_field != NULL)
 			ui_field_backdrop(ui_layout.strip_h);
 #endif
 		ui_draw_top(v, s, NULL, NULL);
 	}
-	if (big) {	// room for the zone over the card and the hint row under it
+	if (big && !pro_full_card(s)) {	// room for the zone over the card and the hint row under it
 		const font_t *f = ui_layout.small;
 		int y = ui_layout.strip_h, room = (ui_layout.hint_y - y - 218) / 2;
 		pro_box(12, y + (room - f->h) / 2 - 2, w - 24, f->h + 4, 2, PRO_LINE, PRO_BAR);

@@ -1151,6 +1151,7 @@ beepReel: beepReel.c beep_names.awk $(UIDEPS) $(BEEP_DIR)/beep.c $(BEEP_DIR)/bee
 UI_GALLERY_COLORS ?= $(shell sed -n 's/^ *UI_GALLERY_COLORS: *"\([^"]*\)".*/\1/p' $(ROOT)/.github/workflows/ui-gallery.yml)
 
 # W2WFP: the simulator with P25, P25 trunking and NXDN, for the DM-32UV's modes
+uiSimMm: UIFLAGS += -DUI_FULL_CALLER=1
 uiSimMm: uiSim.c $(UIDEPS) $(CJK)
 	$(CC) $(UIFLAGS) $(UI_LANG_FLAG) -DCONFIG_SATELLITE_TLE=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_W2_STYLES=1 -DCONFIG_FIELD_THEMES=1 $(SIM_FLAGS) -o $@ uiSim.c $(UIAPP) $(CJK) -lz
 

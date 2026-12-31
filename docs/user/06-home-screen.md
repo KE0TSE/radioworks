@@ -14,6 +14,9 @@ On a compatible color screen, select a tactical theme in Settings > Display. Ope
 and cycle Home style to Modern Pro 2.0. The filled A or B badge shows which side you selected.
 The channel and frequency text has a solid background, including on camouflage themes.
 When a caller card opens it replaces the two panes until the card closes.
+On displays with full-screen cards, single and dual watch use the same layout.
+Incoming DMR calls show the call sign, name, radio ID and location when available.
+During transmit, the card shows the channel, frequency, power and elapsed time.
 
 ## Regions, top to bottom
 

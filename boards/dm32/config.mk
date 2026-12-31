@@ -11,6 +11,9 @@
 # The 240x320 panel at full resolution in 16 colors (display_dm32.c, board.mk). The 16x32 font is the large class's
 # channel name; text is anti-aliased, and lists and labels are one size up (9x18)
 CONFIG_FONT_XL ?= y
+# Fill the visible portrait area with voice caller cards.
+FULL_CALLER ?= 1
+MCU_DEFS += -DUI_FULL_CALLER=$(FULL_CALLER)
 CONFIG_FONT_AA ?= y
 # FONT_BIG needs FONT_AA: off with it
 CONFIG_FONT_BIG ?= $(CONFIG_FONT_AA)

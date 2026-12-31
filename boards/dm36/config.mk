@@ -12,6 +12,7 @@ CONFIG_SATELLITE_TLE ?= n
 TCP_CONNS ?= 2
 # KE0TSE: the RF chip's noise reaches the speaker amplifier in digital receive (hardware-dm36.md 9.7)
 CONFIG_HISS_MUTE ?= $(CONFIG_DMR)
+FULL_CALLER := 0
 include boards/dm32/config.mk
 # No GPS leaves room for French, which the shared settings leave out
 MAXIMAL_SKIP := $(filter-out LANG_FR LANG_DEFAULT_FR,$(MAXIMAL_SKIP))
