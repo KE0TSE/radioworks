@@ -34,10 +34,13 @@ def check(geometry, theme, output):
                     "--out", str(output)], check=True, stdout=subprocess.DEVNULL)
     pixel = pixel_reader(output.read_bytes())
     tall = "x320" in geometry
-    x, y = (6, 23) if tall else (2, 13)
+    x, y = (0, 23) if tall else (2, 13)
     edge = pixel(x, y + 6)
     assert edge == pixel(x + 12, y), (geometry, theme, "corner")
     assert edge != pixel(x + 1, y + 6), (geometry, theme, "border width")
+    if tall:	# the boxes reach both edges of the visible screen, on every row between their corners
+        right = (220 if "i" in geometry else 240) - 1
+        assert all(pixel(i, y + 40) == edge for i in (0, right)), (geometry, theme, "full width")
     # The entire header rule stays one color even on camouflage themes.
     rule = y + (24 if tall else 15)
     assert all(pixel(i, rule) == pixel(16, rule) for i in range(16, 138)), (geometry, theme, "rule")

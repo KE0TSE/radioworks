@@ -32,6 +32,16 @@ static bool pro_sharp(const ui_state_t *s)
 #endif
 }
 
+// A tactical theme on a big screen: the boxes reach both edges, and the text takes the room
+static bool pro_wide(void)
+{
+#if CONFIG_FIELD_THEMES
+	return ui_field != NULL && gfx_width() >= 220 && gfx_height() >= 280;
+#else
+	return false;
+#endif
+}
+
 // Single-pixel, stepped corners. Keep both vertical strokes the same
 // weight even where the opposite corner is cut.
 static void pro_frame(int x, int y, int w, int h, color_t edge)
@@ -282,7 +292,7 @@ static void duty_pane(const ui_state_t *s, int i, int y, int h, bool dim, bool t
 	int w = gfx_width();
 	bool sel = s->dual.sel == i;
 	const font_t *f = ui_layout.small;
-	int margin = 4, x = 10, end = w - 10, row = 20;
+	int margin = pro_wide() ? 0 : 4, x = margin + 6, end = w - x, row = 20;
 	color_t ink = dim ? PRO_LINE : PRO_TEXT, blue = dim ? PRO_LINE : PRO_BLUE, soft = dim ? PRO_LINE : PRO_SOFT;
 	color_t edge = dim ? PRO_LINE : tx ? PRO_TX : p->rx ? PRO_RX : sel ? PRO_BLUE : PRO_LINE;
 	pro_box(margin, y, w - 2 * margin, h, 2, edge, DUTY_PANEL);
@@ -376,7 +386,8 @@ static void pro_pane(const ui_state_t *s, int i, int y, int h, bool dim, bool tx
 	const ui_dual_pane_t *p = &s->dual.pane[i];
 	int w = gfx_width();
 	bool big = gfx_height() >= 280, sel = s->dual.sel == i;
-	int margin = big ? 6 : 2, x = big ? 12 : 6, end = w - x;
+	bool wide = pro_wide();
+	int margin = wide ? 0 : big ? 6 : 2, x = wide ? 7 : big ? 12 : 6, end = w - x;
 	const font_t *f = big ? ui_layout.small : &font_5x8;
 	int row = big ? 20 : 8;
 	int title = big ? row : h >= 36 ? 12 : row;
@@ -413,9 +424,12 @@ static void pro_pane(const ui_state_t *s, int i, int y, int h, bool dim, bool tx
 		pro_text(&font_aa_6x12, cx - 18, cy - 7, 36, 14, db, 0, ink);
 		pro_text(f, x + tag + 5, top, 50, row, dual_mode_word(p), -1, blue);
 		pro_text(f, x + tag + 55, top, end - x - tag - 110, row, ui_power_name(p->power, p->tx_hz), 1, ink);
-		pro_text(ui_layout.large, x, top + row, end - x - 54, h - 66, buf, -1, ink);
+		pro_text(ui_layout.large, x, top + row, end - x - 54, wide ? h - 70 : h - 66, buf, -1, ink);
 		pro_freq(buf, sizeof buf, "", p->rx_hz);
-		pro_text(f, x, y + h - 42, end - x - 54, row, buf, -1, ink);
+		if (wide)
+			pro_text(ui_layout.large, x, y + h - 46, end - x - 54, 24, buf, -1, ink);
+		else
+			pro_text(f, x, y + h - 42, end - x - 54, row, buf, -1, ink);
 		pro_row_text(p, buf, sizeof buf);
 		pro_text(f, x, y + h - row - 2, end - x, row, buf, -1, dim ? PRO_LINE : PRO_SOFT);
 		return;
@@ -461,13 +475,14 @@ static void pro_pane(const ui_state_t *s, int i, int y, int h, bool dim, bool tx
 
 static void pro_history(const ui_state_t *s, int y, int bottom, bool dim)
 {
-	int w = gfx_width(), left = 6;
+	bool wide = pro_wide();
+	int w = gfx_width(), left = wide ? 0 : 6, edge = wide ? 0 : 2;	// edge: the box's own, on a tactical theme
 	bool big = bottom - y >= 70;
-	const font_t *f = big ? &font_aa_8x16 : &font_5x8;
+	const font_t *f = wide && big ? ui_layout.small : big ? &font_aa_8x16 : &font_5x8;
 	color_t ink = dim ? PRO_LINE : PRO_TEXT;
 	if (big) {
 		gfx_fill(left, y, w - 2 * left, 18, PRO_BAR);
-		pro_text(f, 12, y, w - 24, 18, "LAST HEARD", -1, ink);
+		pro_text(f, wide ? 7 : 12, y, w - 24, 18, "LAST HEARD", -1, ink);
 		y += 18;
 	}
 	const ui_dual_t *d = &s->dual;
@@ -476,10 +491,10 @@ static void pro_history(const ui_state_t *s, int y, int bottom, bool dim)
 		return;
 #if CONFIG_FIELD_THEMES
 	if (d->calls && pro_sharp(s))
-		gfx_fill(2, y, w - 4, bottom - y, PRO_PANEL);
+		gfx_fill(edge, y, w - 2 * edge, bottom - y, PRO_PANEL);
 	if (!d->calls && pro_sharp(s)) {
 		int height = bottom - y;
-		pro_frame(2, y, w - 4, height, PRO_LINE);
+		pro_frame(edge, y, w - 2 * edge, height, PRO_LINE);
 		pro_text(f, left, y, w - left * 2, height, TR(EMPTY_NO_CALLS_HEARD, "No calls heard yet"), 0, PRO_SOFT);
 		return;
 	}
@@ -493,9 +508,10 @@ static void pro_history(const ui_state_t *s, int y, int bottom, bool dim)
 		gfx_fill(left, y, w - left * 2, row, PRO_PANEL);
 		if (row > f->h)
 			gfx_hline(left, y + row - 1, w - left * 2, PRO_LINE);
-		gfx_fill(left + 2, y + (row - f->h) / 2, tw, f->h, dim ? PRO_LINE : PRO_BLUE);
-		pro_text(f, left + 2, y, tw, row, d->hist[i].pane ? "B" : "A", 0, PRO_BG);
-		int x = left + tw + 7, end = w - left - 3;
+		int tx = wide ? 6 : left + 2;
+		gfx_fill(tx, y + (row - f->h) / 2, tw, f->h, dim ? PRO_LINE : PRO_BLUE);
+		pro_text(f, tx, y, tw, row, d->hist[i].pane ? "B" : "A", 0, PRO_BG);
+		int x = tx + tw + 5, end = wide ? w - 6 : w - left - 3;
 		char age[16];
 		sbuf_t b;
 		sb_init(&b, age, sizeof age);

@@ -18,6 +18,9 @@ On displays with full-screen cards, single and dual watch use the same layout.
 Incoming DMR calls show the call sign, name, radio ID and location when available.
 During transmit, the card shows the channel, frequency, power and elapsed time.
 
+On the DM-32UV and DM-36UV, the dual watch boxes fill the width of the visible screen with a tactical theme, and the
+frequency and the last heard list use larger text.
+
 ## Regions, top to bottom
 
 | Region | Shows |
