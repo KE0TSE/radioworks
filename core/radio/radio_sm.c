@@ -650,6 +650,7 @@ static void kv_load(radio_sm_t *sm, uint32_t now_ms)
 		sm->w2_fm_amp = w.nxdn_fm_amp;
 #if CONFIG_MDC
 		sm->mdc_id_global = sm->mdc_id = w.mdc_id;	// W2WFP: the radio's MDC unit ID (mdc1200.md 3); a zone's own after ident_apply
+		sm->mdc_mode_all = w.mdc_mode;	// KE0TSE: for channels without a mode of their own
 		sm->mdc_sidetone = w.mdc_sidetone;	// W2WFP: the sidetone after a release burst (mdc1200.md 2)
 #endif
 #if CONFIG_PAGER
@@ -13290,12 +13291,14 @@ static void mdc_load(radio_sm_t *sm)
 	static uint16_t ch_seen;
 	static uint8_t serial_seen = 0xFF;
 	uint8_t serial = codeplug_kv_serial();
+	static uint8_t all_seen;
 	uint16_t n = sm->view.channel_number;
-	if (n == ch_seen && serial == serial_seen) {
+	if (n == ch_seen && serial == serial_seen && sm->mdc_mode_all == all_seen) {
 		return;
 	}
 	ch_seen = n;
 	serial_seen = serial;
+	all_seen = sm->mdc_mode_all;
 	sm->mdc_mode = 0;
 	sm->view.mdc_own = 0;
 	if (n == 0 || sm->view.ch.mode != RADIO_MODE_FM) {
@@ -13305,6 +13308,9 @@ static void mdc_load(radio_sm_t *sm)
 	// The pager's lesson: the answer is the length left from the offset, not 1 (see pager_load above)
 	if (codeplug_kv_get_at(CODEPLUG_KEY_W2_MDC, (uint16_t)(n - 1u), &b, 1) > 0) {
 		sm->mdc_mode = (uint8_t)(b & 0x03u);
+	}
+	if (sm->mdc_mode == 0) {
+		sm->mdc_mode = sm->mdc_mode_all;
 	}
 	// What a burst from here carries, for the transmit screen: the radio's one ID (mdc1200.md 3, 6). None while the
 	// channel's setting is off, as no burst goes out then
