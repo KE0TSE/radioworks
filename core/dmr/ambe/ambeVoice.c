@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2027 Joseph Bay, MM ComTech (KE0TSE)
 // DMR voice glue: call stack frames <-> FEC <-> vocoder <-> PCM blocks (ambeVoice.h)
 #include "dmr/ambe/ambeVoice.h"
 #include "dmr/ambe/ambeFec.h"
@@ -350,12 +351,70 @@ static void conceal(int16_t *spk)
 	}
 }
 
+#if CONFIG_W2_AUDIO
+// MM Voice on the AMBE path only. All state belongs to the audio callback.
+// Keep two bits of headroom through the filter, then combine the requested gain
+// and the peak ceiling so the mic never clips at an intermediate gain stage.
+typedef struct {
+	int32_t dc_q8;
+	int32_t history[4];
+	int32_t gain_q8;
+} clarity_t;
+
+static clarity_t clear_tx, clear_rx;
+
+static void clarity(clarity_t *s, const int16_t *in, int16_t *out, uint16_t gain, bool mic)
+{
+	int32_t peak = 0;
+	for (int i = 0; i < AUDIO_BLOCK_SAMPLES; i++) {
+		// Remove rumble with a single pole at about 170 Hz TX or 82 Hz RX.
+		int32_t hp = (int32_t)in[i] * 256 - s->dc_q8;
+		s->dc_q8 += hp >> (mic ? 3 : 4);
+		int32_t x = hp >> 8;
+		int32_t *h = s->history;
+		// Symmetric FIR centered on 2 kHz. Unity at DC and Nyquist,
+		// +2.76 dB at the peak, with two samples of group delay.
+		int32_t y = h[2] + ((2 * h[2] - x - h[0]) * 3 >> 5);
+		h[0] = h[1];
+		h[1] = h[2];
+		h[2] = h[3];
+		h[3] = x;
+		y = (y + 2) >> 2;
+		out[i] = (int16_t)y;
+		int32_t mag = y < 0 ? -y : y;
+		if (mag > peak) {
+			peak = mag;
+		}
+	}
+	// Limit using the current 20 ms block, no extra buffering. Reduce
+	// immediately, recover smoothly over roughly 160 ms. Never boost quiet
+	// blocks above the user's requested gain.
+	int32_t target = gain;
+	if (peak * target > 29000 * 64) {
+		target = (29000 * 64) / peak;
+	}
+	int32_t start = s->gain_q8;
+	if (!start || start > target) {
+		start = target;
+	}
+	int32_t end = start + (target - start + 7) / 8;
+	for (int i = 0; i < AUDIO_BLOCK_SAMPLES; i++) {
+		int32_t g = start + (end - start) * (i + 1) / AUDIO_BLOCK_SAMPLES;
+		out[i] = (int16_t)((out[i] * g + 32) >> 6);
+	}
+	s->gain_q8 = end;
+}
+#endif
+
 static void rx_block(int16_t *spk)
 {
 	uint8_t seq = LOAD(rx_seq);
 	if (seq != cb_rx_seq) {
 		// a new call. The speaker route is off after an end or ambeVoiceStop(); re-send it in any case
 		cb_rx_seq = seq;
+#if CONFIG_W2_AUDIO
+		clear_rx = (clarity_t){ 0 };
+#endif
 		cb_speaker = false;
 		cb_rx_live = true;
 		cb_rx_playing = false;
@@ -513,6 +572,9 @@ static void tx_block(const int16_t *mic)
 	}
 	if (seq != cb_tx_seq) {
 		cb_tx_seq = seq;
+#if CONFIG_W2_AUDIO
+		clear_tx = (clarity_t){ 0 };
+#endif
 		stats.tx_mic_level_db = stats.tx_mic_spread_db = stats.tx_mic_zc = stats.tx_mic_blocks = 0;
 		if (voc_ok()) {
 			voc->reset();	// fresh encoder: the first frame of a transmission
@@ -564,25 +626,40 @@ static void tx_block(const int16_t *mic)
 	}
 	uint8_t bits[VOCODER_BITS];
 	static int16_t scaled[AUDIO_BLOCK_SAMPLES];	// the audio callback only (off its stack)
-	if (LOAD(test_signal)) {
+	bool testing = LOAD(test_signal);
+	if (testing) {
 		test_block(scaled);
 		mic = scaled;
 	}
 	uint16_t g = LOAD(mic_gain_q8);
-	if (g != 256) {
-		for (int i = 0; i < AUDIO_BLOCK_SAMPLES; i++) {
-			int32_t v = ((int32_t)mic[i] * g) / 256;
-			scaled[i] = (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
-		}
+#if CONFIG_W2_AUDIO
+	if (voice_audio_eq_style(true) == VOICE_EQ_MM && !testing
+#if CONFIG_SIG_TONES
+	    && !tone_active && !tone_mute
+#endif
+	) {
+		clarity(&clear_tx, mic, scaled, g, true);
 		mic = scaled;
-	}
-	// W2WFP: the microphone's EQ style (w2wfp.md 36)
-	if (voice_audio_eq_style(true) != VOICE_EQ_FLAT) {
-		if (mic != scaled) {
-			memcpy(scaled, mic, sizeof scaled);
+	} else {
+		clear_tx = (clarity_t){ 0 };
+#else
+	{
+#endif
+		if (g != 256) {
+			for (int i = 0; i < AUDIO_BLOCK_SAMPLES; i++) {
+				int32_t v = ((int32_t)mic[i] * g) / 256;
+				scaled[i] = (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
+			}
 			mic = scaled;
 		}
-		voice_audio_tx(scaled, AUDIO_BLOCK_SAMPLES);
+		// W2WFP: the microphone's EQ style (w2wfp.md 36)
+		if (voice_audio_eq_style(true) != VOICE_EQ_FLAT) {
+			if (mic != scaled) {
+				memcpy(scaled, mic, sizeof scaled);
+				mic = scaled;
+			}
+			voice_audio_tx(scaled, AUDIO_BLOCK_SAMPLES);
+		}
 	}
 #if CONFIG_SIG_TONES
 	// The tone's last block: tone_active stays set until its frame is queued and tone_last_* published below, so
@@ -636,7 +713,16 @@ void ambeVoiceAudioBlock(const int16_t *mic, int16_t *spk, void *ctx)
 	// DMR is simplex: TX first (a fresh transmission resets the vocoder), then RX playback (silent while transmitting)
 	tx_block(mic);
 	rx_block(spk);
-	voice_audio_rx(spk, AUDIO_BLOCK_SAMPLES);
+#if CONFIG_W2_AUDIO
+	if (voice_audio_eq_style(false) == VOICE_EQ_MM && voice_audio_gate_open() && cb_rx_playing && !cb_tx_on) {
+		clarity(&clear_rx, spk, spk, 256, false);
+	} else {
+		clear_rx = (clarity_t){ 0 };
+#else
+	{
+#endif
+		voice_audio_rx(spk, AUDIO_BLOCK_SAMPLES);
+	}
 #if CONFIG_PAGER
 	if (pager_on()) {
 		pager_audio(spk, AUDIO_BLOCK_SAMPLES);	// W2WFP: a page heard on this channel (docs/spec/paging.md 2)

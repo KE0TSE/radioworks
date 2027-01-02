@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2027 Joseph Bay, MM ComTech (KE0TSE)
 // The list screens and the screen table (information-architecture.md 4, 6, 8): the Hub with its six destinations,
 // actions on a station, Contacts, Messages, Recent, Channels, Tools, Settings grouped by intent, the talk target
 // picker, information pages and the one confirmation (factory reset, P7).
@@ -6901,10 +6902,10 @@ static const tr_id_t n_mic_sens[] = { TRN(AUDIO_VALUE_LOW, "Low"), TRN(AUDIO_VAL
 	TRN(AUDIO_VALUE_HIGH, "High") };
 #if CONFIG_W2_AUDIO
 static const int16_t v_eq[] = { VOICE_EQ_FLAT, VOICE_EQ_CLEAR, VOICE_EQ_BRIGHT, VOICE_EQ_BASS, VOICE_EQ_WARM,
-	VOICE_EQ_LOW_CUT };
+	VOICE_EQ_LOW_CUT, VOICE_EQ_MM };
 static const tr_id_t n_eq[] = { TRN(AUDIO_EQ_FLAT, "Flat"), TRN(AUDIO_EQ_CLEAR_VOICE, "Clear voice"),
 	TRN(AUDIO_EQ_BRIGHT, "Bright"), TRN(AUDIO_EQ_BASS_BOOST, "Bass boost"), TRN(AUDIO_EQ_WARM, "Warm"),
-	TRN(AUDIO_EQ_LOW_CUT, "Low cut") };
+	TRN(AUDIO_EQ_LOW_CUT, "Low cut"), TRX(AUDIO_EQ_MM_VOICE, "MM Voice") };
 static const int16_t v_rx_sens[] = { RX_SENS_NORMAL, RX_SENS_MEDIUM, RX_SENS_LOW, RX_SENS_LOCAL };
 static const tr_id_t n_rx_sens[] = { TRN(AUDIO_VALUE_NORMAL, "Normal"), TRN(AUDIO_VALUE_MEDIUM, "Medium"),
 	TRN(AUDIO_VALUE_LOW, "Low"), TRN(AUDIO_VALUE_LOCAL, "Local") };
