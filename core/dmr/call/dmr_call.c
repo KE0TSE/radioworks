@@ -690,7 +690,7 @@ static void rx_lc(const uint8_t lc[DMR_LC_BYTES], const dmr_burst_t *b, bool lat
 }
 
 // The listen rules changed with the RF unchanged (a scan stop on another channel of the same frequency, color code and
-// slot, a new talk target): a call being heard as not ours may be ours now. A call already playing keeps playing
+// slot, a new talk target): a call being heard as not ours may be ours now. rx_revalidate stops a call excluded by the new rules
 static void rx_recheck(uint32_t now)
 {
 	dmr_lc_t l;
@@ -1965,7 +1965,8 @@ void dmr_call_configure(const dmr_call_config_t *cfg)
 	// With both slots heard before and after (an Auto timeslot, docs/spec/w2wfp.md 39), a new timeslot changes only
 	// the slot we transmit on: the call being heard and the reply window stay
 	bool ts_change = cfg->ts != s.cfg.ts && !(s.configured && cfg->listen.both_ts && s.cfg.listen.both_ts);
-	bool rf_change = !s.configured || cfg->cc != s.cfg.cc || ts_change || cfg->rmo != s.cfg.rmo ||
+	bool moved = cfg->memory && s.cfg.memory && cfg->memory != s.cfg.memory;
+	bool rf_change = !s.configured || moved || cfg->cc != s.cfg.cc || ts_change || cfg->rmo != s.cfg.rmo ||
 			 cfg->access != s.cfg.access ||
 			 cfg->own_id != s.cfg.own_id || cfg->sfr_user != s.cfg.sfr_user || cfg->tx_sync != s.cfg.tx_sync ||
 			 cfg->rx_sync != s.cfg.rx_sync || cfg->sfr_rx != s.cfg.sfr_rx || cfg->cc2 != s.cfg.cc2 ||
@@ -1975,6 +1976,11 @@ void dmr_call_configure(const dmr_call_config_t *cfg)
 	bool filter_change = cfg->listen.any_cc != s.cfg.listen.any_cc || cfg->listen.both_ts != s.cfg.listen.both_ts;
 	bool target_change = !same_target(cfg->talk_target, s.cfg.talk_target);
 
+	if (moved) {
+		// Drop queued bursts from the old channel without resetting the live producer.
+		uint8_t head = __atomic_load_n(&evq_head, __ATOMIC_ACQUIRE);
+		__atomic_store_n(&evq_tail, head, __ATOMIC_RELEASE);
+	}
 	if (rf_change && s.configured) {
 		if (s.data_active && s.modem)
 			data_end(DMR_TX_ERR_REJECTED);

@@ -1967,11 +1967,15 @@ static void test_rx_recheck_on_configure(void)
 	}
 	CHECK(sink_log.frames == 18 && sink_log.begins == 1);
 
-	// Back to a target that doesn't take it: the call keeps playing (no cut mid-over)
+	// When the target excludes this call, audio stops immediately and no reply window opens.
 	c.talk_target.id = TG_TALK;
 	dmr_call_configure(&c);
 	dmr_call_poll(now);
-	CHECK(V()->phase == DMR_CALL_PHASE_RX_VOICE && sink_log.ends == 0);
+	CHECK(V()->phase == DMR_CALL_PHASE_RX_BUSY && sink_log.ends == 1);
+	CHECK(!V()->reply_active);
+	rx_voice(0, 1, 0, DMR_SYNC_MS, &frame, NULL, false);
+	run_ms(60);
+	CHECK(sink_log.frames == 18 && sink_log.ends == 1);
 
 	// A color code change is a new channel: the call ends, nothing is rechecked
 	setup(&c);
@@ -1981,6 +1985,32 @@ static void test_rx_recheck_on_configure(void)
 	dmr_call_configure(&c);
 	dmr_call_poll(now);
 	CHECK(V()->phase != DMR_CALL_PHASE_RX_VOICE && sink_log.begins == 0);
+}
+
+// Two conventional memories can have identical RF and group settings. Even queued headers
+// from the first must not reopen the old call on the second.
+static void test_rx_memory_change(void)
+{
+	dmr_call_config_t c = base_cfg();
+	uint8_t lc[9];
+	unsigned frame = 1;
+	c.memory = 1;
+	c.reply_window_s = 4;
+	setup(&c);
+	mk_lc(lc, 0, TG_TALK, 9997030);
+	rx_call(lc, 1, true, 0, 1, false, &frame);
+	CHECK(V()->phase == DMR_CALL_PHASE_RX_VOICE && sink_log.begins == 1);
+	dmr_call_configure(&c);
+	dmr_call_poll(now);
+	CHECK(sink_log.ends == 0 && V()->phase == DMR_CALL_PHASE_RX_VOICE);
+	rx_header(lc, 1, 0, DMR_SYNC_MS, false);
+	c.memory = 2;
+	dmr_call_configure(&c);
+	dmr_call_poll(now);
+	CHECK(sink_log.ends == 1 && sink_log.begins == 1);
+	CHECK(!V()->reply_active && V()->phase == DMR_CALL_PHASE_IDLE);
+	rx_call(lc, 1, true, 0, 1, false, &frame);
+	CHECK(V()->phase == DMR_CALL_PHASE_RX_VOICE && sink_log.begins == 2);
 }
 
 static void test_rx_filters(void)
@@ -3521,6 +3551,7 @@ int main(void)
 	test_rx_call();
 	test_rx_filters();
 	test_rx_recheck_on_configure();
+	test_rx_memory_change();
 	test_rx_no_call_after_terminator();
 	test_slot_change_keeps_modem();
 	test_rx_group_callback();
