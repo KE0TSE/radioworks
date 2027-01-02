@@ -232,8 +232,10 @@ def test_tle_validation():
         check(False, "malformed epoch rejected")
     except tle.SatelliteTleError:
         check(True, "malformed epoch rejected")
-    stale_record = make_record(12345, day=1)
-    stale = tle.validate_record(stale_record)
+    # January 1 is still fresh early in the year. Check both sides of the age limit using the same epoch.
+    cutoff = result["epoch"] + dt.timedelta(days=tle.DEFAULT_MAX_AGE_DAYS)
+    check(not tle.validate_record(record, now=cutoff)["stale"], "TLE at the age limit remains valid")
+    stale = tle.validate_record(record, now=cutoff + dt.timedelta(days=1))
     check(stale["stale"], "old TLE is reported stale")
     try:
         tle.validate_record(record, max_age_days=0)
