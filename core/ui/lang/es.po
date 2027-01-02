@@ -6238,6 +6238,11 @@ msgid "{Phase 2 call skipped|Phase 2 skipped}"
 msgstr "{Llamada Fase 2 omitida|Fase 2 omitida}"
 
 #: core/ui/ui_screens.c
+msgctxt "HOME_STATE_P25T_PATCH"
+msgid "Patch"
+msgstr "Parche"
+
+#: core/ui/ui_screens.c
 msgctxt "HOME_STATE_P25T_CONTROL"
 msgid "Control channel"
 msgstr "Canal de control"

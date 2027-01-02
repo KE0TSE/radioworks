@@ -6240,6 +6240,11 @@ msgid "{Phase 2 call skipped|Phase 2 skipped}"
 msgstr "{跳过 Phase 2 呼叫|跳过 Phase 2}"
 
 #: core/ui/ui_screens.c
+msgctxt "HOME_STATE_P25T_PATCH"
+msgid "Patch"
+msgstr "Patch"
+
+#: core/ui/ui_screens.c
 msgctxt "HOME_STATE_P25T_CONTROL"
 msgid "Control channel"
 msgstr "等待呼叫"

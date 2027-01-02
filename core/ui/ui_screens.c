@@ -1608,6 +1608,12 @@ static uint8_t p25t_state(const radio_view_t *v, sbuf_t *b)
 		sb_str(b, TR(HOME_STATE_P25T_PHASE2, TEXT_ALT_OPEN "Phase 2 call skipped" TEXT_ALT_NEXT "Phase 2 skipped"
 			      TEXT_ALT_CLOSE));
 		lvl = 3;
+	} else if (v->p25.trunk == RADIO_P25_TRUNK_CONTROL && v->p25.patch) {
+		// Dispatch has our talk group in a patch (a system that only listens says it in place of "RX only")
+		sb_str(b, "TG ");
+		sb_u32(b, v->p25.talk, 1);
+		sb_str(b, " ");
+		sb_str(b, TR(HOME_STATE_P25T_PATCH, "Patch"));
 	} else if (v->p25.trunk == RADIO_P25_TRUNK_CONTROL && txs && v->p25.treg != P25_REG_NO_TX) {
 		sb_str(b, "TG ");
 		sb_u32(b, v->p25.talk, 1);
@@ -1621,7 +1627,9 @@ static uint8_t p25t_state(const radio_view_t *v, sbuf_t *b)
 		sb_str(b, "TG ");
 		sb_u32(b, v->p25.talk, 1);
 	} else {
-		sb_str(b, TR(HOME_STATE_P25T_FOLLOW, "Following"));
+		// A call of the patch our talk group is in
+		bool patched = v->p25.patch && !(v->p25.flags & RADIO_P25_UNIT) && v->p25.dst == v->p25.patch;
+		sb_str(b, patched ? TR(HOME_STATE_P25T_PATCH, "Patch") : TR(HOME_STATE_P25T_FOLLOW, "Following"));
 		sb_str(b, (v->p25.flags & RADIO_P25_UNIT) != 0 ? " ID " : " TG ");
 		sb_u32(b, v->p25.dst, 1);
 	}

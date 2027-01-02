@@ -539,6 +539,8 @@ static void trunk_params(p25_trunk_t *t, const p25_trunk_cfg_t *l, bool tx, bool
 		c->flags |= P25_FOLLOW_TX;
 	if (l->sys.options & P25_TSYS_NO_REG)
 		c->flags |= P25_FOLLOW_NO_REG;
+	if (l->sys.options & P25_TSYS_NO_PATCH)
+		c->flags |= P25_FOLLOW_NO_PATCH;
 	c->ncc = l->ctl_count;
 	for (uint8_t i = 0; i < l->ctl_count; i++)
 		t->cc[i] = (p25_follow_cc_t){ .hz = l->ctl[i].rx_hz, .tx_hz = l->ctl[i].tx_hz, .chan = l->ctl[i].chan,
@@ -1309,6 +1311,7 @@ bool radio_p25_poll(radio_p25_view_t *v)
 		n.treq = tview.v.req;
 		n.tsys_ok = tview.v.sys_ok;
 		n.twhy = twhy;
+		n.patch = p25_follow_patch(&mem->trunk.f);
 		// Grants and updates of a Phase 2 call repeat while it lasts: the notice stays that long, then a moment. Not
 		// the view's last refusal: another wanted call refused for another reason would make the notice flicker
 		if (n.trunk == RADIO_P25_TRUNK_CONTROL &&

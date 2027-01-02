@@ -700,7 +700,7 @@ static void regroup(p25_follow_t *f, const uint8_t *b, const p25_tsbk_t *m, uint
 	uint16_t sg;
 	uint8_t opts = 0;
 
-	if (!member || m->prot || f->view.unverified)
+	if (!member || m->prot || f->view.unverified || (f->cfg->flags & P25_FOLLOW_NO_PATCH))
 		return;
 	if (m->mfid == 0xA4 && m->opcode == 0x30) {
 		opts = b[2];
@@ -724,7 +724,8 @@ static void regroup(p25_follow_t *f, const uint8_t *b, const p25_tsbk_t *m, uint
 		sg = group_word(b + 2);
 		if (!sg)
 			return;
-		bool match = false;
+		// Our own group can be the one the others were added to: its calls are then granted as the patch's
+		bool match = m->opcode == 0 && sg == member;
 
 		for (unsigned i = 4; i <= 8; i += 2) {
 			uint16_t id = group_word(b + i);
@@ -870,7 +871,7 @@ static void on_block(p25_follow_t *f, const uint8_t blk[P25_TSBK_BYTES], uint16_
 
 		count(&f->view.grants);
 		// An ordinary member grant ends a two-way patch, but not simulselect.
-		if (f->supergroup && !(f->regroup_opts & 0x80) && !g->unit && !f->view.unverified &&
+		if (f->supergroup && f->supergroup != c->talk_group && !(f->regroup_opts & 0x80) && !g->unit && !f->view.unverified &&
 		    (g->tg == c->talk_group || (g->ch2 && g->tg2 == c->talk_group)))
 			regroup_clear(f);
 		// While we ask for a channel, nothing else is followed
@@ -1062,6 +1063,11 @@ void p25_follow_unit(p25_follow_t *f, const p25_rx_unit_t *u, uint32_t now)
 		break;
 	}
 	view_end(f);
+}
+
+uint16_t p25_follow_patch(const p25_follow_t *f)
+{
+	return f->view.state == P25_FOLLOW_OFF ? 0 : f->supergroup;
 }
 
 uint16_t p25_follow_alias(const p25_follow_t *f)

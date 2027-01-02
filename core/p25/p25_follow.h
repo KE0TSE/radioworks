@@ -47,6 +47,7 @@
 #define P25_FOLLOW_BAD_CRC	0x40	// the channel's Accept invalid CRC: a block that fails its CRC is taken when the
 					// same block failed lately, and the transmit side waits while the last one taken
 					// failed (view.unverified)
+#define P25_FOLLOW_NO_PATCH	0x80	// calls of a patch (supergroup) that has talk_group in it are not followed
 
 // Access timers, ms (docs/spec/p25-trunking.md 5)
 #define P25_ACC_SITE_MS		2000	// system verified, site's identity not heard yet: register anyway
@@ -252,6 +253,8 @@ void p25_follow_begin(p25_follow_t *f, const p25_follow_cfg_t *cfg, const p25_fo
 void p25_follow_end(p25_follow_t *f);
 // The receiver is on the frequency of the last tune
 void p25_follow_retuned(p25_follow_t *f, uint32_t now);
+// The patch (supergroup) talk_group is in now, 0 none
+uint16_t p25_follow_patch(const p25_follow_t *f);
 // An additional group accepted on a member grant during simulselect.
 uint16_t p25_follow_alias(const p25_follow_t *f);
 // A unit the receiver took (p25_engine_hooks_t.rx_unit), and a call's fields (rx_call)

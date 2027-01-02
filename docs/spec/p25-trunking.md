@@ -188,6 +188,10 @@ PTT still requests the selected talkgroup. That matches an MFID `0xA4` patch (AA
 A matching deletion, cancellation, replacement, new hunt, system change or 20 seconds without a refresh on
 control ends membership. Time on voice does not count. An ordinary grant for the member ends a two-way patch.
 For one-way simulselect that grant still admits the learned supergroup in the header and link control.
+An MFID `0x90` add whose supergroup is the selected talkgroup counts too: that group's calls are then granted with the MFID `0x90` forms.
+With the system's **Follow patches** off (`P25_FOLLOW_NO_PATCH`) no membership is learned. `p25_follow_patch` is the
+supergroup while the talkgroup is in one: Home's line reads "TG 101 Patch" on the control channel and "Patch TG 258"
+on a call of the patch.
 An unrelated group in link control sends the radio back to control. Repeats for that channel and talkgroup
 are ignored for 1.5 seconds from the mismatch, without extending the wait.
 
@@ -281,7 +285,7 @@ caller refused, and waits on a busy inbound channel.
 | Follower | Codeplug (`p25_trunk_cfg_t`) |
 |---|---|
 | `wacn`, `sysid`, `nac` | `sys.wacn`, `sys.sysid`, `sys.cc_nac` (their "any" values are any here too) |
-| `flags`: `SKIP_ENC`, `PLAN_ONLY`, `ALL_GROUPS`, `NO_REG` | `sys.options` (bits 0, 1, 2), `follow_all` |
+| `flags`: `SKIP_ENC`, `PLAN_ONLY`, `NO_REG`, `NO_PATCH`, `ALL_GROUPS` | `sys.options` (bits 0, 1, 2, 3), `follow_all` |
 | `flags`: `TX` | the tag allows transmit, not `listen_only`, `unit_id` and `talk_group` set |
 | `flags`: `BAD_CRC` | the channel record's Accept invalid CRC ([open-firmware-cps.md](open-firmware-cps.md) 7.3.3) |
 | `unit_id`, `talk_group` | `unit_id` (the P25 settings' `unit_id` first, as on a conventional channel), `talk_group` |

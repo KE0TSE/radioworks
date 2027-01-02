@@ -2457,6 +2457,36 @@ static void testRegroup(void)
 	p25_follow_tsbk(f, b, NAC, now_ms + P25_FOLLOW_REJOIN_MS);
 	CHECK(view(f).state == P25_FOLLOW_VOICE, "wrong grant suppression expires");
 	rig_end();
+	// The system's Follow patches off: no patch is learned, whoever made it
+	cfg.flags = P25_FOLLOW_NO_PATCH;
+	rig_begin(&cfg, 0);
+	mk_net(b, WACN, SYSID);
+	p25_follow_tsbk(f, b, NAC, now_ms);
+	mk_iden(b, P25_OP_IDEN_UP, 1, 0, 851006250, 50);
+	p25_follow_tsbk(f, b, NAC, now_ms);
+	add[0] = 0;
+	add[9] = 100;
+	p25_follow_tsbk(f, add, NAC, now_ms);
+	p25_follow_tsbk(f, cmd, NAC, now_ms);
+	p25_follow_tsbk(f, update, NAC, now_ms);
+	CHECK(!p25_follow_patch(f) && view(f).state == P25_FOLLOW_CONTROL, "patches off: the patch is not followed");
+	mk_grant(b, P25_OP_GRP_V_GRANT, 0, 0x100A, 100, 42);
+	p25_follow_tsbk(f, b, NAC, now_ms);
+	CHECK(view(f).tg == 100, "... and our own group still is");
+	rig_end();
+	// Our group is the one the others were added to: the patch's grants and updates are its calls
+	cfg.flags = 0;
+	cfg.talk_group = 258;
+	rig_begin(&cfg, 0);
+	mk_net(b, WACN, SYSID);
+	p25_follow_tsbk(f, b, NAC, now_ms);
+	mk_iden(b, P25_OP_IDEN_UP, 1, 0, 851006250, 50);
+	p25_follow_tsbk(f, b, NAC, now_ms);
+	p25_follow_tsbk(f, add, NAC, now_ms);
+	CHECK(p25_follow_patch(f) == 258, "a patch on our own group");
+	p25_follow_tsbk(f, update, NAC, now_ms);
+	CHECK(view(f).state == P25_FOLLOW_VOICE && view(f).tg == 258, "... and its call followed");
+	rig_end();
 }
 
 static void testExplicitStatus(void)

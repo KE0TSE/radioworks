@@ -80,10 +80,9 @@ CONFIG_DSTAR ?= $(if $(filter y,$(CONFIG_DMR)),$(CONFIG_P25),n)
 # (the same HR_C7000), whose voice was heard on a DM-32UV (KE0TSE, 2026-12-30). With GMSK through the FM sample RAM the
 # caller came through without voice, also after the start tone stopped taking the microphone's stream
 CONFIG_DSTAR_TX_GMSK ?= n
-# No two-tone / QCII paging on the DM-32UV (KE0TSE): it isn't used here, and leaving it out frees flash and RAM for
-# D-STAR. Its menu, decoder and alert go; pagers in a codeplug are kept but ignored, and the Codeplug Editor hides its
-# Paging tab (the radio reports NO_PAGER)
-CONFIG_PAGER ?= n
+# Two-tone and QCII paging (docs/spec/paging.md): nothing pages until the codeplug has a page. Off, the radio reports NO_PAGER and
+# the Codeplug Editor hides its Paging tab
+CONFIG_PAGER ?= y
 BOARD_NOT_WRITTEN += NET_USRP	# USRP's 8 kHz PCM both ways needs more than the host link's 115200 baud
 BOARD_UNSUPPORTED += SPEAKER_SELECT	# no speaker besides the one in the radio
 # Bench knobs, both on the classic RF section: DM32_DMR_AF_RX_GAIN (radio_dm32.c: the modem's AF receive gain, RF_MODE

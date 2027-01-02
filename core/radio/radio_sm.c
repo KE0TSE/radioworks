@@ -13113,7 +13113,10 @@ static void page_start(radio_sm_t *sm, uint32_t a, uint32_t b, uint32_t now_ms)
 #endif
 		sm->page_keyed = sm->ptt;	// held by the page, as the burst holds it
 		if (sm->view.state != RS_TX) {
+			// Refused (a busy channel, out of band): let go again, or the radio waits for a release no key gives
 			sm->page_keyed = false;
+			ptt_release(sm, false, now_ms);
+			beep(sm, BEEP_ERROR);
 			return;
 		}
 	}
