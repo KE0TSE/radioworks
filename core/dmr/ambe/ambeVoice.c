@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2027 Joseph Bay, MM ComTech (KE0TSE)
 // DMR voice glue: call stack frames <-> FEC <-> vocoder <-> PCM blocks (ambeVoice.h)
 #include "dmr/ambe/ambeVoice.h"
 #include "dmr/ambe/ambeFec.h"
@@ -355,12 +356,57 @@ static void conceal(int16_t *spk)
 	}
 }
 
+#if CONFIG_W2_AUDIO
+// MM Voice on the AMBE path only. All state belongs to the audio callback.
+// Keep two bits of headroom through the filter, then combine the requested gain
+// and the peak ceiling so the mic never clips at an intermediate gain stage.
+typedef struct {
+	int32_t dc_q8;
+	int32_t history[4];
+	miclimit_t limit;
+	bool active;
+} clarity_t;
+
+static clarity_t clear_tx, clear_rx;
+
+static uint16_t clarity(clarity_t *s, const int16_t *in, int16_t *out, uint16_t gain, bool mic)
+{
+	for (int i = 0; i < AUDIO_BLOCK_SAMPLES; i++) {
+		// Remove rumble with a single pole at about 170 Hz TX or 82 Hz RX.
+		int32_t hp = (int32_t)in[i] * 256 - s->dc_q8;
+		s->dc_q8 += hp >> (mic ? 3 : 4);
+		int32_t x = hp >> 8;
+		int32_t *h = s->history;
+		// Symmetric FIR centered on 2 kHz. Unity at DC and Nyquist,
+		// +2.76 dB at the peak, with two samples of group delay.
+		int32_t y = h[2] + ((2 * h[2] - x - h[0]) * 3 >> 5);
+		h[0] = h[1];
+		h[1] = h[2];
+		h[2] = h[3];
+		h[3] = x;
+		y = (y + 2) >> 2;
+		out[i] = (int16_t)y;
+	}
+	// Restore the two bits with the existing peak limiter. Even the +24 dB
+	// setting fits at four times gain. Keep diagnostic gain in normal Q8.
+	uint16_t request = gain > UINT16_MAX / 4 ? UINT16_MAX : (uint16_t)(gain * 4u);
+	if (!s->active) {
+		miclimit_reset(&s->limit, request);
+		s->active = true;
+	}
+	return miclimit_block(&s->limit, request, out, out, AUDIO_BLOCK_SAMPLES) / 4u;
+}
+#endif
+
 static void rx_block(int16_t *spk)
 {
 	uint8_t seq = LOAD(rx_seq);
 	if (seq != cb_rx_seq) {
 		// a new call. The speaker route is off after an end or ambeVoiceStop(); re-send it in any case
 		cb_rx_seq = seq;
+#if CONFIG_W2_AUDIO
+		clear_rx = (clarity_t){ 0 };
+#endif
 		cb_speaker = false;
 		cb_rx_live = true;
 		cb_rx_playing = false;
@@ -518,6 +564,9 @@ static void tx_block(const int16_t *mic)
 	}
 	if (seq != cb_tx_seq) {
 		cb_tx_seq = seq;
+#if CONFIG_W2_AUDIO
+		clear_tx = (clarity_t){ 0 };
+#endif
 		stats.tx_mic_level_db = stats.tx_mic_spread_db = stats.tx_mic_zc = stats.tx_mic_blocks = 0;
 		if (voc_ok()) {
 			voc->reset();	// fresh encoder: the first frame of a transmission
@@ -575,34 +624,59 @@ static void tx_block(const int16_t *mic)
 	static int16_t scaled[AUDIO_BLOCK_SAMPLES];	// the audio callback only (off its stack)
 	// A beep on the speaker is in the mic's samples too: the block goes out as silence. Not a block the test signal or
 	// a signaling tone replaces (below): that one isn't the mic's, so it isn't counted either
-	bool replaced = LOAD(test_signal);
+	bool testing = LOAD(test_signal);
+	bool replaced = testing;
 #if CONFIG_SIG_TONES
 	replaced = replaced || tone_active || tone_mute;
 #endif
 	ambe_voice_mic_gate_t gate = LOAD(mic_gate);
-	if (!replaced && gate != NULL && gate()) {
+	bool muted = !replaced && gate != NULL && gate();
+	if (muted) {
 		memset(scaled, 0, sizeof(scaled));
 		mic = scaled;
 		stats.tx_mic_muted++;
 	}
-	if (LOAD(test_signal)) {
+	if (testing) {
 		test_block(scaled);
 		mic = scaled;
 	}
-	// The gain with its limiter; skipped at unity, so a board at its own level encodes the samples as delivered
+	// MM Voice combines gain and peak control. Other styles keep the original unity bypass.
 	uint16_t g = LOAD(mic_gain_q8);
-	if (g != MICLIMIT_UNITY) {
-		miclimit_block(&cb_limit, g, mic, scaled, AUDIO_BLOCK_SAMPLES);
-		stats.tx_mic_low_q8 = cb_limit.low_q8;
-		mic = scaled;
-	}
-	// W2WFP: the microphone's EQ style (w2wfp.md 36)
-	if (voice_audio_eq_style(true) != VOICE_EQ_FLAT) {
-		if (mic != scaled) {
-			memcpy(scaled, mic, sizeof scaled);
+#if CONFIG_W2_AUDIO
+	if (voice_audio_eq_style(true) == VOICE_EQ_MM && !replaced) {
+		if (muted) {
+			// The gate supplied silence. Discard the filter tail as well.
+			clear_tx = (clarity_t){ 0 };
+		} else {
+			uint16_t applied = clarity(&clear_tx, mic, scaled, g, true);
+			if (applied < stats.tx_mic_low_q8) {
+				stats.tx_mic_low_q8 = applied;
+			}
 			mic = scaled;
 		}
-		voice_audio_tx(scaled, AUDIO_BLOCK_SAMPLES);
+	} else
+#endif
+	{
+#if CONFIG_W2_AUDIO
+		if (clear_tx.active) {
+			clear_tx = (clarity_t){ 0 };
+		}
+#endif
+		if (g != MICLIMIT_UNITY) {
+			miclimit_block(&cb_limit, g, mic, scaled, AUDIO_BLOCK_SAMPLES);
+			if (cb_limit.low_q8 < stats.tx_mic_low_q8) {
+				stats.tx_mic_low_q8 = cb_limit.low_q8;
+			}
+			mic = scaled;
+		}
+		// RadioWorks (W2WFP): the microphone's EQ style (radio/voice_audio.h)
+		if (voice_audio_eq_style(true) != VOICE_EQ_FLAT) {
+			if (mic != scaled) {
+				memcpy(scaled, mic, sizeof scaled);
+				mic = scaled;
+			}
+			voice_audio_tx(scaled, AUDIO_BLOCK_SAMPLES);
+		}
 	}
 	voice_audio_mic_note(mic, AUDIO_BLOCK_SAMPLES);	// the transmit bar: the voice as it is encoded, before a tone
 	for (int i = 0; i < AUDIO_BLOCK_SAMPLES; i++) {
@@ -665,7 +739,28 @@ void ambeVoiceAudioBlock(const int16_t *mic, int16_t *spk, void *ctx)
 	rx_block(spk);
 	// the voice's gain before the beeps are mixed in
 	miclimit_play_block(&cb_spk_limit, LOAD(spk_gain_q8), cb_rx_playing, spk, AUDIO_BLOCK_SAMPLES);
-	voice_audio_rx(spk, AUDIO_BLOCK_SAMPLES);
+#if CONFIG_W2_AUDIO
+	if (voice_audio_eq_style(false) == VOICE_EQ_MM) {
+		bool open = voice_audio_gate_open();
+		if (!open || !cb_rx_playing || cb_tx_on) {
+			clear_rx = (clarity_t){ 0 };
+			if (!open) {
+				memset(spk, 0, AUDIO_BLOCK_SAMPLES * sizeof *spk);
+			}
+		} else {
+			// The speaker trim already ran above.
+			clarity(&clear_rx, spk, spk, MICLIMIT_UNITY, false);
+		}
+	} else
+#endif
+	{
+#if CONFIG_W2_AUDIO
+		if (clear_rx.active) {
+			clear_rx = (clarity_t){ 0 };
+		}
+#endif
+		voice_audio_rx(spk, AUDIO_BLOCK_SAMPLES);
+	}
 #if CONFIG_PAGER
 	if (pager_on()) {
 		pager_audio(spk, AUDIO_BLOCK_SAMPLES);	// W2WFP: a page heard on this channel (docs/spec/paging.md 2)

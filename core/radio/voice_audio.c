@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2027 Joseph Bay, MM ComTech (KE0TSE)
 // W2WFP audio settings for the digital voice paths (voice_audio.h; docs/spec/w2wfp.md 36)
 #include "radio/voice_audio.h"
 
@@ -102,7 +103,8 @@ static void run(eq_path_t *p, int16_t *pcm, int n)
 		p->ran = style;
 		memset(p->s, 0, sizeof p->s);
 	}
-	if (style == VOICE_EQ_FLAT || style >= VOICE_EQ_STYLES) {
+	// MM Voice runs in the AMBE callback. Other digital paths pass it through flat.
+	if (style == VOICE_EQ_FLAT || style == VOICE_EQ_MM || style >= VOICE_EQ_STYLES) {
 		return;
 	}
 	section(eq_coef[style][0], &p->s[0], pcm, n);

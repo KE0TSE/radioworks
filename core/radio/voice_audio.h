@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2027 Joseph Bay, MM ComTech (KE0TSE)
 // W2WFP audio settings for the digital voice paths (docs/spec/w2wfp.md 36): the EQ styles on the speaker and the
 // microphone, the receive sensitivity gate, and the microphone level in dB (sensitivity plus fine gain). The voice
 // paths (DMR and NXDN through core/dmr/ambe, P25 through core/p25) run each 20 ms block through voice_audio_rx and
@@ -21,7 +22,8 @@
 #define VOICE_EQ_BASS		3u	// +6 dB lows
 #define VOICE_EQ_WARM		4u	// +3 dB lows, -3 dB highs
 #define VOICE_EQ_LOW_CUT	5u	// -8 dB lows: hum and wind
-#define VOICE_EQ_STYLES		6u
+#define VOICE_EQ_MM		6u	// MM Voice, selected on the radio for the AMBE path only
+#define VOICE_EQ_STYLES		7u
 
 // Microphone sensitivity: the coarse level the fine Mic gain adds to (0 is Medium, so an older record reads it)
 #define MIC_SENS_MEDIUM		0u

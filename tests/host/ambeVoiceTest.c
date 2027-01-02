@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2027 Joseph Bay, MM ComTech (KE0TSE)
 // DMR voice glue (core/dmr/ambe/ambeVoice.c) against a fake audio driver and a fake vocoder
 #include <stdio.h>
 #include <string.h>
 #include "dsp/miclimit.h"
+#include "radio/voice_audio.h"
 
 #include "dmr/ambe/ambeVoice.h"
 #include "dmr/ambe/ambeFec.h"
@@ -34,8 +36,15 @@ static int resets, decodes;
 static bool fake_present(void) { return true; }
 static void fake_reset(void) { resets++; }
 static int enc_peak;	// the largest sample the encoder was given (after the mic gain)
+#if CONFIG_W2_AUDIO
+static int16_t encoded[160];
+static bool loud_decode;
+#endif
 static void fake_encode(const int16_t pcm[VOCODER_FRAME_SAMPLES], uint8_t bits[VOCODER_BITS])
 {
+#if CONFIG_W2_AUDIO
+	memcpy(encoded, pcm, sizeof encoded);
+#endif
 	for (int i = 0; i < VOCODER_FRAME_SAMPLES; i++)
 		enc_peak = pcm[i] > enc_peak ? pcm[i] : -pcm[i] > enc_peak ? -pcm[i] : enc_peak;
 	for (int i = 0; i < VOCODER_BITS; i++)
@@ -48,6 +57,13 @@ static void fake_decode(const uint8_t bits[VOCODER_BITS], int16_t pcm[VOCODER_FR
 	for (int i = 0; i < VOCODER_BITS; i++)
 		pcm[i] = bits[i];
 	pcm[159] = 1000;
+#if CONFIG_W2_AUDIO
+	if (loud_decode) {
+		for (int i = 0; i < VOCODER_FRAME_SAMPLES; i++) {
+			pcm[i] = (i & 2) ? INT16_MIN : INT16_MAX;
+		}
+	}
+#endif
 }
 static const hal_vocoder_t vocoder = { fake_present, fake_reset, fake_encode, fake_decode, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
 
@@ -815,6 +831,98 @@ static void testMicGate(void)
 	ambeVoiceSetMicGate(NULL);
 }
 
+#if CONFIG_W2_AUDIO
+static int maxSample(const int16_t *pcm)
+{
+	int peak = 0;
+	for (int i = 0; i < 160; i++) {
+		int v = pcm[i] < 0 ? -pcm[i] : pcm[i];
+		if (v > peak) {
+			peak = v;
+		}
+	}
+	return peak;
+}
+
+static void testClarity(void)
+{
+	CHECK(voice_audio_eq_style(true) == VOICE_EQ_FLAT && voice_audio_eq_style(false) == VOICE_EQ_FLAT,
+	      "MM Voice starts off");
+	for (uint8_t style = 0; style <= VOICE_EQ_LOW_CUT; style++) {
+		voice_audio_eq(true, style);
+		CHECK(voice_audio_eq_style(true) == style && style != VOICE_EQ_MM, "legacy EQ %u", style);
+	}
+	voice_audio_eq(true, VOICE_EQ_FLAT);
+	const dmr_voice_source_t *src = ambeVoiceSource();
+	const dmr_voice_sink_t *sink = ambeVoiceSink();
+	uint8_t frame[9], bits[49];
+	int16_t first[160];
+	voice_audio_eq(true, VOICE_EQ_MM);
+	ambeVoiceSetMicGainQ8(miclimit_db_q8(24));
+	for (int call = 0; call < 2; call++) {
+		src->begin(src->ctx);
+		for (int i = 0; i < 160; i++) {
+			mic[i] = (i & 2) ? INT16_MIN : INT16_MAX;
+		}
+		block();
+		CHECK(src->next(frame, src->ctx), "speech frame ready");
+		CHECK(maxSample(encoded) <= MICLIMIT_CEILING && maxSample(encoded) > 27000, "loud TX bounded");
+		CHECK(voice_audio_mic_level() >= maxSample(encoded), "TX meter sees the filtered samples");
+		if (!call) {
+			memcpy(first, encoded, sizeof first);
+		} else {
+			CHECK(!memcmp(first, encoded, sizeof first), "new PTT starts fresh");
+		}
+		ambe_voice_stats_t st;
+		ambeVoiceGetStats(&st);
+		CHECK(st.tx_enc_peak == (uint32_t)maxSample(encoded) && st.tx_mic_low_q8 < MICLIMIT_UNITY,
+		      "limited TX reports real gain");
+		ambeVoiceSetMicGate(gateOn);
+		gate = true;
+		block();
+		CHECK(maxSample(encoded) == 0, "muted mic leaves no filter tail");
+		gate = false;
+		ambeVoiceSetMicGate(NULL);
+		for (int i = 0; i < 160; i++) {
+			mic[i] = 16000;
+		}
+		block();
+		block();
+		CHECK(maxSample(encoded) < 16, "reject constant mic bias");
+		src->end(src->ctx);
+		block();
+	}
+	ambeVoiceSetMicGainQ8(MICLIMIT_UNITY);
+	voice_audio_eq(true, VOICE_EQ_FLAT);
+	src->begin(src->ctx);
+	block();
+	CHECK(!memcmp(encoded, mic, sizeof mic), "flat mic is transparent");
+	src->end(src->ctx);
+	block();
+
+	voice_audio_eq(false, VOICE_EQ_MM);
+	sink->begin(NULL, sink->ctx);
+	for (int i = 0; i < 3; i++) {
+		makeFrame(i, bits, frame);
+		sink->frame(frame, sink->ctx);
+	}
+	sink->end(sink->ctx);
+	loud_decode = true;
+	block();
+	CHECK(maxSample(spk) > 27000 && maxSample(spk) <= MICLIMIT_CEILING, "loud RX bounded");
+	voice_audio_gate(false);
+	block();
+	CHECK(spkSilent(), "closed gate overrides clarity");
+	voice_audio_gate(true);
+	block();
+	CHECK(maxSample(spk) > 27000, "speaker resumes");
+	loud_decode = false;
+	block();
+	CHECK(spkSilent(), "no tail after call");
+	voice_audio_eq(false, VOICE_EQ_FLAT);
+}
+#endif
+
 int main(void)
 {
 	ambeVoiceInit(&audio, &vocoder);
@@ -829,6 +937,9 @@ int main(void)
 	testRepeats();
 	testMicGain();
 	testMicGate();
+#if CONFIG_W2_AUDIO
+	testClarity();
+#endif
 #if CONFIG_VOICE_CAPTURE
 	testCapture();
 #endif
