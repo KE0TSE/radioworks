@@ -974,7 +974,7 @@ static void test_pcm(void)
 	CHECK(!rf_state && REG(C7_FM_PTT) == 0);
 	hrc7000_air_close(A, true);
 
-	for (unsigned mode = 0; mode < 4; mode++) {	// 3: P25 with the person's deviation trim (KE0TSE)
+	for (unsigned mode = 0; mode < 5; mode++) {	// 3: P25 with the person's deviation trim (KE0TSE), 4: YSF
 		setup();
 		air_p25_tx_dev_pct = mode == 3 ? 120 : 100;
 		if (mode && mode != 3) {
@@ -982,6 +982,10 @@ static void test_pcm(void)
 			prof.shaper = 1;
 			prof.sym_rate = mode == 1 ? 2400 : 4800;
 			prof.dev_outer_hz = mode == 1 ? 1050 : 2400;
+		}
+		if (mode == 4) {
+			prof.shaper = 0;
+			prof.dev_outer_hz = 2700;
 		}
 		uint32_t fit = hrc7000_air_tx_fit(&prof);
 		CHECK(fit == AIR_FIT_TX);

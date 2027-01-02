@@ -1351,7 +1351,9 @@ lowest power, three calls each, within 1 % from call to call:
 VHF comes out about 5 % low in every mode, DMR too: this radio's VHF deviation calibration. Not measured on set-up B
 in a DM-32UV.
 
-KE0TSE's fork: Settings > Digital tuning's deviation trim scales these counts too (`hrc7000_air.c` `pcm_begin`), and D-STAR keeps
+KE0TSE's fork: YSF (2700 Hz) takes this path too, with P25's counts. Its own deviation isn't measured yet.
+
+Settings > Digital tuning's deviation trim scales these counts too (`hrc7000_air.c` `pcm_begin`), and D-STAR keeps
 its own GMSK path and the DMR receive words.
 
 ### 8.12 700 / 800 MHz receive

@@ -1225,8 +1225,9 @@ every shape but RRC 0.2 is `AIR_FIT_SHAPE_APPROX`.
 The chip's DMR pulse is not the pulse of P25 or NXDN, and at 2400 symbols/s it sends each symbol twice. Scaling the
 modulation bytes corrects the level only: the interference between neighboring symbols stays, and the outer deviation
 comes out differently for each mode. A board with a measured sample path (`BOARD_AIR_PCM_TX`, `hrc_dmr_board_t.tx_path`)
-sends P25 and NXDN as samples through the FM modulator instead. Everything else keeps the path of 10.2: DMR the slot
-engine, YSF the physical layer, whose pulse is its own, and any profile the board gives no path for.
+sends P25 and NXDN as samples through the FM modulator instead, and in KE0TSE's fork YSF. Everything else keeps the path of 10.2: DMR
+the slot engine, and any profile the board gives no path for. YSF's pulse is the chip's own, but the physical layer's scale
+(1820 Hz for bytes that gave DMR 1935 Hz on UHF) puts its outer deviation near 2870 Hz instead of 2700. That figure is worked out, not measured.
 
 | Step | What happens |
 |---|---|

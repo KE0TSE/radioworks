@@ -67,8 +67,8 @@ static bool gmsk_profile(const air_profile_t *p)
 #endif
 
 #if HRC7000_AIR_PCM
-// P25 and NXDN: the profiles the boards' sample paths are measured for. YSF keeps the physical layer, whose pulse is
-// its own (root raised cosine, 0.2)
+// P25 and NXDN: the profiles the boards' sample paths are measured for. KE0TSE: YSF too (root raised cosine 0.2, no shaper). The
+// physical layer has its pulse, but sends it wide of 2700 Hz: its scale assumes 1820 Hz from bytes that give DMR 1935
 static bool pcm_profile(const air_profile_t *p)
 {
 	if (p->timing != AIR_TIMING_CONTINUOUS || p->levels != 4 || p->shape_param != 20) {
@@ -76,6 +76,9 @@ static bool pcm_profile(const air_profile_t *p)
 	}
 	if (p->shape == AIR_SHAPE_C4FM && !p->shaper) {
 		return p->sym_rate == 4800 && p->dev_outer_hz == 1800;
+	}
+	if (p->shape == AIR_SHAPE_RRC && !p->shaper) {
+		return p->sym_rate == 4800 && p->dev_outer_hz == 2700;
 	}
 	return p->shape == AIR_SHAPE_RRC && p->shaper == 1 &&
 	       ((p->sym_rate == 2400 && p->dev_outer_hz == 1050) ||

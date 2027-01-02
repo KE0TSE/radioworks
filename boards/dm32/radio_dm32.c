@@ -560,7 +560,7 @@ static void rx_profile(const air_profile_t *p)
 #endif
 
 #if HRC7000_AIR_PCM
-// The transmit path for P25 and NXDN (modem-hrc7000.md 10.3): counts per kHz of deviation by band and profile, and one
+// The transmit path for P25, NXDN and YSF (modem-hrc7000.md 10.3): counts per kHz of deviation by band and profile, and one
 // inverse for both bands, Q14 at 24 kHz, symmetric, its gain held above 2.4 kHz. Measured on set-up B; set-up A comes
 // out within 1.5 % on UHF with the same numbers (hardware-dm32.md 8.11). The radio's own calibration bytes stay on
 static const int16_t tx_eq[] = {
@@ -575,11 +575,11 @@ static const int16_t tx_eq[] = {
 static const hal_baseband_t *tx_path(const air_profile_t *p)
 {
 	static const hal_baseband_t path[3][2] = {	// VHF, UHF
-		{ TX_PATH(1487), TX_PATH(1472) },	// P25
+		{ TX_PATH(1487), TX_PATH(1472) },	// P25, and YSF (KE0TSE: not measured for it)
 		{ TX_PATH(1473), TX_PATH(1478) },	// NXDN at 4800 bit/s
 		{ TX_PATH(1491), TX_PATH(1472) },	// NXDN at 9600 bit/s
 	};
-	return &path[p->shape == AIR_SHAPE_C4FM ? 0 : p->sym_rate == 2400 ? 1 : 2][tx_uhf ? 1 : 0];
+	return &path[p->shape == AIR_SHAPE_C4FM || !p->shaper ? 0 : p->sym_rate == 2400 ? 1 : 2][tx_uhf ? 1 : 0];
 }
 #endif
 
